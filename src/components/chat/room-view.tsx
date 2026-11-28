@@ -1203,6 +1203,23 @@ const Bubble = memo(function Bubble({
     </span>
   );
 
+  // Xizmat yozuvi (guruhdan chiqdi, qo'shildi, nomi o'zgardi…): markazda kichik yozuv, oddiy xabar emas
+  if (m.system && !m.deleted) {
+    const note = systemNoteView(m.text, m.senderName);
+    return (
+      <div id={`msg-${m.id}`} className="my-2 flex justify-center px-4">
+        <p className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-200/80 px-3 py-1 text-center text-xs text-slate-600 dark:bg-slate-800/80 dark:text-slate-300">
+          <span aria-hidden>{note.icon}</span>
+          <span className="min-w-0">
+            {note.actor && <b className="font-semibold text-slate-800 dark:text-slate-100">{note.actor} </b>}
+            {note.text}
+          </span>
+          <span className="shrink-0 text-[10px] text-slate-400">· {timeOf(m.at)}</span>
+        </p>
+      </div>
+    );
+  }
+
   // Platforma yangiligi: markazda rasm + matnli karta (IT Xiva nomidan)
   if (m.news && !m.deleted)
     return (
@@ -1450,6 +1467,17 @@ function MenuButton({ onOpen }: { onOpen: (x: number, y: number) => void }) {
       <MoreVertical className="h-4 w-4" />
     </button>
   );
+}
+
+/** Xizmat yozuvi: ikonka va kim qilgani (faol fe'llarda — "Ali guruhdan chiqdi"; majhul — "Vali guruhga qo'shildi") */
+function systemNoteView(text: string, sender: string): { icon: string; actor: string | null; text: string } {
+  if (/^guruhdan chiqdi$/.test(text)) return { icon: "🚪", actor: sender, text };
+  if (/guruhga qo'shildi$/.test(text)) return { icon: "👋", actor: null, text };
+  if (/guruhdan chiqarildi$/.test(text)) return { icon: "🚫", actor: null, text };
+  if (/^guruh nomini/.test(text)) return { icon: "✏️", actor: sender, text };
+  if (/admin qilindi$|adminlikdan olindi$/.test(text)) return { icon: "⭐", actor: null, text };
+  if (/yoza oladi$/.test(text)) return { icon: /faqat adminlar/.test(text) ? "🔒" : "🔓", actor: null, text: text.replace(/^endi /, "Endi ") };
+  return { icon: "ℹ️", actor: sender, text };
 }
 
 type PanelTab = "popular" | "premium" | "gif" | string;

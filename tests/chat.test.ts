@@ -378,3 +378,30 @@ describe("chat: o'chirilgan xabar iqtibosda ko'rinmaydi", () => {
     expect(last).not.toContain("o'chirildi");
   });
 });
+
+describe("chat: xizmat yozuvlari", () => {
+  it("guruhdan chiqish — xizmat yozuvi (oddiy xabar emas); oddiy 'guruhdan chiqdi' matni xabar bo'lib qoladi", async () => {
+    const { ali, vali } = await seed();
+    as(ali);
+    const g = await chat.createChatGroupAction("Robototexnika", [String(vali._id)]);
+    const roomId = g.success ? g.data.roomId : "";
+    as(vali);
+    // Belgi qo'shilgandan keyin (deploydan so'ng) yozilgan oddiy xabar
+    vi.useFakeTimers({ now: new Date(Date.UTC(2026, 11, 1)), toFake: ["Date"] });
+    expect((await chat.sendChatMessageAction(roomId, "guruhdan chiqdi")).success).toBe(true);
+    expect((await chat.leaveChatGroupAction(roomId)).success).toBe(true);
+    vi.useRealTimers();
+    const msgs = await core.loadMessages(roomId, {});
+    const notes = msgs.filter((m) => m.text === "guruhdan chiqdi");
+    expect(notes.map((m) => m.system)).toEqual([false, true]);
+  });
+
+  it("belgi qo'shilishidan oldingi eski yozuvlar matni bo'yicha taniladi (faqat o'sha sanagacha)", () => {
+    const old = new Date(Date.UTC(2026, 10, 27));
+    expect(core.isLegacySystemNote("guruhdan chiqdi", old)).toBe(true);
+    expect(core.isLegacySystemNote("Vali Karimov guruhga qo'shildi", old)).toBe(true);
+    expect(core.isLegacySystemNote('guruh nomini "IT" ga o\'zgartirdi', old)).toBe(true);
+    expect(core.isLegacySystemNote("salom hammaga", old)).toBe(false);
+    expect(core.isLegacySystemNote("guruhdan chiqdi", new Date(Date.UTC(2026, 11, 1)))).toBe(false);
+  });
+});

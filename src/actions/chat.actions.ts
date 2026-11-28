@@ -268,7 +268,7 @@ async function ownedGroup(roomId: string, v: ChatViewer) {
 }
 
 async function systemNote(roomId: mongoose.Types.ObjectId, v: ChatViewer, text: string) {
-  await ChatMessage.create({ roomId, senderId: v.userId, senderName: v.fullName, senderRole: v.role, text });
+  await ChatMessage.create({ roomId, senderId: v.userId, senderName: v.fullName, senderRole: v.role, text, system: true });
   await ChatRoom.updateOne({ _id: roomId }, { $set: { lastMessageAt: new Date(), lastMessage: { text: text.slice(0, 120), senderName: v.fullName.split(" ")[0] } } });
 }
 

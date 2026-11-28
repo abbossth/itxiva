@@ -64,6 +64,8 @@ export interface IChatMessage {
   gif?: string | null;
   /** Platforma yangiligi (lib/whats-new.ts id) — "IT Xiva" nomidan e'lon posti */
   news?: string | null;
+  /** Xizmat yozuvi: guruhdan chiqdi, qo'shildi, nomi o'zgardi… (oddiy xabar emas) */
+  system?: boolean;
   /** Javob berilgan xabar (iqtibos) */
   replyTo?: { id: mongoose.Types.ObjectId; senderName: string; text: string; deleted?: boolean } | null;
   /** @belgilanganlar (id va ism — matnda "@Ism Familiya" ko'rinishida) */
@@ -90,6 +92,7 @@ const ChatMessageSchema = new Schema<IChatMessage>(
     sticker: { type: String, default: null },
     gif: { type: String, default: null },
     news: { type: String, default: null },
+    system: { type: Boolean, default: false },
     replyTo: { type: new Schema({ id: Schema.Types.ObjectId, senderName: String, text: String, deleted: { type: Boolean, default: false } }, { _id: false }), default: null },
     mentions: { type: [new Schema({ id: Schema.Types.ObjectId, name: String }, { _id: false })], default: [] },
     reactions: { type: [new Schema({ emoji: String, userId: Schema.Types.ObjectId }, { _id: false })], default: [] },

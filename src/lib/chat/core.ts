@@ -217,6 +217,8 @@ export interface ChatMessageItem {
   senderLook: GameLook | null;
   /** Platforma yangiligi posti (rasm + matn karta) */
   news: NewsCard | null;
+  /** Xizmat yozuvi (guruhdan chiqdi, qo'shildi…) — markazda kichik yozuv bo'lib chiziladi */
+  system: boolean;
   /** Javob berilgan xabar (o'chirilgan bo'lsa — deleted, matn bo'sh) */
   replyTo: { id: string; senderName: string; text: string; deleted?: boolean } | null;
   /** @belgilanganlar */
@@ -225,6 +227,14 @@ export interface ChatMessageItem {
   reactions: { emoji: string; users: string[] }[];
   deleted: boolean;
   at: string;
+}
+
+/** Belgi qo'shilishidan oldin yozilgan xizmat yozuvlari: faqat o'sha sanagacha va aniq matnlar bo'yicha */
+const SYSTEM_FLAG_SINCE = Date.UTC(2026, 10, 28, 17, 32);
+const LEGACY_SYSTEM = [/^guruhdan chiqdi$/, / guruhga qo'shildi$/, / guruhdan chiqarildi$/, /^guruh nomini ".*" ga o'zgartirdi$/, / admin qilindi$/, / adminlikdan olindi$/, /^endi (faqat adminlar|hamma a'zolar) yoza oladi$/];
+export function isLegacySystemNote(text: string, createdAt?: Date): boolean {
+  if (!createdAt || new Date(createdAt).getTime() >= SYSTEM_FLAG_SINCE) return false;
+  return LEGACY_SYSTEM.some((r) => r.test(text));
 }
 
 export function toItem(m: {
@@ -238,6 +248,7 @@ export function toItem(m: {
   sticker?: string | null;
   gif?: string | null;
   news?: string | null;
+  system?: boolean;
   replyTo?: { id: unknown; senderName: string; text: string; deleted?: boolean } | null;
   reactions?: { emoji: string; userId: unknown }[];
   mentions?: { id: unknown; name: string }[];
@@ -260,6 +271,7 @@ export function toItem(m: {
     senderStyle: null,
     senderLook: null,
     news: m.news && !gone ? newsCard(m.news) : null,
+    system: Boolean(m.system) || isLegacySystemNote(m.text ?? "", m.createdAt),
     // Iqtibos qilingan xabar o'chirilgan bo'lsa — uning matni ko'rsatilmaydi
     replyTo: m.replyTo && !gone ? { id: String(m.replyTo.id), senderName: m.replyTo.senderName, text: m.replyTo.deleted ? "" : m.replyTo.text, deleted: Boolean(m.replyTo.deleted) } : null,
     reactions: [...reactions].map(([emoji, users]) => ({ emoji, users })),
