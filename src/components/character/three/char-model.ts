@@ -991,29 +991,37 @@ export function buildCharModel(THREE: Three, raw: Partial<GameLook> | null | und
   const idleMouth = (c: CanvasRenderingContext2D) => {
     switch (look.mouth) {
       case "grin":
-        openMouth(c, 170, 342, 84, 172, true, true);
+        // wide open grin: big top teeth, tongue
+        openMouth(c, 150, 362, 70, 196, true, true);
         break;
       case "open":
-        openMouth(c, 214, 298, 92, 168, false, true);
+        // surprised round "O"
+        openMouth(c, 212, 300, 66, 200, false, true);
         break;
-      case "tongue":
-        smileLine(c, 190, 322, 34, 96, 12);
+      case "tongue": {
+        smileLine(c, 176, 336, 40, 92, 15);
         c.fillStyle = MOUTH.tongue;
         c.beginPath();
-        c.ellipse(276, 138, 24, 30, 0.2, 0, Math.PI);
+        c.ellipse(282, 142, 34, 44, 0.2, 0, Math.PI);
         c.fill();
-        c.strokeStyle = "#c95a5a";
-        c.lineWidth = 3;
+        c.strokeStyle = "#b84a4a";
+        c.lineWidth = 4;
         c.beginPath();
-        c.moveTo(276, 116);
-        c.lineTo(276, 150);
+        c.moveTo(282, 112);
+        c.lineTo(282, 160);
         c.stroke();
         break;
+      }
       case "smirk":
-        smileLine(c, 206, 318, 18, 108, 12, 18);
+        // one-sided smile: the right corner pulled up, a small dimple
+        smileLine(c, 196, 334, 14, 112, 15, 30);
+        c.fillStyle = MOUTH.lip;
+        c.beginPath();
+        c.arc(344, 70, 6, 0, Math.PI * 2);
+        c.fill();
         break;
       default:
-        smileLine(c, 196, 316, 34, 100, 12);
+        smileLine(c, 184, 328, 40, 98, 15);
     }
   };
   const mouthDraw: Record<FaceKey, (c: CanvasRenderingContext2D) => void> = {
@@ -1031,13 +1039,21 @@ export function buildCharModel(THREE: Three, raw: Partial<GameLook> | null | und
     think: (c) => smileLine(c, 216, 304, 4, 112, 11, -8),
   };
   const mouthTex: Partial<Record<FaceKey, T.Texture>> = {};
-  for (const k of Object.keys(mouthDraw) as FaceKey[]) mouthTex[k] = canvasTex(512, 256, mouthDraw[k]);
+  // drawn 1.3× around the centre: readable even in small portraits and shop tiles
+  for (const k of Object.keys(mouthDraw) as FaceKey[])
+    mouthTex[k] = canvasTex(512, 256, (c) => {
+      c.translate(256, 128);
+      c.scale(1.3, 1.3);
+      c.translate(-256, -128);
+      mouthDraw[k](c);
+    });
   const mouthM = track(new THREE.MeshPhysicalMaterial({ map: mouthTex.idle, transparent: true, depthWrite: false, roughness: 0.35, clearcoat: 0.4, polygonOffset: true, polygonOffsetFactor: -3 }));
-  if (look.mouth !== "mask") decal(headPatch(THREE, hs, 0, 2.08, 0.26, 0.13, { lift: 0.003, rect: true, rings: 8, seg: 20 }), mouthM, head);
+  if (look.mouth !== "mask") decal(headPatch(THREE, hs, 0, 2.1, 0.3, 0.15, { lift: 0.003, rect: true, rings: 8, seg: 20 }), mouthM, head);
   else {
     // cloth mask hugging the lower face (follows the sculpted jaw), over the nose bridge, around to the ears
     const maskM = fabric("#1f2937", {}, "weave", [12, 3]);
-    const top = (az: number) => 1.78 + 0.1 * Math.min(1, Math.abs(az) / 1.4);
+    // starts just under the (big chibi) eyes, so they stay fully visible
+    const top = (az: number) => 1.98 + 0.04 * Math.min(1, Math.abs(az) / 1.4);
     mesh(
       geo(
         gridSurface(
@@ -1048,7 +1064,7 @@ export function buildCharModel(THREE: Three, raw: Partial<GameLook> | null | und
             const az = (u * 2 - 1) * 1.75;
             const pol = top(az) + v * (2.62 - top(az));
             // lifted over the nose, close to the skin elsewhere
-            const nose = Math.exp(-(az * az) / 0.02) * Math.exp(-((pol - 1.88) ** 2) / 0.004) * 0.04;
+            const nose = Math.exp(-(az * az) / 0.02) * Math.exp(-((pol - 2.0) ** 2) / 0.003) * 0.02;
             out.copy(hs.frame(az, pol, 0.012 + nose).p);
           },
           { center: () => undefined }
