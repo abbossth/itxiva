@@ -22,7 +22,9 @@ import { GoldCoin } from "@/components/ui/gold-coin";
  */
 export function WhatsNewModal({ waitForLevelUp }: { waitForLevelUp: boolean }) {
   const router = useRouter();
-  const [data, setData] = useState<{ item: NewsItem; look: GameLook } | null>(null);
+  const [data, setData] = useState<{ items: NewsItem[]; look: GameLook } | null>(null);
+  // Bir nechta ko'rilmagan e'lon bo'lsa — bitta oynada ketma-ket (n — qaysi e'lon, i — uning slaydi)
+  const [n, setN] = useState(0);
   const [i, setI] = useState(0);
   const blocked = useRef(waitForLevelUp);
   const loading = useRef(false);
@@ -36,7 +38,9 @@ export function WhatsNewModal({ waitForLevelUp }: { waitForLevelUp: boolean }) {
       if (next && !overlayBusy("news")) {
         done.current = true;
         claimOverlay("news");
-        setData(next);
+        setData({ items: next.items?.length ? next.items : [next.item], look: next.look });
+        setN(0);
+        setI(0);
         if (!prefersReducedMotion()) void fireConfetti({ particleCount: 80, spread: 75, origin: { y: 0.3 }, zIndex: 80 });
       }
     } catch {
@@ -74,34 +78,42 @@ export function WhatsNewModal({ waitForLevelUp }: { waitForLevelUp: boolean }) {
     return () => clearTimeout(t);
   }, [pathname, load]);
 
+  // Yopilganda hammasi ko'rildi deb belgilanadi (e'lonlar umumiy chatda ham bor)
   const close = useCallback(
     (go?: string) => {
       if (!data) return;
-      const id = data.item.id;
+      const ids = data.items.map((x) => x.id);
       setData(null);
-      void markNewsSeenAction(id)
+      void markNewsSeenAction(ids)
         .catch(() => {})
         .finally(() => releaseOverlay("news"));
       if (go) router.push(go);
     },
     [data, router]
   );
+  const nextItem = useCallback(() => {
+    setN((v) => v + 1);
+    setI(0);
+  }, []);
 
   useEffect(() => {
     if (!data) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
-      if (e.key === "ArrowRight") setI((v) => Math.min(data.item.slides.length - 1, v + 1));
+      if (e.key === "ArrowRight") setI((v) => Math.min(data.items[n].slides.length - 1, v + 1));
       if (e.key === "ArrowLeft") setI((v) => Math.max(0, v - 1));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [data, close]);
+  }, [data, close, n]);
 
   if (!data) return null;
-  const { item, look } = data;
+  const { look } = data;
+  const total = data.items.length;
+  const item = data.items[Math.min(n, total - 1)];
   const slide = item.slides[i];
   const last = i === item.slides.length - 1;
+  const moreAfter = n < total - 1;
   const go = (d: number) => {
     unlockSound();
     playWhoosh(0.3);
@@ -122,7 +134,12 @@ export function WhatsNewModal({ waitForLevelUp }: { waitForLevelUp: boolean }) {
             <span className="absolute left-4 top-4 inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-1 text-xs font-black text-slate-950">
               <Sparkles className="h-3.5 w-3.5" /> {item.badge}
             </span>
-            <div key={i} className="live-intro-up absolute inset-0 flex items-end justify-center pb-4">
+            {total > 1 && (
+              <span className="absolute right-12 top-4 rounded-full bg-black/30 px-2.5 py-1 text-xs font-black text-white">
+                Yangilik {n + 1}/{total}
+              </span>
+            )}
+            <div key={`${n}-${i}`} className="live-intro-up absolute inset-0 flex items-end justify-center pb-4">
               <Art art={slide.art} look={look} emoji={slide.emoji} />
             </div>
           </div>
@@ -153,10 +170,29 @@ export function WhatsNewModal({ waitForLevelUp }: { waitForLevelUp: boolean }) {
                 </button>
               ) : (
                 <button type="button" onClick={() => close()} className="inline-flex min-h-[44px] cursor-pointer items-center rounded-xl px-3 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
-                  Keyinroq
+                  {total > 1 ? "Hammasini ko'rdim" : "Keyinroq"}
                 </button>
               )}
-              {last ? (
+              {last && moreAfter ? (
+                <span className="flex items-center gap-1.5">
+                  {item.cta && (
+                    <button type="button" onClick={() => close(item.cta!.href)} className="inline-flex min-h-[44px] cursor-pointer items-center rounded-xl px-3 text-sm font-bold text-teal-700 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-500/10">
+                      {item.cta.label}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      unlockSound();
+                      playWhoosh(0.3);
+                      nextItem();
+                    }}
+                    className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-xl bg-itxiva-gradient px-5 text-sm font-black text-white shadow-md shadow-teal-500/20"
+                  >
+                    Keyingi yangilik <ArrowRight className="h-4 w-4" />
+                  </button>
+                </span>
+              ) : last ? (
                 <button
                   type="button"
                   onClick={() => {

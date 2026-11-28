@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-news-batch-2026-11-28",
+    date: "2026-11-28",
+    audience: "mentor",
+    badge: "Yangilandi",
+    title: "Yangiliklar bitta oynada",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🗂️",
+        title: "Ketma-ket modallar yo'q",
+        text: "Bir nechta ko'rilmagan e'lon bo'lsa, ular endi bitta oynada «Yangilik 2/5» ko'rinishida ketma-ket ko'rsatiladi («Keyingi yangilik» tugmasi bilan), «Hammasini ko'rdim» bilan birdan yopiladi. 3 haftadan eski e'lonlar oynada chiqmaydi (o'quvchilar ularni umumiy chatda ko'radi).",
+      },
+    ],
+  },
+  {
     id: "student-uzbek-skins-3d-2026-11-28",
     date: "2026-11-28",
     audience: "student",
@@ -1971,6 +1986,17 @@ export const NEWS: NewsItem[] = [
 ];
 
 /** O'quvchiga hali ko'rsatilmagan eng yangi yangilik (ro'yxat yangidan eskiga) */
-export function pendingNews(seen: readonly string[], audience: NewsItem["audience"] = "student"): NewsItem | null {
-  return NEWS.find((n) => n.audience === audience && !seen.includes(n.id)) ?? null;
+/** Shundan eski e'lonlar oynada ko'rsatilmaydi (ular chatda bor) — uzoq kirmagan o'quvchiga eskilar to'planib qolmasin */
+export const NEWS_MAX_AGE_DAYS = 21;
+/** Bir oynada ko'pi bilan shuncha e'lon */
+export const NEWS_MAX_BATCH = 12;
+
+/** Ko'rilmagan e'lonlar, eng yangisi birinchi (NEWS shu tartibda yoziladi) */
+export function pendingNewsList(seen: readonly string[], audience: NewsItem["audience"] = "student", now = Date.now()): NewsItem[] {
+  const since = now - NEWS_MAX_AGE_DAYS * 86_400_000;
+  return NEWS.filter((n) => n.audience === audience && !seen.includes(n.id) && Date.parse(n.date) >= since).slice(0, NEWS_MAX_BATCH);
+}
+
+export function pendingNews(seen: readonly string[], audience: NewsItem["audience"] = "student", now = Date.now()): NewsItem | null {
+  return pendingNewsList(seen, audience, now)[0] ?? null;
 }
