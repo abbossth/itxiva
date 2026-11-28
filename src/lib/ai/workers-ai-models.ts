@@ -1,0 +1,13 @@
+// Bepul (Workers AI Free) ochiq kodli modellar — sifati bo'yicha navbat. Biri o'chirilsa (410) yoki pullik bo'lib
+// qolsa (403), keyingisi ishlatiladi. Sayt server'i ham, realtime worker (/ai/probe) ham shu ro'yxatdan foydalanadi.
+export const WORKERS_AI_MODELS = [
+  "@cf/openai/gpt-oss-120b",
+  "@cf/google/gemma-4-26b-a4b-it",
+  "@cf/qwen/qwen3.8-27b",
+  "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  "@cf/zai-org/glm-4.7-flash",
+  "@cf/openai/gpt-oss-20b",
+];
+
+/** JSON sxemani (response_format: json_schema) qo'llab-quvvatlaydigan modellar */
+export const WORKERS_AI_JSON_SCHEMA_MODELS = new Set(["@cf/meta/llama-3.3-70b-instruct-fp8-fast"]);

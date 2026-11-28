@@ -8,6 +8,8 @@ import { ZoneRoom, type ZoneTicket } from "../../src/lib/live-game/zone-room";
 import type { PvpTickInput } from "../../src/lib/live-game/pvp-types";
 import { VoiceRoomCore, emptyVoiceState, type VoiceAttachment, type VoiceStored } from "../../src/lib/live-game/voice-room";
 import type { VoiceControl, VoiceTicket } from "../../src/lib/live-game/voice-protocol";
+import { probeAi, runAi, type AiEnv } from "./ai";
+import { WORKERS_AI_MODELS } from "../../src/lib/ai/workers-ai-models";
 
 export interface Env {
   ARENA_ROOM: DurableObjectNamespace;
@@ -16,6 +18,8 @@ export interface Env {
   ARENA_SECRET: string;
   RESULT_URL: string;
   ZONE_RESULT_URL: string;
+  /** Workers AI (bepul ochiq modellar) */
+  AI: AiEnv["AI"];
 }
 
 const ROOM_PATH = /^\/room\/([a-f0-9]{24})\/(\d{1,3})$/;
@@ -35,6 +39,9 @@ export default {
     // Sayt "Yashil zona" xonasi bor-yo'qligini shu yerdan tekshiradi (yo'q bo'lsa — HTTP yo'li)
     if (url.pathname === "/health/zone") return new Response("ok", { headers: { "access-control-allow-origin": "*" } });
     if (url.pathname === "/health/voice") return new Response("ok", { headers: { "access-control-allow-origin": "*" } });
+    // Bepul ochiq AI: sayt server'idan imzolangan so'rov; /ai/probe — qaysi modellar ishlayotgani
+    if (url.pathname === "/ai/run") return runAi(req, env);
+    if (url.pathname === "/ai/probe") return probeAi(env, WORKERS_AI_MODELS);
     const vm = url.pathname.match(VOICE_PATH) ?? url.pathname.match(VOICE_CTL_PATH);
     if (vm) {
       if (url.pathname.endsWith("/ctl") ? req.method !== "POST" : req.headers.get("Upgrade") !== "websocket") return new Response("Noto'g'ri so'rov", { status: 400 });

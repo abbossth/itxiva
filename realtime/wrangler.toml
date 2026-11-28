@@ -8,6 +8,10 @@ compatibility_date = "2026-10-01"
 RESULT_URL = "https://www.itxiva.uz/api/live/pvp/result"
 ZONE_RESULT_URL = "https://www.itxiva.uz/api/live/zone/result"
 
+# Bepul ochiq kodli AI modellari (uyga vazifani tekshirish va baholash uchun; sayt server'i /ai/run orqali chaqiradi)
+[ai]
+binding = "AI"
+
 [[durable_objects.bindings]]
 name = "ARENA_ROOM"
 class_name = "ArenaRoom"

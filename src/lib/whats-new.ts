@@ -29,6 +29,36 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-free-open-ai-2026-11-29",
+    date: "2026-11-29",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "AI tekshiruvi endi bepul ochiq modellarda ishlaydi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🧠",
+        title: "Pullik xizmatsiz",
+        text: "Uyga vazifani tekshirish, avtomatik baholash va «AI bilan yozilganmi» tekshiruvi endi bepul ochiq kodli modellarda (gpt-oss-120b, Gemma 4, Qwen 3.8, Llama 3.3, GLM 4.7) ishlaydi. Ular Cloudflare'dagi o'z serverimizda, kalit va to'lovsiz ishga tushadi. Biror model o'chirilsa, keyingisiga o'zi o'tadi. Kunlik bepul limit bor (taxminan 50 ta vazifa tekshiruvi). Tugasa, qolgan vazifalar ertasi kuni o'zi tekshiriladi. Rasm va PDF fayllarni bu modellar ko'rmaydi: bunday vazifalar sizga qoldiriladi.",
+      },
+    ],
+  },
+  {
+    id: "student-free-ai-check-2026-11-29",
+    date: "2026-11-29",
+    audience: "student",
+    badge: "Yangilandi",
+    title: "Vazifalaringiz tezroq tekshiriladi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚡",
+        title: "AI tekshiruvi ishga tushdi",
+        text: "Uyga vazifani yuborganingizdan keyin AI uni bir necha soniyada tekshiradi: har bir topshiriq bo'yicha to'g'ri yoki xato, xato bo'lsa nima uchun ekanini yozadi. Baho noto'g'ri deb o'ylasangiz, «Bahoga e'tiroz bildirish» tugmasi bor.",
+      },
+    ],
+  },
+  {
     id: "mentor-news-batch-2026-11-28",
     date: "2026-11-28",
     audience: "mentor",

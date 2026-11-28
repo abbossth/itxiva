@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 import { generateStructuredWithGemini, GeminiError, isGeminiConfigured } from "./gemini";
+import { generateStructuredWithWorkersAi, isWorkersAiConfigured, WorkersAiError } from "./workers-ai";
 
 const MODEL = "claude-opus-5-5";
 
@@ -12,8 +13,9 @@ function isClaudeConfigured(): boolean {
 }
 
 /** Kamida bitta AI provayder (Claude yoki zaxiradagi Gemini) sozlanganmi */
+/** Kamida bitta AI provayder sozlanganmi: Gemini, bepul ochiq modellar (Workers AI) yoki Claude */
 export function isAiConfigured(): boolean {
-  return isClaudeConfigured() || isGeminiConfigured();
+  return isClaudeConfigured() || isGeminiConfigured() || isWorkersAiConfigured();
 }
 
 function getClient(): Anthropic {
@@ -74,7 +76,7 @@ export async function generateStructured<Schema extends z.ZodType>(
   params: GenerateParams<Schema>
 ): Promise<z.infer<Schema>> {
   if (!isAiConfigured()) {
-    throw new AiError("AI yordamchi sozlanmagan: ANTHROPIC_API_KEY yoki GEMINI_API_KEY kiritilmagan");
+    throw new AiError("AI yordamchi sozlanmagan");
   }
 
   // Asosiy provayder — Gemini. Claude faqat Gemini sozlanmagan yoki javob bera olmagan holatda ishlatiladi.
@@ -104,8 +106,26 @@ export async function generateStructured<Schema extends z.ZodType>(
     }
   }
 
-  if (!isClaudeConfigured() || (geminiError && Date.now() < claudeUnavailableUntil)) {
-    throw geminiError ?? new AiError("AI yordamchi sozlanmagan");
+  // Bepul ochiq kodli modellar (Cloudflare Workers AI: gpt-oss, Gemma, Qwen, Llama) — o'zimizning worker orqali
+  let freeError: AiError | null = null;
+  if (isWorkersAiConfigured()) {
+    try {
+      return await generateStructuredWithWorkersAi({
+        schema: params.schema,
+        system: SYSTEM_PROMPT,
+        prompt: params.prompt,
+        maxTokens: params.maxTokens ?? 16000,
+        hasAttachments: (params.attachments ?? []).length > 0,
+        deadlineMs: params.deadlineMs,
+      });
+    } catch (error) {
+      freeError = new AiError(error instanceof WorkersAiError ? error.message : "Bepul AI'ga ulanib bo'lmadi. Keyinroq qayta urinib ko'ring");
+      if (!(error instanceof WorkersAiError)) console.error("Workers AI request failed:", error);
+    }
+  }
+
+  if (!isClaudeConfigured() || ((geminiError || freeError) && Date.now() < claudeUnavailableUntil)) {
+    throw freeError ?? geminiError ?? new AiError("AI yordamchi sozlanmagan");
   }
 
   try {
@@ -114,8 +134,8 @@ export async function generateStructured<Schema extends z.ZodType>(
     if (error instanceof ClaudeFailure && error.sticky) {
       claudeUnavailableUntil = Date.now() + CLAUDE_COOLDOWN_MS;
     }
-    // Gemini ham ishlamagan bo'lsa, mentorga asosiy provayderning xabari ko'rsatiladi
-    if (geminiError && error instanceof AiError) throw geminiError;
+    // Boshqalari ham ishlamagan bo'lsa, mentorga bepul AI (yoki Gemini) xabari ko'rsatiladi
+    if ((freeError || geminiError) && error instanceof AiError) throw freeError ?? geminiError!;
     throw error;
   }
 }
