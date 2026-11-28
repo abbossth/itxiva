@@ -804,11 +804,19 @@ export function buildCharModel(THREE: Three, raw: Partial<GameLook> | null | und
     const inner = mesh(geo(new THREE.SphereGeometry(0.05, 16, 12)), skinShade, head, f.p.x + s * 0.026, f.p.y, f.p.z + 0.012);
     inner.scale.set(0.3, 0.85, 0.6);
   }
-  // Nose: small soft button
+  // Nose: a soft bridge rising from between the eyes into a small rounded tip with gentle nostril wings
   {
-    const f = hs.frame(0, 1.86, -0.012);
-    const nose = mesh(geo(new THREE.SphereGeometry(0.036, 20, 16)), skin, head, f.p.x, f.p.y, f.p.z);
-    nose.scale.set(1.2, 0.85, 0.85);
+    const bridge: T.Vector3[] = [];
+    for (let i = 0; i <= 5; i++) bridge.push(hs.frame(0, 1.66 + i * 0.04, 0.002 + i * 0.004).p);
+    mesh(geo(sweep(THREE, bridge, (t) => [0.016 + 0.012 * t, 0.006 + 0.01 * t], (p, o) => o.copy(p).normalize(), { rows: 12, seg: 10 })), skin, head);
+    const f = hs.frame(0, 1.87, -0.008);
+    const tip = mesh(geo(new THREE.SphereGeometry(0.034, 24, 18)), skin, head, f.p.x, f.p.y, f.p.z);
+    tip.scale.set(1.15, 0.9, 0.95);
+    for (const sg of [-1, 1]) {
+      const w = hs.frame(sg * 0.075, 1.9, -0.012);
+      const wing = mesh(geo(new THREE.SphereGeometry(0.02, 16, 12)), skin, head, w.p.x, w.p.y, w.p.z);
+      wing.scale.set(1.1, 0.8, 0.9);
+    }
   }
   // Blush: soft painted patches on the cheeks
   const blushTex = canvasTex(128, 128, (c) => {
@@ -1079,18 +1087,27 @@ export function buildCharModel(THREE: Three, raw: Partial<GameLook> | null | und
       );
       return mesh(geo(g), o.m ?? hair, hairRoot);
     };
-    const flickOut = (az: number, pol: number, lift: number) => hs.frame(az, pol, lift).p;
     const shortLine = keys([[0, 0.98], [0.45, 1.02], [0.9, 1.16], [1.06, 1.66], [1.2, 1.66], [1.34, 1.46], [1.62, 1.42], [1.95, 1.62], [2.5, 1.98], [Math.PI, 2.16]]);
     const volume = (base: number, crown: number, back = 0.02) => (az: number, pol: number, f: number) =>
       base + crown * Math.pow(1 - f, 0.6) + back * Math.max(0, -Math.cos(az)) * Math.sin(Math.min(Math.PI, pol * 1.4)) + 0.006 * Math.sin(az * 9 + pol * 4) * f;
 
     if (style === "mohawk") {
-      const stub = track(new THREE.MeshPhysicalMaterial({ color: C(skinHex).lerp(C("#3b2314"), 0.35), roughness: 0.85, normalMap: det("hair", [10, 2]), normalScale: new THREE.Vector2(0.4, 0.4) }));
+      // shaved sides (short dark stubble) and a crest from the front hairline over the top to the nape
+      const stub = track(new THREE.MeshPhysicalMaterial({ color: C(skinHex).lerp(C("#2c190e"), 0.55), roughness: 0.9, normalMap: det("hair", [10, 2]), normalScale: new THREE.Vector2(0.5, 0.5) }));
       shell(shortLine, () => 0.004, stub);
-      for (let i = 0; i < 8; i++) {
-        const pol = 0.32 + i * 0.22;
-        const lift = 0.2 - Math.abs(i - 3) * 0.02;
-        clump([[0, pol - 0.12, 0.0], [0, pol, 0.06]], 0.075, 0.05, { tail: [flickOut(0, pol + 0.18, lift)], taper: 0.8 });
+      const up = V(0, 1, 0);
+      const n = 9;
+      for (let i = 0; i < n; i++) {
+        const t = -0.85 + (i / (n - 1)) * 2.6; // < 0 — front half (az 0), > 0 — back half (az π)
+        const az = t < 0 ? 0 : Math.PI;
+        const pol = Math.max(0.06, Math.abs(t));
+        const base = hs.frame(az, pol, 0.02);
+        const len = 0.2 - Math.abs(t - 0.2) * 0.05;
+        // spikes stand up and lean back a little
+        const dir = base.n.clone().addScaledVector(up, 0.35).add(V(0, 0, -0.35)).normalize();
+        const tip = base.p.clone().addScaledVector(dir, len);
+        const mid = base.p.clone().addScaledVector(dir, len * 0.5);
+        clump([[az, Math.max(0.05, pol - 0.12), 0.0], [az, pol, 0.03]], 0.075, 0.06, { tail: [mid, tip], taper: 0.7, root: 0.15 });
       }
     } else if (style === "spiky" || style === "fire") {
       shell(shortLine, volume(0.03, 0.03), hair);

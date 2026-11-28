@@ -13,22 +13,48 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Head sculpt: a point on the sphere of radius HEAD_R → the sculpted head (full cheeks, soft small chin) */
+/**
+ * Head sculpt: a point on the sphere of radius HEAD_R → a natural stylised head (not a ball): broad cranium,
+ * slightly flatter face plane, soft temples, a gentle brow ridge, cheekbones, a jaw that narrows into a small
+ * rounded chin, and the back of the skull (occiput) fuller than the front.
+ */
 export function sculptHead(x: number, y: number, z: number, out: T.Vector3): T.Vector3 {
   const ny = y / HEAD_R;
   const nz = z / HEAD_R;
+  const ax = Math.abs(x / HEAD_R);
+  const front = smooth(0.05, 0.75, nz);
+  // Lower face: the jaw narrows toward a small chin (more at the front than at the back of the head)
   if (ny < 0) {
     const k = smooth(0, -1, ny);
-    x *= 1 - 0.16 * k * k;
-    z *= 1 - 0.05 * k;
-    y *= 1 - 0.08 * k;
+    x *= 1 - (0.18 + 0.12 * front) * Math.pow(k, 1.4);
+    z *= 1 - 0.06 * k * (1 - front);
+    y *= 1 - 0.09 * k;
   }
-  const cheek = Math.exp(-((ny + 0.32) ** 2) / 0.05) * smooth(0.1, 0.7, nz) * smooth(0.25, 0.75, Math.abs(x / HEAD_R));
-  x *= 1 + 0.06 * cheek;
-  z *= 1 + 0.03 * cheek;
-  if (nz > 0.5) z *= 1 - 0.04 * smooth(0.5, 1, nz);
-  if (nz < 0 && ny > -0.2) z *= 1 + 0.05 * smooth(0, -1, nz);
-  return out.set(x, y * 1.02, z * 0.96);
+  // Chin: a soft rounded point slightly forward and down
+  const chin = Math.exp(-(ax * ax) / 0.04) * smooth(-0.55, -0.95, ny) * front;
+  z *= 1 + 0.06 * chin;
+  y *= 1 + 0.03 * chin;
+  // Cheekbones (upper cheeks, toward the sides) and a little fullness below them
+  const cheekbone = Math.exp(-((ny + 0.12) ** 2) / 0.03) * smooth(0.2, 0.7, nz) * smooth(0.45, 0.8, ax);
+  const cheek = Math.exp(-((ny + 0.38) ** 2) / 0.04) * smooth(0.15, 0.7, nz) * smooth(0.3, 0.7, ax);
+  x *= 1 + 0.035 * cheekbone + 0.03 * cheek;
+  z *= 1 + 0.02 * cheek;
+  // Temples: a soft hollow at the sides above the eye line
+  const temple = Math.exp(-((ny - 0.22) ** 2) / 0.03) * smooth(0.65, 0.95, ax) * smooth(-0.2, 0.3, nz);
+  x *= 1 - 0.035 * temple;
+  // Brow ridge: a gentle shelf above the eyes
+  const brow = Math.exp(-((ny - 0.24) ** 2) / 0.012) * smooth(0.6, 0.9, nz) * (1 - smooth(0.25, 0.55, ax));
+  z *= 1 + 0.018 * brow;
+  // Flatter face plane, rounder back of the skull (occiput), a slightly broader cranium on top
+  if (nz > 0.45) z *= 1 - 0.055 * smooth(0.45, 1, nz) * (1 - 0.5 * smooth(-0.5, -0.9, ny));
+  if (nz < 0 && ny > -0.35) z *= 1 + 0.07 * smooth(0, -0.9, nz) * (1 - smooth(0.6, 1, ny));
+  if (ny > 0.25) {
+    const top = smooth(0.25, 0.8, ny);
+    x *= 1 + 0.02 * top;
+    z *= 1 + 0.015 * top;
+  }
+  // Overall: a touch taller than wide (an oval head, not a ball)
+  return out.set(x * 0.975, y * 1.035, z * 0.95);
 }
 
 /** az: 0 = front (+z), +π/2 = character's left (+x), π = back. pol: 0 = top, π = bottom */

@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-character-face-2026-11-28",
+    date: "2026-11-28",
+    audience: "student",
+    badge: "Yangilandi",
+    title: "Personaj yuzi tabiiyroq",
+    slides: [
+      {
+        art: "character-hello",
+        title: "Endi shar emas — haqiqiy yuz",
+        text: "Personajlar boshi tabiiy shaklga keltirildi: yonoq suyaklari, yumshoq iyak, burun qirrasi, peshona va ensa bor. «Irokez» sochi ham tuzatildi: tikanlar tepadan orqaga ketadi, yon tomonlarda qisqa qirqilgan soch bor.",
+      },
+    ],
+    cta: { label: "Personajimni ko'rish", href: "/profile" },
+  },
+  {
     id: "mentor-integrity-stronger-2026-11-28",
     date: "2026-11-28",
     audience: "mentor",
