@@ -79,14 +79,20 @@ export async function getUploadPresignedUrl({
 export async function getDownloadPresignedUrl({
   key,
   expiresInSeconds = 3600, // 1 hour
+  downloadName,
 }: {
   key: string;
   expiresInSeconds?: number;
+  /** Berilsa — brauzer faylni ochmasdan shu nom bilan yuklab oladi (Content-Disposition: attachment) */
+  downloadName?: string;
 }): Promise<string> {
   const client = getS3Client();
   const command = new GetObjectCommand({
     Bucket: R2_BUCKET,
     Key: key,
+    ...(downloadName
+      ? { ResponseContentDisposition: `attachment; filename="${downloadName.replace(/[^\w.\- ]+/g, "_")}"; filename*=UTF-8''${encodeURIComponent(downloadName)}` }
+      : {}),
     // Fayl nomi noyob va o'zgarmas — havola amal qilguncha brauzer qayta yuklamaydi (boshqalar keshlamaydi)
     ResponseCacheControl: `private, max-age=${expiresInSeconds}, immutable`,
   });

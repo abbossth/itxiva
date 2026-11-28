@@ -278,6 +278,28 @@ export function AiReviewPanel({
         </div>
       )}
 
+      {(review.sources ?? []).length > 0 && (
+        <div className="space-y-1">
+          <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">AI ochib o&apos;qigan havola va fayllar</p>
+          <ul className="space-y-1">
+            {(review.sources ?? []).map((src) => (
+              <li key={src.ref} className="flex items-start gap-1.5 text-xs">
+                <span aria-hidden>{src.ok ? "✅" : "⚠️"}</span>
+                <span className="min-w-0">
+                  {src.kind === "link" && /^https?:/.test(src.ref) ? (
+                    <a href={src.ref} target="_blank" rel="noopener noreferrer" className="break-all font-semibold text-teal-700 underline-offset-2 hover:underline dark:text-teal-300">
+                      {src.ref}
+                    </a>
+                  ) : (
+                    <span className="break-all font-semibold text-slate-700 dark:text-slate-200">{src.ref}</span>
+                  )}
+                  <span className={cn("ml-1", src.ok ? "text-slate-500 dark:text-slate-400" : "text-amber-700 dark:text-amber-300")}>— {src.note}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <OriginalitySection review={review} />
 
       <div>

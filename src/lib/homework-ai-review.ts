@@ -7,6 +7,9 @@ import { HomeworkSubmission } from "@/lib/db/models/homework-submission.model";
 import { Lesson } from "@/lib/db/models/lesson.model";
 import { Group } from "@/lib/db/models/group.model";
 import { findSimilarSubmissions } from "@/lib/homework-integrity";
+import { budgetSources, collectLinkContents, fileToText, type SourceContent } from "@/lib/homework-sources";
+import { transcribeImageWithWorkersAi } from "@/lib/ai/workers-ai";
+import { aiCacheKey, cachedAi } from "@/lib/ai/cache";
 
 // Uyga vazifa javobini AI bilan ko'rib chiqish: mentorning "AI bilan tekshirish" tugmasi ham, javob yuborilgach
 // fonda ishlaydigan avtomatik baholash ham shu yerdan foydalanadi. Natija keshlanadi (bir xil javob — bir so'rov).
@@ -14,6 +17,8 @@ import { findSimilarSubmissions } from "@/lib/homework-integrity";
 const REVIEW_MAX_FILES = 6;
 const REVIEW_MAX_FILE_BYTES = 5 * 1024 * 1024;
 const REVIEW_MAX_TOTAL_BYTES = 15 * 1024 * 1024;
+/** Bir tekshiruvda nechta rasm o'qiladi (bepul limitni tejash uchun) */
+const MAX_IMAGE_READS = 4;
 
 export interface SimilarSubmission {
   studentId: string;
@@ -23,7 +28,15 @@ export interface SimilarSubmission {
   percent: number;
 }
 
-export type HomeworkReviewResult = HomeworkReview & { similar: SimilarSubmission[] };
+/** Qaysi havola/fayl ochildi va AI'ga berildi (mentorga ko'rsatiladi) */
+export interface ReviewSource {
+  ref: string;
+  kind: "link" | "file";
+  ok: boolean;
+  note: string;
+}
+
+export type HomeworkReviewResult = HomeworkReview & { similar: SimilarSubmission[]; sources: ReviewSource[] };
 
 export type ReviewOutcome = { ok: true; review: HomeworkReviewResult } | { ok: false; message: string; unreadable?: boolean };
 
@@ -49,7 +62,21 @@ export async function reviewSubmission(
 
   const files: HomeworkReviewInput["files"] = [];
   const unreadFiles: string[] = [];
+  const fileSources: SourceContent[] = [];
   let totalBytes = 0;
+  // Kod, matn, Word/PowerPoint/Excel, zip, Jupyter, PDF — matni olinadi (har qanday AI o'qiy oladi)
+  for (const f of submission.files ?? []) {
+    if ((f.size ?? 0) > REVIEW_MAX_FILE_BYTES || AI_READABLE_TYPES.includes(f.mimeType ?? "") && f.mimeType !== "application/pdf") continue;
+    try {
+      const buffer = await downloadBuffer(f.key);
+      const t = fileToText(buffer, f.name, f.mimeType ?? "");
+      if (t) fileSources.push({ ref: f.name, kind: "file", ok: true, note: t.note, text: t.text });
+    } catch (error) {
+      console.error("AI review file text failed:", error);
+    }
+  }
+  const textRead = new Set(fileSources.map((x) => x.ref));
+  const imageJobs: Promise<SourceContent | null>[] = [];
   for (const f of candidates) {
     const readable =
       AI_READABLE_TYPES.includes(f.mimeType ?? "") &&
@@ -57,7 +84,7 @@ export async function reviewSubmission(
       (f.size ?? 0) <= REVIEW_MAX_FILE_BYTES &&
       totalBytes + (f.size ?? 0) <= REVIEW_MAX_TOTAL_BYTES;
     if (!readable) {
-      if (f.source === "student") unreadFiles.push(f.name);
+      if (f.source === "student" && !textRead.has(f.name)) unreadFiles.push(f.name);
       continue;
     }
     try {
@@ -68,18 +95,41 @@ export async function reviewSubmission(
       }
       totalBytes += buffer.length;
       files.push({ mimeType: f.mimeType!, data: buffer.toString("base64"), name: f.name, source: f.source });
+      // O'quvchining rasmi: bepul vision model rasmdagi kod/matnni aynan ko'chiradi (rasmni ko'rmaydigan model ham tekshira olsin)
+      if (f.source === "student" && f.mimeType?.startsWith("image/") && imageJobs.length < MAX_IMAGE_READS) {
+        const b64 = buffer.toString("base64");
+        const mime = f.mimeType;
+        const name = f.name;
+        // Bir xil rasm qayta o'qilmaydi (natija keshlanadi — mentor tugmasi tayyor natijani oladi)
+        imageJobs.push(
+          cachedAi(aiCacheKey("img-text:v1", [b64]), async () => {
+            const t = await transcribeImageWithWorkersAi(b64, mime, Math.min(40_000, deadlineMs ? deadlineMs * 0.6 : 40_000));
+            if (!t) throw new Error("o'qilmadi");
+            return t;
+          })
+            .then((text) => ({ ref: name, kind: "file" as const, ok: true, note: "rasmdagi kod/matn o'qildi", text }))
+            .catch(() => null)
+        );
+      }
     } catch (error) {
       console.error("AI review file download failed:", error);
       if (f.source === "student") unreadFiles.push(f.name);
     }
   }
 
+  // Havolalar birma-bir ochiladi (GitHub, Google Docs/Sheets/Slides, Drive, CodePen, Scratch, sayt) — rasmlar bilan parallel
+  const [linkSources, imageSources] = await Promise.all([
+    (submission.links ?? []).length > 0 ? collectLinkContents(submission.links ?? []) : Promise.resolve([]),
+    Promise.all(imageJobs),
+  ]);
+  const sources = budgetSources([...fileSources, ...imageSources.filter((x): x is SourceContent => Boolean(x)), ...linkSources]);
+
   const studentText = submission.text ?? "";
-  if (!studentText.trim() && !files.some((f) => f.source === "student")) {
+  if (!studentText.trim() && !files.some((f) => f.source === "student") && !sources.some((x) => x.ok)) {
     return {
       ok: false,
       unreadable: true,
-      message: "AI bu javobni o'qiy olmaydi: matn yo'q, fayllar esa rasm yoki PDF emas. Javobni o'zingiz tekshiring",
+      message: "AI bu javobni o'qiy olmaydi: matn yo'q, havolalar ochilmadi, fayllardan matn olib bo'lmadi. Javobni o'zingiz tekshiring",
     };
   }
 
@@ -107,6 +157,7 @@ export async function reviewSubmission(
       // AI'ga boshqa o'quvchilarning ismi yuborilmaydi
       similarAnswers: similar.map((s) => ({ percent: s.percent, text: s.text })),
       previousAnswers: previous.map((p) => p.text ?? "").filter((t) => t.trim()),
+      sources,
     },
     { fresh, deadlineMs }
   );
@@ -121,6 +172,7 @@ export async function reviewSubmission(
         lessonId: s.lessonId.toString(),
         percent: s.percent,
       })),
+      sources: sources.map(({ ref, kind, ok, note }) => ({ ref, kind, ok, note })),
     },
   };
 }

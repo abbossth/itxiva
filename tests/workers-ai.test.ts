@@ -5,8 +5,8 @@ import { z } from "zod";
 vi.stubEnv("NEXT_PUBLIC_ARENA_WS_URL", "wss://ai.example.test");
 vi.stubEnv("ARENA_SECRET", "s");
 
-const { generateStructuredWithWorkersAi, extractJson, resetWorkersAiState, WorkersAiError } = await import("@/lib/ai/workers-ai");
-const { WORKERS_AI_MODELS } = await import("@/lib/ai/workers-ai-models");
+const { generateStructuredWithWorkersAi, extractJson, resetWorkersAiState, WorkersAiError, transcribeImageWithWorkersAi } = await import("@/lib/ai/workers-ai");
+const { WORKERS_AI_MODELS, WORKERS_AI_VISION_MODELS } = await import("@/lib/ai/workers-ai-models");
 const { hmacVerify } = await import("@/lib/live-game/arena-token");
 
 const schema = z.object({ score: z.number(), feedback: z.string() });
@@ -60,5 +60,21 @@ describe("bepul ochiq AI", () => {
   it("JSON ajratish: atrofdagi matn va o'ramlar olib tashlanadi", () => {
     expect(extractJson('Mana javob:\n```json\n{"a": 1}\n```\nTayyor')).toEqual({ a: 1 });
     expect(() => extractJson("JSON yo'q")).toThrow();
+  });
+
+  it("rasm o'qish: vision modelga rasm yuboriladi, <think> olib tashlanadi; birinchisi o'chirilgan bo'lsa — zaxira", async () => {
+    const seen: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_u: string, init: RequestInit) => {
+        const body = JSON.parse(String(init.body));
+        seen.push(body.model);
+        expect(body.messages[0].content[1].image_url.url).toBe("data:image/png;base64,AAAA");
+        if (body.model === WORKERS_AI_VISION_MODELS[0]) return reply({ ok: false, code: 5028, message: "gone" });
+        return reply({ ok: true, text: "<think>...</think>```python\nprint(1)\n```\nTavsif: kod" });
+      })
+    );
+    expect(await transcribeImageWithWorkersAi("AAAA", "image/png")).toBe("```python\nprint(1)\n```\nTavsif: kod");
+    expect(seen).toEqual(WORKERS_AI_VISION_MODELS.slice(0, 2));
   });
 });

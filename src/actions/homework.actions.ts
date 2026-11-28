@@ -924,6 +924,8 @@ export async function returnHomeworkAction(input: unknown): Promise<ActionResult
 export async function getHomeworkFileUrlAction(params: {
   submissionId: string;
   key: string;
+  /** true — ochilmaydi, yuklab olinadi (asl nomi bilan) */
+  download?: boolean;
 }): Promise<{ success: boolean; downloadUrl?: string; message?: string }> {
   const session = await requireAuth();
   if (!isObjectId(params.submissionId)) return { success: false, message: "Fayl topilmadi" };
@@ -934,12 +936,13 @@ export async function getHomeworkFileUrlAction(params: {
   if (session.role !== "mentor" && submission.studentId.toString() !== session.userId) {
     return { success: false, message: "Ruxsat berilmagan" };
   }
-  if (!submission.files?.some((f) => f.key === params.key)) {
+  const file = submission.files?.find((f) => f.key === params.key);
+  if (!file) {
     return { success: false, message: "Fayl topilmadi" };
   }
 
   try {
-    return { success: true, downloadUrl: await getDownloadPresignedUrl({ key: params.key }) };
+    return { success: true, downloadUrl: await getDownloadPresignedUrl({ key: params.key, downloadName: params.download ? file.name : undefined }) };
   } catch (error) {
     console.error("Homework file URL error:", error);
     return { success: false, message: "Faylga kirishda xatolik yuz berdi" };

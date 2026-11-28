@@ -29,6 +29,42 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-ai-reads-links-images-2026-11-29",
+    date: "2026-11-29",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "AI havolalar, fayllar va rasmlarni ham tekshiradi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🔗",
+        title: "Har bir havola birma-bir ochiladi",
+        text: "AI tekshiruvi endi o'quvchi yuborgan havolalarni ochib o'qiydi: GitHub repozitoriy (fayllari va kodi), GitHub fayli yoki gist, Google Docs/Sheets/Slides va Drive fayli (hammaga ochiq bo'lsa), CodePen (HTML/CSS/JS), Scratch loyihasi (spritelar va bloklar), oddiy sayt (manba kodi va CSS/JS). Fayllardan ham matn olinadi: kod, Word, PowerPoint, Excel, zip arxiv, Jupyter, matnli PDF. Skrinshotdagi kodni bepul vision model aynan ko'chiradi. AI panelida qaysi havola ochilgani va qaysi biri ochilmagani sababi bilan ko'rsatiladi (masalan, «ulashish yopiq»).",
+      },
+      {
+        art: "emoji",
+        emoji: "🖼️",
+        title: "Rasmni saytning o'zida ko'rish",
+        text: "Javobdagi rasmlar kichik ko'rinishda chiqadi. Bosilsa, sayt ichida to'liq ekranda ochiladi: kattalashtirish, oldingi/keyingi rasm, Esc bilan yopish. Yonidagi tugma faylni asl nomi bilan yuklab oladi.",
+      },
+    ],
+  },
+  {
+    id: "student-ai-reads-links-2026-11-29",
+    date: "2026-11-29",
+    audience: "student",
+    badge: "Yangilandi",
+    title: "Havola va fayllaringiz ham tekshiriladi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🔗",
+        title: "GitHub, Google Docs, Scratch…",
+        text: "Vazifaga havola qo'shsangiz, AI uni ochib tekshiradi: GitHub, Google Docs, CodePen, Scratch, saytlar. Google hujjatini «Havolaga ega hamma ko'ra oladi» qilib ulashing, aks holda AI uni ochib ko'ra olmaydi. Kod skrinshotlari ham o'qiladi.",
+      },
+    ],
+  },
+  {
     id: "mentor-free-open-ai-2026-11-29",
     date: "2026-11-29",
     audience: "mentor",
