@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-uzbek-skins-3d-2026-11-28",
+    date: "2026-11-28",
+    audience: "student",
+    badge: "Yangilandi",
+    title: "O'zbek skinlari va ninja niqobi yangilandi",
+    slides: [
+      {
+        art: "skins",
+        title: "Dutor, dubulg'a va do'ppi",
+        text: "«Dutor ustasi» endi chust do'ppi kiyadi va qo'lida uzun dastali haqiqiy dutor bor. «Ichan qal'a qo'riqchisi»da uchli po'lat dubulg'a: tepasida nayza uchi, oltin hoshiya va ensani yopuvchi sovut to'ri. Ninja niqobi esa yuzga yopishib turadi.",
+      },
+    ],
+    cta: { label: "Skinlarni ko'rish", href: "/profile" },
+  },
+  {
     id: "student-character-face-2026-11-28",
     date: "2026-11-28",
     audience: "student",

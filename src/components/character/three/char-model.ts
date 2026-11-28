@@ -1035,8 +1035,34 @@ export function buildCharModel(THREE: Three, raw: Partial<GameLook> | null | und
   const mouthM = track(new THREE.MeshPhysicalMaterial({ map: mouthTex.idle, transparent: true, depthWrite: false, roughness: 0.35, clearcoat: 0.4, polygonOffset: true, polygonOffsetFactor: -3 }));
   if (look.mouth !== "mask") decal(headPatch(THREE, hs, 0, 2.08, 0.26, 0.13, { lift: 0.003, rect: true, rings: 8, seg: 20 }), mouthM, head);
   else {
-    const mask = mesh(geo(new THREE.SphereGeometry(HEAD_R * 1.02, 64, 24, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.27)), fabric("#1f2937", {}, "weave", [12, 3]), head);
-    mask.scale.set(1, 1.02, 0.96);
+    // cloth mask hugging the lower face (follows the sculpted jaw), over the nose bridge, around to the ears
+    const maskM = fabric("#1f2937", {}, "weave", [12, 3]);
+    const top = (az: number) => 1.78 + 0.1 * Math.min(1, Math.abs(az) / 1.4);
+    mesh(
+      geo(
+        gridSurface(
+          THREE,
+          64,
+          16,
+          (u, v, out) => {
+            const az = (u * 2 - 1) * 1.75;
+            const pol = top(az) + v * (2.62 - top(az));
+            // lifted over the nose, close to the skin elsewhere
+            const nose = Math.exp(-(az * az) / 0.02) * Math.exp(-((pol - 1.88) ** 2) / 0.004) * 0.04;
+            out.copy(hs.frame(az, pol, 0.012 + nose).p);
+          },
+          { center: () => undefined }
+        )
+      ),
+      maskM,
+      head
+    );
+    const edge: T.Vector3[] = [];
+    for (let i = 0; i <= 24; i++) {
+      const az = (i / 24 * 2 - 1) * 1.75;
+      edge.push(hs.frame(az, top(az), 0.016).p);
+    }
+    mesh(geo(sweep(THREE, edge, () => [0.012, 0.008], (p, o) => o.copy(p).normalize(), { rows: 40, seg: 8 })), maskM, head);
   }
 
   // ---- Hair: volume shell (strand normal map, anisotropic sheen) + layered clumps ----
@@ -1274,6 +1300,67 @@ export function buildCharModel(THREE: Three, raw: Partial<GameLook> | null | und
       m,
       head
     );
+  /** Chust do'ppi: four-cornered black skullcap with white "qalampir" (chili) embroidery (shop item and skins) */
+  const buildDoppi = () => {
+    // Chust do'ppi: four-cornered black skullcap with white "qalampir" (chili) embroidery
+    const doppiTex = canvasTex(512, 128, (c) => {
+      c.fillStyle = "#121212";
+      c.fillRect(0, 0, 512, 128);
+      for (let i = 0; i < 5; i++) {
+        const cx = i * 128;
+        c.save();
+        c.translate(cx, 62);
+        c.scale(0.95, 1.05);
+        c.rotate(-0.5);
+        c.fillStyle = "#f5f5f0";
+        c.beginPath();
+        c.moveTo(0, -46);
+        c.bezierCurveTo(30, -30, 28, 30, 0, 46);
+        c.bezierCurveTo(-8, 20, -14, -20, 0, -46);
+        c.fill();
+        c.strokeStyle = "#121212";
+        c.lineWidth = 4;
+        c.beginPath();
+        c.moveTo(4, -30);
+        c.bezierCurveTo(16, -10, 14, 14, 4, 30);
+        c.stroke();
+        c.restore();
+        c.fillStyle = "#f5f5f0";
+        for (let k = 0; k < 6; k++) c.fillRect(i * 128 + 8 + k * 20, 6, 10, 5);
+      }
+    });
+    const dM = track(new THREE.MeshPhysicalMaterial({ map: doppiTex, roughness: 0.7, sheen: 1, sheenColor: C("#555555"), normalMap: det("weave", [16, 4]), normalScale: new THREE.Vector2(0.5, 0.5) }));
+    const topM = fabric("#141414", { sheen: 1, sheenColor: C("#555555") }, "weave", [8, 8], 0.5);
+    const dg = group(head, 0, 0, -0.01);
+    dg.rotation.x = -0.14;
+    // sides: bottom → top (v), embroidered texture wraps around
+    mesh(
+      geo(
+        loft(THREE, [
+          { y: 0.255, rx: 0.505, rz: 0.5, n: 3.3 },
+          { y: 0.33, rx: 0.5, rz: 0.495, n: 3.4 },
+          { y: 0.44, rx: 0.485, rz: 0.48, n: 3.4 },
+          { y: 0.52, rx: 0.46, rz: 0.455, n: 3.3 },
+        ], { seg: 72, rows: 16 })
+      ),
+      dM,
+      dg
+    );
+    mesh(
+      geo(
+        loft(THREE, [
+          { y: 0.575, rx: 0.001, rz: 0.001, n: 3 },
+          { y: 0.57, rx: 0.25, rz: 0.25, n: 3 },
+          { y: 0.55, rx: 0.42, rz: 0.415, n: 3.2 },
+          { y: 0.52, rx: 0.462, rz: 0.457, n: 3.3 },
+        ], { seg: 72, rows: 12 })
+      ),
+      topM,
+      dg
+    );
+    // white zig-zag braid along the bottom edge
+    mesh(geo(band(THREE, 0.507, 0.502, 0.02, 0.008, { n: 3.3 })), fabric("#f5f5f0", {}, "knit", [40, 1], 0.6), dg, 0, 0.262, 0);
+  };
   if (!cos) {
     const mainHex = main;
     switch (look.head) {
@@ -1309,64 +1396,7 @@ export function buildCharModel(THREE: Three, raw: Partial<GameLook> | null | und
         break;
       }
       case "beanie": {
-        // Chust do'ppi: four-cornered black skullcap with white "qalampir" (chili) embroidery
-        const doppiTex = canvasTex(512, 128, (c) => {
-          c.fillStyle = "#121212";
-          c.fillRect(0, 0, 512, 128);
-          for (let i = 0; i < 5; i++) {
-            const cx = i * 128;
-            c.save();
-            c.translate(cx, 62);
-            c.scale(0.95, 1.05);
-            c.rotate(-0.5);
-            c.fillStyle = "#f5f5f0";
-            c.beginPath();
-            c.moveTo(0, -46);
-            c.bezierCurveTo(30, -30, 28, 30, 0, 46);
-            c.bezierCurveTo(-8, 20, -14, -20, 0, -46);
-            c.fill();
-            c.strokeStyle = "#121212";
-            c.lineWidth = 4;
-            c.beginPath();
-            c.moveTo(4, -30);
-            c.bezierCurveTo(16, -10, 14, 14, 4, 30);
-            c.stroke();
-            c.restore();
-            c.fillStyle = "#f5f5f0";
-            for (let k = 0; k < 6; k++) c.fillRect(i * 128 + 8 + k * 20, 6, 10, 5);
-          }
-        });
-        const dM = track(new THREE.MeshPhysicalMaterial({ map: doppiTex, roughness: 0.7, sheen: 1, sheenColor: C("#555555"), normalMap: det("weave", [16, 4]), normalScale: new THREE.Vector2(0.5, 0.5) }));
-        const topM = fabric("#141414", { sheen: 1, sheenColor: C("#555555") }, "weave", [8, 8], 0.5);
-        const dg = group(head, 0, 0, -0.01);
-        dg.rotation.x = -0.14;
-        // sides: bottom → top (v), embroidered texture wraps around
-        mesh(
-          geo(
-            loft(THREE, [
-              { y: 0.255, rx: 0.505, rz: 0.5, n: 3.3 },
-              { y: 0.33, rx: 0.5, rz: 0.495, n: 3.4 },
-              { y: 0.44, rx: 0.485, rz: 0.48, n: 3.4 },
-              { y: 0.52, rx: 0.46, rz: 0.455, n: 3.3 },
-            ], { seg: 72, rows: 16 })
-          ),
-          dM,
-          dg
-        );
-        mesh(
-          geo(
-            loft(THREE, [
-              { y: 0.575, rx: 0.001, rz: 0.001, n: 3 },
-              { y: 0.57, rx: 0.25, rz: 0.25, n: 3 },
-              { y: 0.55, rx: 0.42, rz: 0.415, n: 3.2 },
-              { y: 0.52, rx: 0.462, rz: 0.457, n: 3.3 },
-            ], { seg: 72, rows: 12 })
-          ),
-          topM,
-          dg
-        );
-        // white zig-zag braid along the bottom edge
-        mesh(geo(band(THREE, 0.507, 0.502, 0.02, 0.008, { n: 3.3 })), fabric("#f5f5f0", {}, "knit", [40, 1], 0.6), dg, 0, 0.262, 0);
+        buildDoppi();
         break;
       }
       case "headphones": {
@@ -1743,13 +1773,7 @@ export function buildCharModel(THREE: Three, raw: Partial<GameLook> | null | und
         it(new THREE.ConeGeometry(0.06, 0.3, 6), track(new THREE.MeshPhysicalMaterial({ color: C("#e0f2fe"), roughness: 0.05, transmission: 0.6, thickness: 0.1, clearcoat: 1 })), Math.sin(a) * 0.4, 0.72, Math.cos(a) * 0.4);
       }
     if (cos.hat === "leaf") for (let i = 0; i < 5; i++) it(new THREE.SphereGeometry(0.12, 20, 14), fabric(i % 2 ? "#84cc16" : "#65a30d"), -0.36 + i * 0.18, 0.66, 0).scale.set(0.6, 1.6, 0.4);
-    if (cos.hat === "doppi") {
-      it(new THREE.CylinderGeometry(0.5, 0.57, 0.28, 4), fabric(hatHex ?? "#111827"), 0, 0.5, 0).rotation.y = Math.PI / 4;
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * Math.PI * 2;
-        it(new THREE.SphereGeometry(0.07, 14, 10), fabric(cos.hatTrim ?? "#f8fafc"), Math.sin(a) * 0.41, 0.52, Math.cos(a) * 0.41).scale.set(1, 1.4, 0.4);
-      }
-    }
+    if (cos.hat === "doppi") buildDoppi();
     if (cos.hat === "chugirma") {
       // Khorezm "chugirma": a tall sheepskin hat of tight woolly curls, down to just above the brows
       const fur = fabric(hatHex ?? "#f5f5f4", { roughness: 1, sheen: 1, sheenRoughness: 0.9, sheenColor: C("#ffffff") }, "fur", [8, 6], 1);
@@ -1778,8 +1802,54 @@ export function buildCharModel(THREE: Three, raw: Partial<GameLook> | null | und
       }
     }
     if (cos.hat === "guard") {
-      it(new THREE.ConeGeometry(0.7, 0.92, 48), metal("#a3acb9", 0.22), 0, 0.74, 0);
-      it(new THREE.TorusGeometry(0.64, 0.065, 12, 56), gloss(cos.hatTrim ?? "#22d3ee"), 0, 0.33, 0).rotation.x = Math.PI / 2;
+      // Khiva guard helmet: pointed steel dome with a spike, ornamented turquoise band, mail curtain over the nape
+      const steel = metal(hatHex ?? "#a3acb9", 0.22);
+      headDome(
+        (az) => 1.2 + 0.35 * Math.max(0, -Math.cos(az)),
+        (_az, pol) => 0.07 + 0.32 * Math.pow(Math.max(0, 1 - pol / 0.9), 2.2),
+        steel,
+        40
+      );
+      const top = hs.frame(0, 0.001, 0.39).p;
+      mesh(geo(new THREE.ConeGeometry(0.025, 0.2, 16)), steel, head, top.x, top.y + 0.09, top.z);
+      mesh(geo(new THREE.SphereGeometry(0.035, 16, 12)), metal("#d4a017", 0.2), head, top.x, top.y, top.z);
+      const trim = cos.hatTrim ?? "#22d3ee";
+      const bandTex = canvasTex(512, 64, (c) => {
+        c.fillStyle = "#b8860b";
+        c.fillRect(0, 0, 512, 64);
+        c.fillStyle = trim;
+        for (let i = 0; i < 16; i++) {
+          c.beginPath();
+          c.moveTo(i * 32 + 16, 10);
+          c.lineTo(i * 32 + 28, 32);
+          c.lineTo(i * 32 + 16, 54);
+          c.lineTo(i * 32 + 4, 32);
+          c.closePath();
+          c.fill();
+        }
+      });
+      const bandMat = track(new THREE.MeshPhysicalMaterial({ map: bandTex, metalness: 0.7, roughness: 0.3, clearcoat: 0.6 }));
+      headBand(1.18, -0.06, 0.07, 0.012, 0.075, bandMat);
+      // mail curtain (aventail): small rings pattern via normal map, from the band down to the neck at the sides/back
+      const mail = track(new THREE.MeshPhysicalMaterial({ color: C("#9ca3af"), metalness: 0.85, roughness: 0.4, normalMap: det("knit", [24, 6]), normalScale: new THREE.Vector2(1, 1), side: THREE.DoubleSide }));
+      mesh(
+        geo(
+          gridSurface(
+            THREE,
+            48,
+            10,
+            (u, v, out) => {
+              const az = Math.PI * 0.42 + u * Math.PI * 1.16;
+              const pol = 1.3 + 0.3 * Math.max(0, -Math.cos(az)) + v * 0.75;
+              out.copy(hs.frame(az, pol, 0.07 + v * 0.05).p);
+              out.y -= v * 0.04;
+            },
+            { center: (_u, _v, out) => out.set(0, 0, 0) }
+          )
+        ),
+        mail,
+        head
+      );
     }
     if (cos.eyepatch) {
       it(new THREE.SphereGeometry(0.11, 20, 14), leather("#111827"), 0.22, 0.0, 0.55).scale.set(1.1, 1, 0.4);
@@ -1932,17 +2002,22 @@ export function buildCharModel(THREE: Three, raw: Partial<GameLook> | null | und
       break;
     }
     case "dutor": {
-      const d = group(held, 0, 0.05, 0.08);
-      d.rotation.z = 0.6;
-      const wood = track(new THREE.MeshPhysicalMaterial({ color: C("#a0522d"), roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.2, normalMap: det("metal", [1, 3]), normalScale: new THREE.Vector2(0.3, 0.3) }));
-      const bowl = mesh(lathe([[0, -0.2], [0.07, -0.18], [0.11, -0.12], [0.11, -0.05], [0.07, 0.0], [0.03, 0.03], [0, 0.035]], 36), wood, d);
+      // Dutor: pear-shaped mulberry-wood bowl, a long fretted neck held diagonally, two silk strings, pegs
+      const d = group(held, 0, 0.0, 0.1);
+      d.rotation.set(0.15, 0.4, 0.75);
+      const wood = track(new THREE.MeshPhysicalMaterial({ color: C("#9a4a1c"), roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.15, normalMap: det("metal", [1, 4]), normalScale: new THREE.Vector2(0.3, 0.3) }));
+      const bowl = mesh(lathe([[0, -0.26], [0.08, -0.25], [0.13, -0.19], [0.14, -0.11], [0.11, -0.03], [0.06, 0.02], [0.035, 0.05], [0, 0.055]], 40), wood, d);
       bowl.scale.z = 0.55;
-      mesh(geo(new THREE.BoxGeometry(0.035, 0.5, 0.022)), wood, d, 0, 0.26, 0.01);
-      for (let i = 0; i < 6; i++) mesh(geo(new THREE.BoxGeometry(0.04, 0.004, 0.026)), leather("#3f2a1d"), d, 0, 0.08 + i * 0.06, 0.012);
-      for (const s of [-1, 1]) {
-        mesh(geo(new THREE.CylinderGeometry(0.0018, 0.0018, 0.66, 4)), metal("#e5e7eb", 0.2), d, s * 0.008, 0.16, 0.03);
-        mesh(geo(new THREE.CapsuleGeometry(0.008, 0.04, 3, 8)), wood, d, s * 0.03, 0.47, 0.01).rotation.z = Math.PI / 2;
+      const face = mesh(geo(new THREE.CircleGeometry(0.12, 32)), track(new THREE.MeshPhysicalMaterial({ color: C("#e0b07a"), roughness: 0.6 })), d, 0, -0.13, 0.076);
+      face.scale.y = 1.3;
+      mesh(geo(new THREE.BoxGeometry(0.032, 0.62, 0.022)), wood, d, 0, 0.36, 0.01);
+      for (let i = 0; i < 9; i++) mesh(geo(new THREE.BoxGeometry(0.036, 0.004, 0.026)), leather("#3f2a1d"), d, 0, 0.1 + i * 0.055, 0.013);
+      const strM = track(new THREE.MeshPhysicalMaterial({ color: C("#f5e6c8"), roughness: 0.5 }));
+      for (const sg of [-1, 1]) {
+        mesh(geo(new THREE.CylinderGeometry(0.0022, 0.0022, 0.86, 5)), strM, d, sg * 0.007, 0.2, 0.03);
+        mesh(geo(new THREE.CapsuleGeometry(0.009, 0.045, 3, 8)), wood, d, sg * 0.035, 0.6 + (sg > 0 ? 0.05 : 0), 0.01).rotation.z = Math.PI / 2;
       }
+      mesh(geo(new THREE.BoxGeometry(0.05, 0.012, 0.03)), leather("#2a1d15"), d, 0, -0.21, 0.08);
       break;
     }
   }
