@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { BellRing, ClipboardCheck, Clock, ChevronRight, RotateCcw, Check, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
@@ -22,6 +22,7 @@ import {
   gradeHomeworkAction,
   returnHomeworkAction,
   rejectHomeworkAppealAction,
+  retryHomeworkAiAction,
   checkHomeworkIntegrityAction,
   remindMissingHomeworkAction,
   HomeworkRoster,
@@ -332,6 +333,55 @@ export function HomeworkGradingView({
   );
 }
 
+/** AI avtomatik bahosi holati; ishlamay qolgan bo'lsa — "Hozir qayta urinish". Tekshirilayotganda sahifa o'zi yangilanadi */
+function AiGradeNote({ submissionId, status, note }: { submissionId: string; status: "pending" | "done" | "failed" | "skipped"; note: string }) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
+  // AI ishlayotganda natija chiqquncha har 5 soniyada yangilanadi (ko'pi bilan ~3 daqiqa)
+  useEffect(() => {
+    if (status !== "pending") return;
+    let n = 0;
+    const id = setInterval(() => {
+      if (++n > 36) clearInterval(id);
+      else router.refresh();
+    }, 5000);
+    return () => clearInterval(id);
+  }, [status, router]);
+  const retry = async () => {
+    setBusy(true);
+    try {
+      const r = await retryHomeworkAiAction(submissionId);
+      if (r.success) {
+        toast.success(r.message || "AI qayta tekshirmoqda…");
+        router.refresh();
+      } else toast.error(r.message || "Bo'lmadi");
+    } catch {
+      toast.error("Bo'lmadi");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-xs",
+        status === "failed" ? "bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300" : "bg-slate-50 text-slate-600 dark:bg-slate-800/60 dark:text-slate-300"
+      )}
+    >
+      <span className="min-w-0 flex-1">
+        🤖{" "}
+        {status === "pending" ? "AI javobni tekshirmoqda… (havolalar va rasmlar ham o'qilmoqda)" : status === "failed" ? `AI hozir baholay olmadi: ${note}` : note}
+      </span>
+      {(status === "failed" || status === "skipped") && (
+        <Button type="button" size="sm" variant="secondary" onClick={() => void retry()} disabled={busy}>
+          {busy ? "…" : "Hozir qayta urinish"}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** Mentor: o'quvchining e'tirozi — sababi; baho o'zgartirilsa (pastdagi forma) e'tiroz o'zi yopiladi, yoki rad etiladi */
 function AppealReview({ submissionId, reason, score, onDone }: { submissionId: string; reason: string; score: number | null; onDone: () => void }) {
   const { toast } = useToast();
@@ -480,21 +530,7 @@ function GradeForm({
         <Badge variant={HOMEWORK_STATE_BADGE[row.state]}>{HOMEWORK_STATE_LABELS[row.state]}</Badge>
         {submission.autoGraded && <Badge variant="secondary">🤖 AI baholadi — o&apos;zgartirishingiz mumkin</Badge>}
       </div>
-      {submission.aiGrade && !submission.autoGraded && (
-        <p
-          className={cn(
-            "rounded-xl px-3 py-2 text-xs",
-            submission.aiGrade.status === "failed" ? "bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300" : "bg-slate-50 text-slate-600 dark:bg-slate-800/60 dark:text-slate-300"
-          )}
-        >
-          🤖{" "}
-          {submission.aiGrade.status === "pending"
-            ? "AI javobni tekshirmoqda…"
-            : submission.aiGrade.status === "failed"
-              ? `AI hozir baholay olmadi: ${submission.aiGrade.note} Keyinroq avtomatik qayta uriniladi.`
-              : submission.aiGrade.note}
-        </p>
-      )}
+      {submission.aiGrade && !submission.autoGraded && <AiGradeNote submissionId={submission._id} status={submission.aiGrade.status} note={submission.aiGrade.note} />}
 
       {submission.appeal?.status === "open" && <AppealReview submissionId={submission._id} reason={submission.appeal.reason} score={submission.score} onDone={() => { router.refresh(); onDone(); }} />}
 

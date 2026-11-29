@@ -748,6 +748,9 @@ export async function getHomeworkRoster(lessonId: string): Promise<HomeworkRoste
   const lesson = await Lesson.findById(lessonId).select("title quarter order isPublished groupId homework").lean();
   if (!lesson?.homework?.isEnabled) return null;
 
+  // Mentor vazifani ochdi: AI ishlamay qolgan (yoki osilib qolgan) javoblar fonda darhol qayta tekshiriladi
+  kickAiRetries(lessonId);
+
   const [group, students, submissions] = await Promise.all([
     Group.findById(lesson.groupId).select("name grade").lean(),
     User.find({ groupId: lesson.groupId, role: "student" }).select("fullName login").lean(),
@@ -807,6 +810,57 @@ export async function gradeHomeworkAction(input: unknown): Promise<ActionResult>
   );
   revalidateHomework(r.lessonId);
   return { success: true, message: "Baho saqlandi" };
+}
+
+/** Shu vazifadagi AI ishlamay qolgan javoblarni fonda qayta ishga tushiradi (bir vaqtda 3 tagacha, 2 daqiqadan eskilari) */
+const AI_KICK_STALE_MS = 2 * 60_000;
+function kickAiRetries(lessonId: string) {
+  after(async () => {
+    try {
+      const stale = new Date(Date.now() - AI_KICK_STALE_MS);
+      const subs = await HomeworkSubmission.find({
+        lessonId,
+        status: "submitted",
+        $or: [{ "aiGrade.status": "failed", "aiGrade.at": { $lte: stale } }, { "aiGrade.status": "pending", "aiGrade.at": { $lte: new Date(Date.now() - 10 * 60_000) } }],
+      })
+        .select("_id integrity.status")
+        .limit(3)
+        .lean();
+      for (const s of subs) {
+        if (s.integrity?.status === "failed") await runIntegrityCheck(String(s._id)).catch(() => {});
+        await autoGradeHomework(String(s._id)).catch(() => {});
+      }
+      if (subs.length > 0) revalidateHomework(lessonId);
+    } catch (error) {
+      console.error("AI retry kick error:", error);
+    }
+  });
+}
+
+/** Mentor "Hozir qayta urinish" bosdi: AI tekshiruvi fonda darhol qayta ishga tushadi */
+export async function retryHomeworkAiAction(submissionId: string): Promise<ActionResult> {
+  await requireMentor();
+  if (!isObjectId(submissionId)) return { success: false, message: "Javob topilmadi" };
+  await connectToDatabase();
+  const sub = await HomeworkSubmission.findOneAndUpdate(
+    { _id: submissionId, status: "submitted", "aiGrade.status": { $ne: "pending" } },
+    { $set: { aiGrade: { status: "pending", at: new Date(), note: "" } } },
+    { returnDocument: "after" }
+  )
+    .select("lessonId integrity.status")
+    .lean();
+  if (!sub) return { success: false, message: "AI hozir tekshirmoqda yoki javob baholangan" };
+  after(async () => {
+    try {
+      if (sub.integrity?.status === "failed") await runIntegrityCheck(submissionId).catch(() => {});
+      await autoGradeHomework(submissionId);
+    } catch (error) {
+      console.error("Manual AI retry error:", error);
+    } finally {
+      revalidateHomework(sub.lessonId.toString());
+    }
+  });
+  return { success: true, message: "AI qayta tekshirmoqda…" };
 }
 
 /** O'quvchi o'z bahosiga e'tiroz bildiradi: ustozlarga xabar boradi, vazifa navbatga qaytadi */

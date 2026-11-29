@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { actAs, clearDb, guardsMock, sessionFor, startDb, stopDb } from "./helpers";
 
 // Bir dars bir necha guruhda: vazifa va test har guruhda alohida ochiladi
@@ -27,6 +27,9 @@ const homework = await import("@/actions/homework.actions");
 
 beforeAll(startDb);
 afterAll(stopDb);
+// "Bugun" — dushanba darsidan keyin (Toshkent 18:30): muddat hisobi hafta kuniga bog'liq, test kun/soatga qarab yiqilmasin
+beforeEach(() => vi.useFakeTimers({ now: Date.UTC(2026, 10, 30, 13, 30), toFake: ["Date"] }));
+afterEach(() => vi.useRealTimers());
 beforeEach(async () => {
   await clearDb();
   notifyGroup.mockClear();

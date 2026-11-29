@@ -154,4 +154,28 @@ describe("AI avtomatik baholash", () => {
       autoGradeBlockers({ ...base, checks: [{ ...good.checks[0], verdict: "unchecked" }, { ...good.checks[0], verdict: "unchecked" }, good.checks[0]] }, 0)
     ).toEqual(["javobning ko'p qismini ko'ra olmadi"]);
   });
+
+  it("AI ishlamay qolgan javob: mentor vazifani ochganda fonda qayta tekshiriladi; \"Hozir qayta urinish\" ham ishlaydi", async () => {
+    const { student, mentor, lessonId } = await seed();
+    next = new Error("AI xizmati hozir band");
+    actAs(sessionFor(student));
+    await hw.submitHomeworkAction({ lessonId, text: "<h1>Salom</h1>", links: [], files: [] });
+    await flushAfter();
+    const sub = await HomeworkSubmission.findOne({ studentId: student._id }).lean();
+    expect(sub?.aiGrade?.status).toBe("failed");
+
+    // 1) qo'lda: darhol qayta urinish
+    next = new Error("AI yana band");
+    actAs(sessionFor(mentor));
+    expect((await hw.retryHomeworkAiAction(String(sub!._id))).success).toBe(true);
+    await flushAfter();
+    expect((await HomeworkSubmission.findById(sub!._id).lean())?.aiGrade).toMatchObject({ status: "failed", note: expect.stringContaining("yana band") });
+
+    // 2) avtomatik: yana ishlamay qoldi, 2 daqiqadan ko'p o'tdi — mentor vazifani ochganda o'zi baholanadi
+    await HomeworkSubmission.updateOne({ _id: sub!._id }, { $set: { aiGrade: { status: "failed", at: new Date(Date.now() - 5 * 60_000), note: "band" } } });
+    next = good;
+    await hw.getHomeworkRoster(lessonId);
+    await flushAfter();
+    expect(await HomeworkSubmission.findById(sub!._id).lean()).toMatchObject({ status: "graded", autoGraded: true, score: 85 });
+  });
 });
