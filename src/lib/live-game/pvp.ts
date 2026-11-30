@@ -73,8 +73,8 @@ export const DASH_MS = 170;
 export const DASH_SPEED = 3.2;
 export const DASH_COOLDOWN_MS = 2500;
 /** Jang oldidan ovoz berish (soniya): 1) xaritalar to'plami, 2) shu to'plamdan xarita */
-export const PACK_VOTE_S = 10;
-export const MAP_VOTE_S = 12;
+export const PACK_VOTE_S = 7;
+export const MAP_VOTE_S = 10;
 
 /** G'olib jamoaning har a'zosiga */
 export const TEAM_WIN_BONUS = 400;

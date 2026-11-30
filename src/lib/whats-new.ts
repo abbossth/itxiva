@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-arena-vote-faster-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Tezroq",
+    title: "Xarita tanlash tezlashdi ⏱️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⏱️",
+        title: "7 + 10 soniya",
+        text: "Kiber arenada to'plamga ovoz berish endi 7 soniya, xaritaga ovoz berish 10 soniya davom etadi. Tezroq tanlang!",
+      },
+    ],
+  },
+  {
     id: "student-arena-pack-vote-2026-11-30",
     date: "2026-11-30",
     audience: "student",
@@ -39,7 +54,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "🗳️",
         title: "Ikki bosqichli ovoz",
-        text: "Jang oldidan avval hamma xaritalar to'plamiga ovoz beradi: Klassik olamlar, Yovvoyi dunyolar yoki O'zbekiston (10 soniya). Eng ko'p ovoz olgan to'plam tanlanadi va hamma shu to'plam xaritalaridan birini tanlaydi (12 soniya).",
+        text: "Jang oldidan avval hamma xaritalar to'plamiga ovoz beradi: Klassik olamlar, Yovvoyi dunyolar yoki O'zbekiston (7 soniya). Eng ko'p ovoz olgan to'plam tanlanadi va hamma shu to'plam xaritalaridan birini tanlaydi (10 soniya).",
       },
     ],
   },
