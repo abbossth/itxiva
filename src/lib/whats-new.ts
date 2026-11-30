@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-live-mic-howto-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Yordam",
+    title: "Mikrofonga ruxsat: «Ruxsat berish» ni bosing 🎙️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "👆",
+        title: "Brauzer o'zi so'raydi",
+        text: "Jonli o'yinni ochganingizda brauzer «itxiva.uz mikrofondan foydalanmoqchi» deb so'raydi. «Ruxsat berish» (Allow) tugmasini bosing, shunda o'yinga kirasiz. Oldin «Ruxsat bermaslik» ni bosgan bo'lsangiz, ekrandagi ko'rsatma bo'yicha 🔒 belgisi orqali yoqing.",
+      },
+    ],
+  },
+  {
     id: "student-homework-late-80-2026-11-30",
     date: "2026-11-30",
     audience: "student",
