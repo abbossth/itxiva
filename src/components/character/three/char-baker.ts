@@ -51,6 +51,26 @@ export function subscribeSheets(cb: () => void): () => void {
   return () => listeners.delete(cb);
 }
 
+// ---- Budget: every bake is heavy main-thread work (WebGL frames, outline filter, PNG) and each sheet holds a few
+// MB of canvas memory. In a grade-wide live game a phone could see 100+ classmates and froze baking them all.
+// Only the first N distinct looks get a 3D sheet; the rest keep the light vector drawing (callers fall back).
+const lookKeys = new Set<string>();
+let budget = 0;
+function sheetBudget(): number {
+  if (budget) return budget;
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  const mem = nav.deviceMemory ?? 4;
+  const cores = nav.hardwareConcurrency ?? 4;
+  const phone = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  budget = mem <= 2 || cores <= 4 ? 6 : phone ? 12 : 40;
+  return budget;
+}
+/** This look will not get a 3D sheet on this device (budget used up) — use a lighter drawing */
+export function sheetSkipped(look: Partial<GameLook> | null | undefined): boolean {
+  if (typeof document === "undefined") return false;
+  return !lookKeys.has(JSON.stringify(look ?? DEFAULT_LOOK)) && lookKeys.size >= sheetBudget();
+}
+
 /** Cached sheet or null (queues a bake). `holding` — e.g. "pickaxe" in the gold mine. */
 export function charSheet(look: Partial<GameLook> | null | undefined, displayW: number, holding: string | null = null): CharSheet | null {
   if (typeof document === "undefined" || webglOk === false) return null;
@@ -59,6 +79,11 @@ export function charSheet(look: Partial<GameLook> | null | undefined, displayW: 
   const e = cache.get(key);
   if (e?.state === "ready") return e.sheet;
   if (!e) {
+    const lk = JSON.stringify(look ?? DEFAULT_LOOK);
+    if (!lookKeys.has(lk)) {
+      if (lookKeys.size >= sheetBudget()) return null;
+      lookKeys.add(lk);
+    }
     cache.set(key, { state: "loading" });
     queue.push({ key, look: look ?? DEFAULT_LOOK, fw, holding });
     void pump();
@@ -77,8 +102,10 @@ export const sheetsUnavailable = () => webglOk === false;
 const idle = () =>
   new Promise<void>((resolve) => {
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
-    if (w.requestIdleCallback) w.requestIdleCallback(() => resolve(), { timeout: 60 });
-    else setTimeout(resolve, 16);
+    const go = () => (w.requestIdleCallback ? w.requestIdleCallback(() => resolve(), { timeout: 400 }) : setTimeout(resolve, 120));
+    // Hidden tab: no baking at all until the student comes back
+    if (document.visibilityState === "hidden") document.addEventListener("visibilitychange", go, { once: true });
+    else go();
   });
 /** Give the main thread back for a moment (input, animation frames) without waiting for full idleness */
 const yieldTask = () =>

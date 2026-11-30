@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-live-faster-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Tezroq",
+    title: "Jonli o'yinlar endi qotmaydi ⚡",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚡",
+        title: "Telefon yengillashdi",
+        text: "Katta o'yinlarda telefoningiz o'nlab personajni birdaniga chizib qotib qolardi. Endi zaif telefonlarda bir nechtasi 3D, qolganlari yengil rasmda chiqadi. Ovozli suhbatda ham bir vaqtda ko'pi bilan 4 kishining ovozi eshitiladi.",
+      },
+    ],
+  },
+  {
     id: "student-arena-uzbek-maps-2026-11-30",
     date: "2026-11-30",
     audience: "student",

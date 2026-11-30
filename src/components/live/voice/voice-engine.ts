@@ -40,6 +40,9 @@ const HANGOVER_MS = 350;
 /** Ijro buferi: paketlar notekis kelsa ham uzilmasin */
 const JITTER_S = 0.08;
 const MAX_AHEAD_S = 0.35;
+/** Bir vaqtda eshitiladigan (dekodlanadigan) eng ko'p gapiruvchi va "hozir gapiryapti" oynasi */
+const MAX_HEARD = 4;
+const HEARD_MS = 700;
 
 interface Remote {
   dec: AudioDecoder;
@@ -47,6 +50,8 @@ interface Remote {
   next: number;
   level: number;
   at: number;
+  /** Oxirgi marta ovozi dekodlangan payt */
+  heard: number;
 }
 
 export function voiceSupported(): boolean {
@@ -235,10 +240,24 @@ export class VoiceEngine {
     }
     const ctx = this.ctx;
     if (!ctx || this.snap.deaf) return;
+    // Bir vaqtda ko'pi bilan MAX_HEARD kishi eshitiladi: katta o'yinda o'nlab ochiq mikrofonni dekodlash telefonni
+    // qotirardi (ularning kimligi daraja orqali baribir ko'rinadi)
+    if (!r || now - r.heard > HEARD_MS) {
+      let busy = 0;
+      for (const [s, x] of this.remotes) if (s !== pkt.slot && now - x.heard < HEARD_MS) busy++;
+      if (busy >= MAX_HEARD) {
+        if (r) {
+          r.level = pkt.level / 255;
+          r.at = now;
+        }
+        return;
+      }
+    }
     r ??= this.newRemote(pkt.slot);
     if (!r) return;
     r.level = pkt.level / 255;
     r.at = now;
+    r.heard = now;
     for (const f of pkt.frames) {
       try {
         r.dec.decode(new EncodedAudioChunk({ type: "key", timestamp: r.ts, data: f }));
@@ -251,7 +270,7 @@ export class VoiceEngine {
 
   private newRemote(slot: number): Remote | null {
     if (!("AudioDecoder" in window)) return null;
-    const remote: Remote = { dec: null as unknown as AudioDecoder, ts: 0, next: 0, level: 0, at: 0 };
+    const remote: Remote = { dec: null as unknown as AudioDecoder, ts: 0, next: 0, level: 0, at: 0, heard: 0 };
     try {
       remote.dec = new AudioDecoder({ output: (d) => this.play(remote, d), error: () => {} });
       remote.dec.configure({ codec: "opus", sampleRate: VOICE_SAMPLE_RATE, numberOfChannels: 1 });

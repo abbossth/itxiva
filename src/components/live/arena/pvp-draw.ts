@@ -6,7 +6,7 @@
 import { DEFAULT_MAP, EMOTES, PLAYER_R, POWERS, TELEPORT_R, skinOf, type ArenaMap, type PowerKind, type Shot } from "@/lib/live-game/pvp";
 import type { GameLook } from "@/lib/character/catalog";
 import { characterRig, drawRig } from "@/components/character/character-rig";
-import { charSheet, drawSheetFrame, rowOfState, sheetsUnavailable } from "@/components/character/three/char-baker";
+import { charSheet, drawSheetFrame, rowOfState, sheetSkipped, sheetsUnavailable } from "@/components/character/three/char-baker";
 import { FloatTextPool, HitStop, ParticlePool, Shake, groundShadow } from "@/lib/game/fx";
 import { GAME_FONT } from "@/lib/game/font";
 import { motionScale } from "@/lib/game/motion";
@@ -816,7 +816,7 @@ export function drawRobot(ctx: CanvasRenderingContext2D, r: RobotLook, t: number
   const lookW = fx ? fx.lookW || (H * size * fx.pxScale * 100) / 124 : 0;
   const sheet = lookReady && fx ? charSheet(r.look ?? null, lookW) : null;
   // 2D rig only where 3D sheets can't be made (no WebGL): baking both at once doubled the work mid-fight
-  const rig = !sheet && lookReady && fx && sheetsUnavailable() ? characterRig(r.look ?? null, (lookW * 124) / 100) : null;
+  const rig = !sheet && lookReady && fx && (sheetsUnavailable() || sheetSkipped(r.look ?? null)) ? characterRig(r.look ?? null, (lookW * 124) / 100) : null;
   if ((sheet || rig) && fx && r.id) {
     const actor = fx.actor(r.id, r.look ?? null, seed * 31 + R);
     fx.drive(r.id, actor, r);
