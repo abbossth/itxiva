@@ -54,7 +54,7 @@ export interface ILiveGamePlayerData {
   /** "Kiber jang" (hamma hammaga qarshi) holati */
   arena?: ILiveArenaPlayer | null;
   /** Jang oldidan xarita uchun ovozi (qaysi jang uchun) */
-  arenaVote?: { round: number; map: string } | null;
+  arenaVote?: { round: number; map?: string | null; pack?: string | null } | null;
   /** "Galaktika poygasi 3D": joriy poygadagi holati */
   galaxy?: ILiveGalaxyPlayer | null;
   /** "Yashil zona": joriy raunddagi holati */
@@ -258,7 +258,7 @@ const LiveGamePlayerSchema = new Schema<ILiveGamePlayer>(
       ],
       default: [],
     },
-    arenaVote: { type: new Schema({ round: Number, map: String }, { _id: false }), default: null },
+    arenaVote: { type: new Schema({ round: Number, map: { type: String, default: null }, pack: { type: String, default: null } }, { _id: false }), default: null },
     zone: {
       type: new Schema(
         {

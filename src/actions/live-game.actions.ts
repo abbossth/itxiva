@@ -90,7 +90,7 @@ import {
   galaxyTurbo,
   seedOf,
 } from "@/lib/live-game/galaxy";
-import { MAP_IDS, MAP_VOTE_S, PVP_INTRO_S, PVP_SECONDS, isMapId, mapOf, pickMap, pvpStandings, teamArenaStandings, type MapId } from "@/lib/live-game/pvp";
+import { MAP_IDS, MAP_VOTE_S, PACK_IDS, PACK_VOTE_S, PVP_INTRO_S, PVP_SECONDS, isMapId, isPackId, mapOf, packById, pickMap, pickPack, pvpStandings, teamArenaStandings, type MapId, type PackId } from "@/lib/live-game/pvp";
 import { invalidateLiveSnapshot, liveSnapshot } from "@/lib/live-game/live-cache";
 import { INTRO_MS, borderRivals, bridgeLength, emptyCells, isAdventure, isTactic, makeCracks, raceFinish, revealAdventure, type AdvPlayer } from "@/lib/live-game/adventures";
 import { ISLAND_LEN, initialTeamCells, isTeamAdventure, teamsFor } from "@/lib/live-game/team-adventures";
@@ -663,15 +663,16 @@ async function endMinigame(gameId: mongoose.Types.ObjectId | string): Promise<bo
  * o'yinchilarni joylashtiradi va jang boshlanadi. Ovoz paytidagi startedAt/endsAt — taxminiy, ovozdan keyin qayta yoziladi.
  */
 async function startArena(gameId: mongoose.Types.ObjectId, round: number, seconds: number, teams = false) {
-  const voteEndsAt = new Date(Date.now() + MAP_VOTE_S * 1000);
-  const startedAt = new Date(voteEndsAt.getTime() + PVP_INTRO_S * 1000);
+  // 1-bosqich: xaritalar to'plami uchun ovoz (keyin — shu to'plamdan xarita)
+  const voteEndsAt = new Date(Date.now() + PACK_VOTE_S * 1000);
+  const startedAt = new Date(voteEndsAt.getTime() + (MAP_VOTE_S + PVP_INTRO_S) * 1000);
   const endsAt = new Date(startedAt.getTime() + seconds * 1000);
   const res = await LiveGame.updateOne(
     { _id: gameId, arenaRounds: { $ne: round }, status: { $in: ["reveal", "minigame", "zone", "galaxy"] } },
     {
       $set: {
         status: "arena",
-        arena: { round, map: null, voteEndsAt, seconds, teams, startedAt, endsAt, endedAt: null, pickups: [], nextPickupAt: 0, seq: 0, feed: [] },
+        arena: { round, map: null, voteEndsAt, pack: null, seconds, teams, startedAt, endsAt, endedAt: null, pickups: [], nextPickupAt: 0, seq: 0, feed: [] },
         questionStartedAt: null,
       },
       $push: { arenaRounds: round },
@@ -682,13 +683,31 @@ async function startArena(gameId: mongoose.Types.ObjectId, round: number, second
   await LiveGamePlayer.updateMany({ gameId }, { $set: { arena: null } });
 }
 
-/** Ovoz berish tugadi (yoki hamma ovoz berdi): xarita tanlanadi, o'yinchilar joylashtiriladi, jang boshlanadi */
+/**
+ * Ovoz bosqichi tugadi (yoki hamma ovoz berdi). 1-bosqich: to'plam tanlanadi va xarita uchun ovoz boshlanadi.
+ * 2-bosqich: shu to'plamdan xarita tanlanadi, o'yinchilar joylashtiriladi, jang boshlanadi.
+ */
 async function resolveArenaVote(gameId: mongoose.Types.ObjectId | string): Promise<boolean> {
   const game = await LiveGame.findById(gameId).select("status arena").lean();
   const a = game?.arena;
   if (!game || game.status !== "arena" || !a || !a.voteEndsAt || a.map || typeof a.round !== "number") return false;
   const votes = await LiveGamePlayer.find({ gameId: game._id, "arenaVote.round": a.round }).select("arenaVote").lean();
-  const map = pickMap(votes.map((v) => v.arenaVote?.map));
+  if (!isPackId(a.pack)) {
+    const pack = pickPack(votes.map((v) => v.arenaVote?.pack));
+    const res = await LiveGame.updateOne(
+      { _id: game._id, status: "arena", "arena.round": a.round, "arena.voteEndsAt": { $ne: null }, "arena.pack": { $in: [null] } },
+      { $set: { "arena.pack": pack, "arena.voteEndsAt": new Date(Date.now() + MAP_VOTE_S * 1000) } }
+    );
+    if (res.modifiedCount === 0) return false;
+    const p = packById(pack)!;
+    await pushEvents(game._id, [{ text: `${p.emoji} Xaritalar to'plami: ${p.name} — endi xaritani tanlang`, kind: "info" }]);
+    return true;
+  }
+  const map = pickMap(
+    votes.map((v) => v.arenaVote?.map),
+    Math.random,
+    packById(a.pack)!.maps
+  );
   const startedAt = new Date(Date.now() + PVP_INTRO_S * 1000);
   const endsAt = new Date(startedAt.getTime() + (a.seconds || PVP_SECONDS) * 1000);
   // Bir marta: parallel chaqiruvlardan faqat bittasi
@@ -707,11 +726,20 @@ async function resolveArenaVote(gameId: mongoose.Types.ObjectId | string): Promi
  * Ovoz hal qilinadigan paytmi: vaqt tugadi yoki hamma ovoz berdi. Bu tekshiruv har holat so'rovida (o'quvchi va
  * proyektor) bajariladi — proyektor tabi yashirin yoki internet uzilgan bo'lsa ham o'yin qotib qolmaydi.
  */
-function voteDue(game: Pick<ILiveGame, "status" | "arena">, players: { arenaVote?: { round: number } | null }[]): boolean {
+function voteDue(game: Pick<ILiveGame, "status" | "arena">, players: { arenaVote?: { round: number; map?: string | null; pack?: string | null } | null }[]): boolean {
   const a = game.arena;
   if (game.status !== "arena" || !a?.voteEndsAt || a.map) return false;
   if (Date.now() >= new Date(a.voteEndsAt).getTime()) return true;
-  return players.length > 0 && players.every((p) => p.arenaVote?.round === a.round);
+  const pack = packById(a.pack);
+  // Hamma joriy bosqichda ovoz berdi: to'plamga — yoki shu to'plamdagi xaritaga
+  return (
+    players.length > 0 &&
+    players.every((p) => {
+      const v = p.arenaVote;
+      if (!v || v.round !== a.round) return false;
+      return pack ? isMapId(v.map) && pack.maps.includes(v.map) : isPackId(v.pack);
+    })
+  );
 }
 
 /** Proyektor: ovoz vaqti tugaganda yoki hamma ovoz berganda (yoki ustoz "Hozir boshlash" bosganda) */
@@ -732,14 +760,36 @@ export async function voteArenaMapAction(gameId: string, round: number, map: str
     const user = await requireStudent();
     if (typeof gameId !== "string" || !mongoose.isValidObjectId(gameId) || !Number.isInteger(round) || !isMapId(map)) return fail("Ovoz berib bo'lmaydi");
     await connectDB();
-    const game = await LiveGame.findById(gameId).select("groupId grade allGrades status arena.round arena.voteEndsAt arena.map").lean();
+    const game = await LiveGame.findById(gameId).select("groupId grade allGrades status arena.round arena.voteEndsAt arena.map arena.pack").lean();
     const a = game?.arena;
     if (!game || !(await mayPlay(game, user.groupId))) return fail("O'yin topilmadi");
     if (game.status !== "arena" || !a?.voteEndsAt || a.map || a.round !== round) return fail("Ovoz berish tugadi");
     if (Date.now() > new Date(a.voteEndsAt).getTime() + 1500) return fail("Ovoz berish tugadi");
-    const res = await LiveGamePlayer.updateOne({ gameId: game._id, studentId: user.userId }, { $set: { arenaVote: { round, map } } });
+    const pack = packById(a.pack);
+    if (!pack) return fail("Avval xaritalar to'plami tanlanmoqda");
+    if (!pack.maps.includes(map)) return fail("Bu xarita tanlangan to'plamda yo'q");
+    const res = await LiveGamePlayer.updateOne({ gameId: game._id, studentId: user.userId }, { $set: { arenaVote: { round, map, pack: pack.id } } });
     if (res.matchedCount === 0) return fail("Avval o'yinga qo'shiling");
     return { success: true, data: { map } };
+  } catch (err) {
+    return errorOf(err, "Ovozni saqlab bo'lmadi");
+  }
+}
+
+/** O'quvchi: 1-bosqich — xaritalar to'plami uchun ovoz (tugaguncha o'zgartirish mumkin) */
+export async function voteArenaPackAction(gameId: string, round: number, pack: string): Promise<Result<{ pack: PackId }>> {
+  try {
+    const user = await requireStudent();
+    if (typeof gameId !== "string" || !mongoose.isValidObjectId(gameId) || !Number.isInteger(round) || !isPackId(pack)) return fail("Ovoz berib bo'lmaydi");
+    await connectDB();
+    const game = await LiveGame.findById(gameId).select("groupId grade allGrades status arena.round arena.voteEndsAt arena.map arena.pack").lean();
+    const a = game?.arena;
+    if (!game || !(await mayPlay(game, user.groupId))) return fail("O'yin topilmadi");
+    if (game.status !== "arena" || !a?.voteEndsAt || a.map || a.round !== round || isPackId(a.pack)) return fail("To'plam uchun ovoz berish tugadi");
+    if (Date.now() > new Date(a.voteEndsAt).getTime() + 1500) return fail("To'plam uchun ovoz berish tugadi");
+    const res = await LiveGamePlayer.updateOne({ gameId: game._id, studentId: user.userId }, { $set: { arenaVote: { round, pack, map: null } } });
+    if (res.matchedCount === 0) return fail("Avval o'yinga qo'shiling");
+    return { success: true, data: { pack } };
   } catch (err) {
     return errorOf(err, "Ovozni saqlab bo'lmadi");
   }
@@ -1237,7 +1287,18 @@ export interface LiveArenaView {
   /** Jang xaritasi (ovoz paytida — hali tanlanmagan, klassik ko'rsatiladi) */
   map: MapId;
   /** Xarita uchun ovoz berish (davom etayotgan bo'lsa) */
-  vote: { endsInMs: number; counts: Record<MapId, number>; voted: number; total: number } | null;
+  vote: {
+    /** "pack" — to'plam uchun ovoz, "map" — tanlangan to'plamdan xarita */
+    stage: "pack" | "map";
+    pack: PackId | null;
+    endsInMs: number;
+    counts: Record<MapId, number>;
+    packCounts: Record<PackId, number>;
+    /** Proyektor uchun: kim qaysi to'plamni tanlagani (ismlar, har to'plamga ko'pi bilan 30) */
+    packVoters: Record<PackId, string[]>;
+    voted: number;
+    total: number;
+  } | null;
   /** Jamoaviy arena: jamoalar holati (tirik a'zolar bo'yicha tartiblangan); individualda — null */
   teams: { team: number; name: string; alive: number; members: number; kills: number }[] | null;
 }
@@ -1280,15 +1341,30 @@ function arenaView(game: Pick<ILiveGame, "arena" | "status" | "questions">, play
       a.voteEndsAt && !a.map
         ? (() => {
             const counts = Object.fromEntries(MAP_IDS.map((id) => [id, 0])) as Record<MapId, number>;
+            const packCounts = Object.fromEntries(PACK_IDS.map((id) => [id, 0])) as Record<PackId, number>;
+            const packVoters = Object.fromEntries(PACK_IDS.map((id) => [id, [] as string[]])) as Record<PackId, string[]>;
+            const pack = packById(a.pack);
             let voted = 0;
             for (const p of players) {
               const v = p.arenaVote;
-              if (v && v.round === (a.round ?? -1) && isMapId(v.map)) {
-                counts[v.map]++;
-                voted++;
+              if (!v || v.round !== (a.round ?? -1)) continue;
+              if (isPackId(v.pack)) {
+                packCounts[v.pack]++;
+                if (packVoters[v.pack].length < 30) packVoters[v.pack].push(p.name.split(" ")[0] || p.name);
               }
+              if (pack ? isMapId(v.map) && pack.maps.includes(v.map) : isPackId(v.pack)) voted++;
+              if (pack && isMapId(v.map) && pack.maps.includes(v.map)) counts[v.map]++;
             }
-            return { endsInMs: Math.max(0, new Date(a.voteEndsAt).getTime() - now), counts, voted, total: players.length };
+            return {
+              stage: pack ? ("map" as const) : ("pack" as const),
+              pack: pack?.id ?? null,
+              endsInMs: Math.max(0, new Date(a.voteEndsAt).getTime() - now),
+              counts,
+              packCounts,
+              packVoters,
+              voted,
+              total: players.length,
+            };
           })()
         : null,
     teams: teamed ? teamArenaStandings(rows).map((t) => ({ team: t.team, name: TEAM_NAMES[t.team] ?? `${t.team + 1}-jamoa`, alive: t.alive, members: t.members, kills: t.kills })) : null,
@@ -1985,7 +2061,7 @@ export interface LivePlayerState {
     team: number;
     teams: LiveArenaView["teams"];
     map: MapId;
-    vote: (NonNullable<LiveArenaView["vote"]> & { myVote: MapId | null }) | null;
+    vote: (NonNullable<LiveArenaView["vote"]> & { myVote: MapId | null; myPack: PackId | null }) | null;
     /** O'z qahramoni tayyor (xarita tanlangach joylashtirilgan) */
     ready: boolean;
   } | null;
@@ -2269,7 +2345,13 @@ export async function getLivePlayerStateAction(gameId: string): Promise<Result<L
             teams: v.teams,
             map: v.map,
             vote: v.vote
-              ? { ...v.vote, myVote: mine?.arenaVote?.round === v.round && isMapId(mine.arenaVote.map) ? mine.arenaVote.map : null }
+              ? {
+                  ...v.vote,
+                  // Telefonga ismlar ro'yxati kerak emas (faqat proyektorda)
+                  packVoters: Object.fromEntries(PACK_IDS.map((id) => [id, []])) as unknown as Record<PackId, string[]>,
+                  myVote: mine?.arenaVote?.round === v.round && isMapId(mine.arenaVote.map) ? mine.arenaVote.map : null,
+                  myPack: mine?.arenaVote?.round === v.round && isPackId(mine.arenaVote.pack) ? mine.arenaVote.pack : null,
+                }
               : null,
             ready: Boolean(a) && !v.vote,
           };

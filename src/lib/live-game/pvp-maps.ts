@@ -1096,11 +1096,25 @@ export const DEFAULT_MAP: ArenaMap = NEON;
 export const isMapId = (v: unknown): v is MapId => typeof v === "string" && (MAP_IDS as string[]).includes(v);
 export const mapOf = (id: string | null | undefined): ArenaMap => (isMapId(id) ? ARENA_MAPS[id] : DEFAULT_MAP);
 /** Ovozlar natijasi: eng ko'p ovoz olgan xarita; teng bo'lsa (yoki ovoz yo'q) — ular orasidan tasodifiy */
-export function pickMap(votes: (string | null | undefined)[], rng: () => number = Math.random): MapId {
-  const count = new Map<MapId, number>(MAP_IDS.map((id) => [id, 0]));
-  for (const v of votes) if (isMapId(v)) count.set(v, (count.get(v) ?? 0) + 1);
+export function pickMap(votes: (string | null | undefined)[], rng: () => number = Math.random, allowed: MapId[] = MAP_IDS): MapId {
+  const ids = allowed.length ? allowed : MAP_IDS;
+  const count = new Map<MapId, number>(ids.map((id) => [id, 0]));
+  for (const v of votes) if (isMapId(v) && count.has(v)) count.set(v, (count.get(v) ?? 0) + 1);
   const best = Math.max(...count.values());
-  const top = MAP_IDS.filter((id) => count.get(id) === best);
+  const top = ids.filter((id) => count.get(id) === best);
+  return top[Math.min(top.length - 1, Math.floor(rng() * top.length))];
+}
+
+export type PackId = MapPack["id"];
+export const PACK_IDS: PackId[] = MAP_PACKS.map((p) => p.id);
+export const isPackId = (v: unknown): v is PackId => typeof v === "string" && (PACK_IDS as string[]).includes(v);
+export const packById = (id: string | null | undefined): MapPack | null => MAP_PACKS.find((p) => p.id === id) ?? null;
+/** 1-bosqich natijasi: eng ko'p ovoz olgan to'plam; teng bo'lsa (yoki ovoz yo'q) — ular orasidan tasodifiy */
+export function pickPack(votes: (string | null | undefined)[], rng: () => number = Math.random): PackId {
+  const count = new Map<PackId, number>(PACK_IDS.map((id) => [id, 0]));
+  for (const v of votes) if (isPackId(v)) count.set(v, (count.get(v) ?? 0) + 1);
+  const best = Math.max(...count.values());
+  const top = PACK_IDS.filter((id) => count.get(id) === best);
   return top[Math.min(top.length - 1, Math.floor(rng() * top.length))];
 }
 

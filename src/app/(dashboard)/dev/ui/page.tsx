@@ -415,15 +415,29 @@ function MapVoteShowcase() {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  const vote = { endsInMs: Math.max(0, endsAt - now), counts: DEMO_COUNTS, voted: 14, total: 20 };
+  const [pack, setPack] = React.useState<"classic" | "wild" | "uzbek" | null>(null);
+  const base = {
+    endsInMs: Math.max(0, endsAt - now),
+    counts: DEMO_COUNTS,
+    packCounts: { classic: 3, wild: 2, uzbek: 9 },
+    packVoters: { classic: ["Ali", "Vali", "Sardor"], wild: ["Nodir", "Aziza"], uzbek: ["Madina", "Jasur", "Laylo", "Bekzod", "Dilnoza", "Otabek", "Malika", "Sherzod", "Zarina"] },
+    voted: 14,
+    total: 20,
+  };
+  const packVote = { ...base, stage: "pack" as const, pack: null };
+  const mapVote = { ...base, stage: "map" as const, pack: "uzbek" as const };
   return (
     <section className="space-y-4" aria-label="Kiber jang xaritalari">
-      <h2 className="text-lg font-bold">Kiber jang: xarita uchun ovoz</h2>
-      <div data-demo="map-vote-host" className="flex h-[70vh] flex-col rounded-3xl bg-slate-950 p-4 text-white">
-        <MapVote vote={vote} big />
+      <h2 className="text-lg font-bold">Kiber jang: to&apos;plam va xarita uchun ovoz</h2>
+      <div data-demo="pack-vote-host" className="flex h-[70vh] flex-col rounded-3xl bg-slate-950 p-4 text-white">
+        <MapVote vote={packVote} big />
       </div>
-      <div data-demo="map-vote-phone" className="mx-auto w-[375px] max-w-full rounded-3xl bg-slate-950 p-3 text-white">
-        <MapVote vote={vote} myVote={mine} onVote={setMine} />
+      <div data-demo="map-vote-host" className="flex h-[70vh] flex-col rounded-3xl bg-slate-950 p-4 text-white">
+        <MapVote vote={mapVote} big />
+      </div>
+      <div data-demo="map-vote-phone" className="mx-auto w-[375px] max-w-full space-y-4 rounded-3xl bg-slate-950 p-3 text-white">
+        <MapVote vote={packVote} myPack={pack} onPack={setPack} onVote={setMine} />
+        <MapVote vote={mapVote} myVote={mine} onVote={setMine} />
       </div>
     </section>
   );

@@ -363,6 +363,8 @@ describe("sarguzasht rejimlari (server)", () => {
     // Avval xarita uchun ovoz: hali qahramonlar yo'q
     expect(g.arena?.voteEndsAt).toBeTruthy();
     expect((await player(ali)).arena ?? null).toBe(null);
+    // To'plam, keyin xarita
+    await live.resolveArenaVoteAction(id);
     await live.resolveArenaVoteAction(id);
     g = (await LiveGame.findById(id).lean())!;
     expect(g.arena?.map).toBeTruthy();

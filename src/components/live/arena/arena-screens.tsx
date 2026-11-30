@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { Crown, Skull, Swords, Trophy, Users } from "lucide-react";
 import type { LiveArenaView, LivePlayerState } from "@/actions/live-game.actions";
 import type { PvpFeedView, PvpWorld } from "@/lib/live-game/pvp-server";
-import { BULLET_RANGE, BULLET_SPEED, PLAYER_R, POWERS, REVIVE_R, inBush, mapOf, sameTeam, skinOf, stepShots, teamColor, type MapId, type Shot } from "@/lib/live-game/pvp";
-import { resolveArenaVoteAction, voteArenaMapAction } from "@/actions/live-game.actions";
+import { BULLET_RANGE, BULLET_SPEED, PLAYER_R, POWERS, REVIVE_R, inBush, mapOf, sameTeam, skinOf, stepShots, teamColor, type MapId, type PackId, type Shot } from "@/lib/live-game/pvp";
+import { resolveArenaVoteAction, voteArenaMapAction, voteArenaPackAction } from "@/actions/live-game.actions";
 import { MapVote } from "./map-vote";
 import { playSfx } from "@/lib/game/sfx";
 import { alpha, theme } from "@/lib/game/theme";
@@ -68,13 +68,12 @@ function ArenaVoteHost({ gameId, vote, final, actions }: { gameId: string; vote:
             disabled={busy}
             className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-white px-4 text-sm font-black text-slate-900 disabled:opacity-60"
           >
-            Hozir boshlash
+            {vote.stage === "pack" ? "Xaritaga o'tish" : "Hozir boshlash"}
           </button>
           {actions}
         </div>
       </div>
       <MapVote vote={vote} big />
-      <p className="text-center text-sm text-slate-300">Telefonlarda xaritani tanlang — eng ko&apos;p ovoz olgan xaritada jang boshlanadi</p>
     </div>
   );
 }
@@ -660,22 +659,35 @@ export function ArenaPlayer({ gameId, arena, myName }: { gameId: string; arena: 
 /** Telefon: xarita uchun ovoz (bosilgani darhol belgilanadi, server keyin tasdiqlaydi) */
 function ArenaVotePlayer({ gameId, round, vote }: { gameId: string; round: number; vote: NonNullable<PlayerArena["vote"]> }) {
   const [mine, setMine] = useState<{ round: number; map: MapId } | null>(null);
-  // Ovoz berish paytida (15 s) hamma personajlar oldindan tayyorlanadi — jang boshida telefon qotmasin
+  const [minePack, setMinePack] = useState<{ round: number; pack: PackId } | null>(null);
+  // Ovoz berish paytida hamma personajlar oldindan tayyorlanadi — jang boshida telefon qotmasin
   useEffect(() => {
     const g = new GameLooks(gameId, (m) => prewarmLooks(m, phoneArenaLookW()));
     return () => g.stop();
   }, [gameId]);
   const myVote = mine?.round === round ? mine.map : vote.myVote;
+  const myPack = minePack?.round === round ? minePack.pack : vote.myPack;
   const counts = { ...vote.counts };
+  const packCounts = { ...vote.packCounts };
+  let voted = vote.voted;
   // Server hisobi hali yangilanmagan bo'lsa ham o'z ovozi ko'rinsin
-  if (mine?.round === round && vote.myVote !== mine.map) {
+  if (vote.stage === "map" && mine?.round === round && vote.myVote !== mine.map) {
     counts[mine.map] = (counts[mine.map] ?? 0) + 1;
     if (vote.myVote) counts[vote.myVote] = Math.max(0, (counts[vote.myVote] ?? 0) - 1);
+    else voted++;
   }
-  const voted = vote.voted + (mine?.round === round && !vote.myVote ? 1 : 0);
+  if (vote.stage === "pack" && minePack?.round === round && vote.myPack !== minePack.pack) {
+    packCounts[minePack.pack] = (packCounts[minePack.pack] ?? 0) + 1;
+    if (vote.myPack) packCounts[vote.myPack] = Math.max(0, (packCounts[vote.myPack] ?? 0) - 1);
+    else voted++;
+  }
   const onVote = (id: MapId) => {
     setMine({ round, map: id });
     void voteArenaMapAction(gameId, round, id).catch(() => {});
   };
-  return <MapVote vote={{ ...vote, counts, voted }} myVote={myVote} onVote={onVote} />;
+  const onPack = (id: PackId) => {
+    setMinePack({ round, pack: id });
+    void voteArenaPackAction(gameId, round, id).catch(() => {});
+  };
+  return <MapVote vote={{ ...vote, counts, packCounts, voted }} myVote={myVote} myPack={myPack} onVote={onVote} onPack={onPack} />;
 }

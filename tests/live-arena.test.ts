@@ -19,7 +19,7 @@ const route = await import("@/app/api/live/pvp/route");
 const resultRoute = await import("@/app/api/live/pvp/result/route");
 const { hmacSign, verifyTicket } = await import("@/lib/live-game/arena-token");
 const { NextRequest } = await import("next/server");
-const { MAP_VOTE_S, REVIVE_DEAD_HP, REVIVE_DEAD_MS, REVIVE_HP, REVIVE_MS, PICKUP_EVERY_MS, PVP_INTRO_S, SPAWN_SHIELD_MS, TEAM_WIN_BONUS, pvpBonus, pvpLoadout, pvpStandings, resolve, stepShots, fireShots, teleportFrom, teamArenaStandings } = await import("@/lib/live-game/pvp");
+const { MAP_VOTE_S, PACK_VOTE_S, packOf, REVIVE_DEAD_HP, REVIVE_DEAD_MS, REVIVE_HP, REVIVE_MS, PICKUP_EVERY_MS, PVP_INTRO_S, SPAWN_SHIELD_MS, TEAM_WIN_BONUS, pvpBonus, pvpLoadout, pvpStandings, resolve, stepShots, fireShots, teleportFrom, teamArenaStandings } = await import("@/lib/live-game/pvp");
 
 const NOW = new Date("2026-11-10T16:40:00+05:00");
 const tick = (ms: number) => vi.setSystemTime(new Date(Date.now() + ms));
@@ -67,6 +67,13 @@ const player = async (u: { _id: import("mongoose").Types.ObjectId }) => (await L
 /** Jang oldidan: o'quvchilar xaritaga ovoz beradi, ustoz ovozni yakunlaydi — jang shu xaritada boshlanadi */
 async function voteAndGo(id: string, mentor: U, voters: U[], map = "neon") {
   const g = (await LiveGame.findById(id).lean())!;
+  // 1-bosqich: to'plam, 2-bosqich: shu to'plamdan xarita
+  for (const v of voters) {
+    as(v);
+    expect((await live.voteArenaPackAction(id, g.arena!.round!, packOf(map as never).id)).success).toBe(true);
+  }
+  as(mentor);
+  expect((await live.resolveArenaVoteAction(id)).success).toBe(true);
   for (const v of voters) {
     as(v);
     expect((await live.voteArenaMapAction(id, g.arena!.round!, map)).success).toBe(true);
@@ -297,7 +304,25 @@ describe("xarita uchun ovoz berish", () => {
     as(mentor);
     await live.startLiveQuestionAction(id);
     const round = (await LiveGame.findById(id).lean())!.arena!.round!;
+    // 1-bosqich: to'plam. Xaritaga hali ovoz berib bo'lmaydi; proyektor kim qaysi to'plamni tanlaganini ko'radi
     as(ali);
+    expect((await live.voteArenaMapAction(id, round, "ice")).success).toBe(false);
+    expect((await live.voteArenaPackAction(id, round, "wild")).success).toBe(true);
+    expect((await live.voteArenaPackAction(id, round, "classic")).success).toBe(true);
+    expect((await live.voteArenaPackAction(id, round, "hack")).success).toBe(false);
+    as(mentor);
+    const h1 = await live.getLiveHostStateAction(id);
+    expect(h1.success && h1.data.arena?.vote).toMatchObject({ stage: "pack", pack: null, voted: 1, packCounts: { classic: 1, wild: 0, uzbek: 0 }, packVoters: { classic: ["ALI"] } });
+    as(ali);
+    const p1 = await live.getLivePlayerStateAction(id);
+    expect(p1.success && p1.data.arena?.vote).toMatchObject({ stage: "pack", myPack: "classic", packVoters: { classic: [] } });
+    as(mentor);
+    await live.resolveArenaVoteAction(id);
+    expect((await LiveGame.findById(id).lean())!.arena).toMatchObject({ pack: "classic", map: null });
+    // 2-bosqich: faqat shu to'plam xaritalari
+    as(ali);
+    expect((await live.voteArenaPackAction(id, round, "uzbek")).success).toBe(false);
+    expect((await live.voteArenaMapAction(id, round, "khiva")).success).toBe(false);
     await live.voteArenaMapAction(id, round, "forest");
     await live.voteArenaMapAction(id, round, "ice");
     as(vali);
@@ -306,7 +331,7 @@ describe("xarita uchun ovoz berish", () => {
     expect((await live.voteArenaMapAction(id, round, "ice")).success).toBe(false);
     as(mentor);
     const host = await live.getLiveHostStateAction(id);
-    expect(host.success && host.data.arena?.vote).toMatchObject({ voted: 1, total: 2, counts: { ice: 1, forest: 0 } });
+    expect(host.success && host.data.arena?.vote).toMatchObject({ stage: "map", pack: "classic", voted: 1, total: 2, counts: { ice: 1, forest: 0 } });
     as(ali);
     const me = await live.getLivePlayerStateAction(id);
     expect(me.success && me.data.arena).toMatchObject({ ready: false, vote: { myVote: "ice" } });
@@ -347,6 +372,9 @@ describe("ovoz proyektorsiz ham hal bo'ladi (qotib qolmaydi)", () => {
     as(ali);
     expect((await live.getLivePlayerStateAction(id)).success && true).toBe(true);
     expect((await LiveGame.findById(id).lean())!.arena?.map ?? null).toBe(null);
+    tick((PACK_VOTE_S + 1) * 1000);
+    expect((await live.getLivePlayerStateAction(id)).success && true).toBe(true);
+    expect((await LiveGame.findById(id).lean())!.arena?.pack).toBeTruthy();
     tick((MAP_VOTE_S + 1) * 1000);
     const st = await live.getLivePlayerStateAction(id);
     expect(st.success && st.data.arena).toMatchObject({ vote: null, ready: true });
@@ -358,6 +386,12 @@ describe("ovoz proyektorsiz ham hal bo'ladi (qotib qolmaydi)", () => {
     as(mentor);
     await live.startLiveQuestionAction(id);
     const round = (await LiveGame.findById(id).lean())!.arena!.round!;
+    for (const u of [ali, vali]) {
+      as(u);
+      await live.voteArenaPackAction(id, round, "classic");
+    }
+    expect((await live.getLivePlayerStateAction(id)).success && true).toBe(true);
+    expect((await LiveGame.findById(id).lean())!.arena?.pack).toBe("classic");
     as(ali);
     await live.voteArenaMapAction(id, round, "space");
     expect((await live.getLivePlayerStateAction(id)).success && true).toBe(true);

@@ -166,8 +166,10 @@ export interface ILiveArena {
   round?: number;
   /** Jang xaritasi; ovoz berish davomida null (eski janglarda yo'q — klassik) */
   map?: string | null;
-  /** Xarita uchun ovoz berish tugash vaqti; ovoz hal bo'lgach null */
+  /** Ovoz berish (joriy bosqichi) tugash vaqti; ovoz hal bo'lgach null */
   voteEndsAt?: Date | string | null;
+  /** 1-bosqichda tanlangan xaritalar to'plami; null — hali to'plam uchun ovoz berilmoqda */
+  pack?: string | null;
   /** Jang davomiyligi (s) va jamoaviymi — ovozdan keyin jang shu bilan boshlanadi */
   seconds?: number;
   teams?: boolean;
@@ -307,6 +309,7 @@ const LiveGameSchema = new Schema<ILiveGame>(
           round: { type: Number, default: null },
           map: { type: String, default: undefined },
           voteEndsAt: { type: Date, default: null },
+          pack: { type: String, default: null },
           seconds: { type: Number, default: 0 },
           teams: { type: Boolean, default: false },
           startedAt: Date,

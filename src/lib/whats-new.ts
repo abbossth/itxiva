@@ -29,6 +29,36 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-arena-pack-vote-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Yangi",
+    title: "Kiber arena: avval to'plam, keyin xarita 🗳️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🗳️",
+        title: "Ikki bosqichli ovoz",
+        text: "Jang oldidan avval hamma xaritalar to'plamiga ovoz beradi: Klassik olamlar, Yovvoyi dunyolar yoki O'zbekiston (10 soniya). Eng ko'p ovoz olgan to'plam tanlanadi va hamma shu to'plam xaritalaridan birini tanlaydi (12 soniya).",
+      },
+    ],
+  },
+  {
+    id: "mentor-arena-pack-vote-2026-11-30",
+    date: "2026-11-30",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "Kiber arena: to'plam uchun ovoz — kim nimani tanlagani ekraningizda",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🗳️",
+        title: "Avval to'plam, keyin xarita",
+        text: "1-bosqichda proyektorda uchta to'plam katta kartada chiqadi va har birining ostida unga ovoz bergan o'quvchilarning ismlari ko'rinadi. 2-bosqichda faqat g'olib to'plamning xaritalari katta qilib ko'rsatiladi. «Xaritaga o'tish» va «Hozir boshlash» tugmalari bosqichni kutmasdan o'tkazadi.",
+      },
+    ],
+  },
+  {
     id: "student-lobby-throw-natural-2026-11-30",
     date: "2026-11-30",
     audience: "student",
