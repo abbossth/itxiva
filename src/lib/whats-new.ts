@@ -29,6 +29,36 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-homework-late-80-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Muhim",
+    title: "Kechikkan uyga vazifa — 20% kam coin ⏰",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⏰",
+        title: "Vaqtida topshirish foydali",
+        text: "Uyga vazifani muddatdan keyin topshirsangiz, vaqtida topshirilganga nisbatan 20% kam coin olasiz: masalan, 40 coinli vazifa uchun eng ko'pi 32 coin. Muddat o'tgani uchun olingan −45 jarima esa qaytarilmaydi.",
+      },
+    ],
+  },
+  {
+    id: "mentor-homework-late-80-2026-11-30",
+    date: "2026-11-30",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "Kechikkan vazifaga 20% kam coin",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⏰",
+        title: "Yangi qoida",
+        text: "Muddatdan keyin topshirilgan javobga ustoz ham, AI ham vaqtida topshirilganga nisbatan 20% kam coin beradi (40 coinli vazifada eng ko'pi 32). Coin maydoni ballga qarab o'zi to'ladi, undan ko'p berib bo'lmaydi. Avval kechikkan javobga sukut bo'yicha 0 coin taklif qilinardi.",
+      },
+    ],
+  },
+  {
     id: "student-live-mic-required-2026-11-30",
     date: "2026-11-30",
     audience: "student",

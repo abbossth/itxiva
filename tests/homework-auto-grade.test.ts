@@ -257,6 +257,23 @@ describe("AI avtomatik baholash", () => {
     expect(await User.findById(student._id).lean()).toMatchObject({ spendableBalance: 10, xp: 5 });
   });
 
+  it("kechikkan javob: 20% kam coin — undan ko'p berib bo'lmaydi", async () => {
+    const { applyHomeworkGrade } = await import("@/lib/homework-grade");
+    const { student, lessonId } = await seed();
+    next = { ...good, confidence: "low" };
+    actAs(sessionFor(student));
+    await hw.submitHomeworkAction({ lessonId, text: "Salom dunyo javobim", links: [], files: [] });
+    await flushAfter();
+    const sub = await HomeworkSubmission.findOne({ studentId: student._id }).lean();
+    await HomeworkSubmission.updateOne({ _id: sub!._id }, { $set: { isLate: true } });
+    const lesson = await Lesson.findById(lessonId).select("homework").lean();
+    const full = lesson?.homework?.coinsReward ?? 40;
+    const late = Math.round(full * 0.8);
+    expect((await applyHomeworkGrade({ submissionId: String(sub!._id), score: 100, feedback: "", coins: late + 1, gradedBy: null })).ok).toBe(false);
+    expect((await applyHomeworkGrade({ submissionId: String(sub!._id), score: 100, feedback: "", coins: late, gradedBy: null })).ok).toBe(true);
+    expect((await User.findById(student._id).lean())?.spendableBalance).toBe(late);
+  });
+
   it("bajarilmagan vazifa: muddatdan har to'liq oy o'tganda yana −45 (bir marta); topshirsa — to'xtaydi", async () => {
     const { applyMonthlyHomeworkPenalties } = await import("@/lib/homework-penalties");
     const { student, lessonId } = await seed();

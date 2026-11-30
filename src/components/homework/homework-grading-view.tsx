@@ -33,6 +33,7 @@ import {
   HOMEWORK_STATE_BADGE,
   HOMEWORK_STATE_LABELS,
   HomeworkState,
+  maxHomeworkCoins,
   suggestHomeworkCoins,
   describeDue,
 } from "@/lib/homework-status";
@@ -448,6 +449,8 @@ function GradeForm({
   const { toast } = useToast();
   const submission = row.submission!;
   const isGraded = row.state === "graded";
+  // Kechikkan javob: vaqtida topshirilganga nisbatan 20% kam
+  const maxCoins = maxHomeworkCoins(coinsReward, submission.isLate);
 
   const [score, setScore] = useState(submission.score !== null ? String(submission.score) : "");
   const [coins, setCoins] = useState(isGraded ? String(submission.coinsAwarded) : "");
@@ -478,8 +481,8 @@ function GradeForm({
       return;
     }
     const c = coins === "" ? 0 : Number(coins);
-    if (!Number.isInteger(c) || c < 0 || c > coinsReward) {
-      setErrorMsg(`Coin 0 dan ${coinsReward} gacha bo'lishi kerak`);
+    if (!Number.isInteger(c) || c < 0 || c > maxCoins) {
+      setErrorMsg(`Coin 0 dan ${maxCoins} gacha bo'lishi kerak${submission.isLate ? " (kechikkan — 20% kam)" : ""}`);
       return;
     }
     try {
@@ -602,15 +605,15 @@ function GradeForm({
           </Field>
           <Field
             htmlFor="hw-coins"
-            label={`Coin (0–${coinsReward})`}
-            hint={submission.isLate && !coinsTouched ? "Kechikkan — sukut bo'yicha 0" : undefined}
+            label={`Coin (0–${maxCoins})`}
+            hint={submission.isLate ? `Kechikkan — vaqtida topshirilganga nisbatan 20% kam (eng ko'pi ${maxCoins} coin)` : undefined}
           >
             <Input
               id="hw-coins"
               type="number"
               inputMode="numeric"
               min={0}
-              max={coinsReward}
+              max={maxCoins}
               value={coins}
               onChange={(e) => {
                 setCoinsTouched(true);

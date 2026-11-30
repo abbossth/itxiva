@@ -6,7 +6,7 @@ import { CoinLedger } from "@/lib/db/models/coin-ledger.model";
 import { AuditLog } from "@/lib/db/models/audit-log.model";
 import { syncLevel } from "@/lib/gamification/award";
 import { notify } from "@/lib/notifications/notify";
-import { DEFAULT_HOMEWORK_COINS, homeworkXpFor } from "@/lib/homework-status";
+import { DEFAULT_HOMEWORK_COINS, homeworkXpFor, maxHomeworkCoins } from "@/lib/homework-status";
 
 // Uyga vazifaga baho qo'yish — mentor ham, AI avtomatik bahosi ham shu yerdan o'tadi:
 // baho saqlanadi, coin farqi (qayta baholashda faqat farq) daftarga yoziladi, o'quvchiga xabar boradi.
@@ -29,8 +29,11 @@ export async function applyHomeworkGrade(p: {
   if (p.onlyIf && submission.status !== p.onlyIf) return { ok: false, message: "Javob holati o'zgargan" };
 
   const lesson = await Lesson.findById(submission.lessonId).select("title homework").lean();
-  const maxCoins = lesson?.homework?.coinsReward ?? DEFAULT_HOMEWORK_COINS;
-  if (p.coins > maxCoins) return { ok: false, message: `Coin ${maxCoins} dan oshmasligi kerak` };
+  // Kechikkan javobga vaqtida topshirilganga nisbatan 20% kam
+  const maxCoins = maxHomeworkCoins(lesson?.homework?.coinsReward ?? DEFAULT_HOMEWORK_COINS, Boolean(submission.isLate));
+  if (p.coins > maxCoins) {
+    return { ok: false, message: submission.isLate ? `Kechikkan javob: coin ${maxCoins} dan oshmasligi kerak (20% kam)` : `Coin ${maxCoins} dan oshmasligi kerak` };
+  }
 
   const auto = p.gradedBy === null;
   // Qayta baholashda faqat farq yoziladi — coin ikki marta berilmaydi.

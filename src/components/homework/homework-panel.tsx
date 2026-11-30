@@ -450,7 +450,7 @@ export function HomeworkPanel({ lessonId, task, submission, readOnly = false }: 
           )}
           {due?.overdue && (
             <p className="text-xs font-medium text-amber-700 dark:text-amber-400" suppressHydrationWarning>
-              Muddat o&apos;tgan — javob &quot;kechikkan&quot; deb belgilanadi.
+              Muddat o&apos;tgan — javob &quot;kechikkan&quot; deb belgilanadi va vaqtida topshirilganga nisbatan 20% kam coin beriladi.
             </p>
           )}
         </div>

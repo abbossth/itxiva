@@ -31,7 +31,6 @@ export const HOMEWORK_MAX_FILE_MB = STUDENT_MAX_UPLOAD_MB;
 /** Bajariladigan fayllar qabul qilinmaydi */
 export const HOMEWORK_BLOCKED_EXTENSIONS = [".exe", ".bat", ".cmd", ".msi", ".scr", ".apk", ".sh", ".com", ".vbs"];
 
-/** Ballga mutanosib coin taklifi; kechikkan javobga sukut bo'yicha coin berilmaydi */
 function isHttpUrl(value: string): boolean {
   try {
     const u = new URL(value);
@@ -62,10 +61,18 @@ export function parseLinkDraft(raw: string): { links: string[]; invalid: string[
   return { links, invalid };
 }
 
+/** Muddatdan keyin topshirilgan vazifaga vaqtida topshirilganga nisbatan shuncha ulush coin (20% kam) */
+export const LATE_HOMEWORK_FACTOR = 0.8;
+
+/** Shu javob uchun berilishi mumkin bo'lgan eng ko'p coin: kechikkan bo'lsa — 20% kam */
+export function maxHomeworkCoins(coinsReward: number, isLate: boolean): number {
+  return isLate ? Math.round(coinsReward * LATE_HOMEWORK_FACTOR) : coinsReward;
+}
+
+/** Ballga mutanosib coin taklifi; kechikkan javobga vaqtida topshirilganga nisbatan 20% kam */
 export function suggestHomeworkCoins(score: number, coinsReward: number, isLate: boolean): number {
-  if (isLate) return 0;
   const safeScore = Math.max(0, Math.min(100, score));
-  return Math.round((coinsReward * safeScore) / 100);
+  return Math.round((maxHomeworkCoins(coinsReward, isLate) * safeScore) / 100);
 }
 
 export function formatFileSize(bytes?: number): string {
