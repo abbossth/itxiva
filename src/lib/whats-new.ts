@@ -60,7 +60,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "🎉",
         title: "Guruhdoshingizni tabriklang",
-        text: "Guruhdoshingizning tug'ilgan kuni bo'lsa, ekraningizda tabrik oynasi chiqadi (dars bo'lsa — dars paytida). «Tabriklash» tugmasi guruh chatiga sizning nomingizdan tabrik yuboradi.",
+        text: "Guruhdoshingizning tug'ilgan kuni bo'lsa, ekraningizda tabrik oynasi chiqadi (dars bo'lsa — dars paytida). Bosh sahifada esa bugun tug'ilgan kuni bo'lgan barcha o'quvchilar ko'rinadi — xohlaganingizni tabriklang. Tabrikka 5, 10, 15 … 30 coin sovg'a qo'shishingiz mumkin (balansingizdan). Guruhdoshingiz — guruh chatida, boshqalar — umumiy chatda tabriklanadi.",
       },
     ],
     cta: { label: "Profilim", href: "/profile" },

@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { Cake, PartyPopper } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/components/ui/toast";
 import { fireConfetti, prefersReducedMotion } from "@/lib/confetti";
-import { congratulateBirthdayAction } from "@/actions/birthday.actions";
+import { BirthdayGreet } from "@/components/birthday/birthday-greet";
 
 export interface BirthdayInfo {
   dateKey: string;
@@ -26,9 +25,6 @@ function seenKey(info: BirthdayInfo) {
 /** Tug'ilgan kun: egasiga — bayram bezagi, lenta va tabrik oynasi; guruhdoshlar va ustozga — e'lon va "Tabriklash" */
 export function BirthdayCelebration({ info }: { info: BirthdayInfo }) {
   const [open, setOpen] = useState(false);
-  const [sent, setSent] = useState<Set<string>>(new Set());
-  const [pending, start] = useTransition();
-  const { toast } = useToast();
   const has = Boolean(info.me) || info.mates.length > 0;
 
   // Oyna kuniga bir marta (boshqa oynalar bilan to'qnashmasin — biroz kechikib)
@@ -56,16 +52,6 @@ export function BirthdayCelebration({ info }: { info: BirthdayInfo }) {
       /* e'tiborsiz */
     }
   };
-
-  const congratulate = (id: string) =>
-    start(async () => {
-      const r = await congratulateBirthdayAction(id);
-      if (r.success) {
-        setSent((s) => new Set(s).add(id));
-        toast.success(r.message);
-        void fireConfetti({ particleCount: 60, spread: 60 });
-      } else toast.error(r.error);
-    });
 
   if (!has) return null;
   const mateNames = info.mates.map((m) => firstName(m.name)).join(", ");
@@ -105,19 +91,17 @@ export function BirthdayCelebration({ info }: { info: BirthdayInfo }) {
               </p>
               <ul className="space-y-2">
                 {info.mates.map((m) => (
-                  <li key={m.id} className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
-                    <Cake className="h-5 w-5 shrink-0 text-rose-500" />
-                    <span className="min-w-0 flex-1 text-sm">
+                  <li key={m.id} className="space-y-2 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
+                    <span className="flex items-center gap-2 text-sm">
+                      <Cake className="h-5 w-5 shrink-0 text-rose-500" />
                       <b className="text-slate-900 dark:text-slate-100">{m.name}</b>
                       {m.groupName && <span className="text-slate-500 dark:text-slate-400"> · {m.groupName}</span>}
                     </span>
-                    <Button type="button" size="sm" onClick={() => congratulate(m.id)} disabled={pending || sent.has(m.id)}>
-                      {sent.has(m.id) ? "Tabriklandi ✓" : "Tabriklash 🎉"}
-                    </Button>
+                    <BirthdayGreet personId={m.id} />
                   </li>
                 ))}
               </ul>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Tabrigingiz guruh chatiga sizning nomingizdan yuboriladi.</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Tabrigingiz guruh chatiga sizning nomingizdan yuboriladi; coin sovg&apos;asi balansingizdan o&apos;tkaziladi.</p>
             </div>
           )}
           <Button type="button" variant="secondary" onClick={close} className="w-full">

@@ -13,6 +13,8 @@ import { dateFromKey, isLessonDay, isValidSchedule, toDateKey, type GroupSchedul
 // chatiga e'lon. Bu fayl "use server" emas.
 
 export const BIRTHDAY_COINS = 10;
+/** Tabriklashda sovg'a qilsa bo'ladigan coin (o'quvchi o'z balansidan) */
+export const BIRTHDAY_GIFTS = [5, 10, 15, 20, 25, 30];
 
 export interface BirthdayPerson {
   id: string;

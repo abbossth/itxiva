@@ -62,16 +62,28 @@ describe("tug'ilgan kun", () => {
     expect(await ChatMessage.countDocuments({ system: true, text: /tug'ilgan kuni/ })).toBe(2);
   });
 
-  it("guruhdosh va ustoz tabriklay oladi (kuniga bir marta), boshqa guruh o'quvchisi — yo'q", async () => {
+  it("tabrik: guruhdosh — guruh chatida coin sovg'asi bilan (balansdan), boshqa guruh — umumiy chatda; kuniga bir marta", async () => {
     const { ali, vali, olim, mentor } = await seed();
+    const { ChatRoom } = await import("@/lib/db/models/chat.model");
     vi.setSystemTime(at("17:00"));
+    await User.updateOne({ _id: vali._id }, { $set: { spendableBalance: 20 } });
     actAs(sessionFor(vali));
-    expect(await actions.congratulateBirthdayAction(String(ali._id))).toMatchObject({ success: true });
-    expect(await actions.congratulateBirthdayAction(String(ali._id))).toMatchObject({ success: true, message: expect.stringContaining("allaqachon") });
+    expect((await actions.congratulateBirthdayAction(String(ali._id), 30)).success).toBe(false); // balans yetmaydi
+    expect((await actions.congratulateBirthdayAction(String(ali._id), 7)).success).toBe(false); // ruxsat etilmagan miqdor
+    expect(await actions.congratulateBirthdayAction(String(ali._id), 15)).toMatchObject({ success: true });
+    expect((await User.findById(vali._id).lean())?.spendableBalance).toBe(5);
+    expect((await User.findById(ali._id).lean())?.spendableBalance).toBe(15);
+    expect(await actions.congratulateBirthdayAction(String(ali._id), 5)).toMatchObject({ success: true, message: expect.stringContaining("allaqachon") });
+    expect((await User.findById(vali._id).lean())?.spendableBalance).toBe(5);
+
+    // boshqa guruh o'quvchisi — umumiy chatda
     actAs(sessionFor(olim));
-    expect((await actions.congratulateBirthdayAction(String(ali._id))).success).toBe(false);
+    expect((await actions.congratulateBirthdayAction(String(ali._id))).success).toBe(true);
+    const general = await ChatRoom.findOne({ kind: "general" }).lean();
+    expect(await ChatMessage.countDocuments({ roomId: general!._id, text: /Tug'ilgan kuning bilan, Ali/ })).toBe(1);
+    // ustoz sovg'asi — ustoz balansidan emas
     actAs(sessionFor(mentor));
-    expect((await actions.congratulateBirthdayAction(String(olim._id))).success).toBe(true);
-    expect(await ChatMessage.countDocuments({ text: /Tug'ilgan kuning bilan/ })).toBe(2);
+    expect((await actions.congratulateBirthdayAction(String(olim._id), 10)).success).toBe(true);
+    expect((await User.findById(olim._id).lean())?.spendableBalance).toBe(10);
   });
 });

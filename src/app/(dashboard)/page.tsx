@@ -9,6 +9,8 @@ import { getActivePromos } from "@/actions/promo.actions";
 import { PromoBoard } from "@/components/promo/promo-board";
 import { DailyGameCard } from "@/components/live/daily-game-card";
 import { todaysDailyGame } from "@/lib/live-game/daily";
+import { BirthdaysCard } from "@/components/birthday/birthdays-card";
+import { todaysBirthdays } from "@/lib/birthdays";
 
 export const metadata = {
   title: "Bosh sahifa — ITXiva",
@@ -23,13 +25,18 @@ export default async function DashboardPage() {
     const [data, promos] = await Promise.all([getMentorDashboard(), getActivePromos().catch(() => [])]);
     return <MentorDashboardView data={data} promos={<PromoBoard promos={promos} role="mentor" />} />;
   }
-  const [data, stats, quests, promos, daily] = await Promise.all([
+  const [data, stats, quests, promos, daily, birthdays] = await Promise.all([
     getStudentDashboard(),
     getStudentHomeStats(),
     getStudentQuestsData(),
     getActivePromos().catch(() => []),
     todaysDailyGame().catch(() => null),
+    todaysBirthdays().catch(() => []),
   ]);
+  const birthdayPeople = birthdays
+    .filter((p) => p.id !== session.userId)
+    .map((p) => ({ id: p.id, name: p.name, groupName: p.groupName, mate: Boolean(p.groupId) && p.groupId === session.groupId }))
+    .sort((a, b) => Number(b.mate) - Number(a.mate));
   const dailyInfo = daily ? { id: daily._id.toString(), mode: daily.mode, status: daily.status } : null;
   return (
     <StudentDashboardView
@@ -38,6 +45,7 @@ export default async function DashboardPage() {
       quests={quests}
       promos={
         <>
+          <BirthdaysCard people={birthdayPeople} />
           <DailyGameCard game={dailyInfo} />
           <PromoBoard promos={promos} role="student" />
         </>
