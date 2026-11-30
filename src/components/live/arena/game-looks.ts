@@ -1,5 +1,7 @@
 import type { GameLook } from "@/lib/character/catalog";
 import { getGameLooksAction } from "@/actions/live-game.actions";
+import { charSheet } from "@/components/character/three/char-baker";
+import { PLAYER_R } from "@/lib/live-game/pvp";
 
 /**
  * O'yinchilar personajlari (robot o'rniga). So'rov ishlamasa — qayta uriniladi; ro'yxatda yo'q o'yinchi chiqsa
@@ -45,4 +47,21 @@ export class GameLooks {
   stop() {
     this.stopped = true;
   }
+}
+
+/**
+ * O'quvchi telefonidagi jangda personaj rasmi kengligi (qurilma px). Jang ekrani bilan bir xil formula — oldindan
+ * tayyorlangan rasm jangda aynan ishlatilsin.
+ */
+export function phoneArenaLookW(): number {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const scale = Math.max(0.42, Math.min(1.3, Math.min(w / 1100, h / 640), Math.min(w, h) / 600));
+  return (PLAYER_R * 3.2 * scale * dpr * 100) / 124;
+}
+
+/** Hamma personajlarni oldindan (xarita ovozi paytida) tayyorlash: jang paytida og'ir 3D chizish bo'lmasin */
+export function prewarmLooks(map: Map<string, GameLook>, width: number) {
+  for (const look of map.values()) charSheet(look, width);
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { GameLooks } from "./game-looks";
+import { GameLooks, phoneArenaLookW, prewarmLooks } from "./game-looks";
 import { useEffect, useRef, useState } from "react";
 import { Crown, Skull, Swords, Trophy, Users } from "lucide-react";
 import type { LiveArenaView, LivePlayerState } from "@/actions/live-game.actions";
@@ -483,6 +483,8 @@ function ArenaSpectator({ gameId, worldRef, realtime, mapId }: { gameId: string;
       ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * (ox + sparks.shake.x), dpr * (oy + sparks.shake.y));
       // Kichik ekranda ham ismlar va qahramonlar o'qiladigan bo'lsin
       const big = Math.min(2.2, Math.max(1, 0.55 / scale));
+      // Personaj rasmi o'lchami bir marta tanlanadi: kamera yaqinlashib-uzoqlashganda qayta chizilmasin
+      if (!sparks.lookW) sparks.lookW = Math.min(192, (PLAYER_R * 3.2 * big * scale * 1.4 * dpr * 100) / 124);
       drawFloor(ctx, t, layers);
       for (const p of world?.pickups ?? []) drawPickup(ctx, p, t);
       const peers = world?.peers ?? [];
@@ -658,6 +660,11 @@ export function ArenaPlayer({ gameId, arena, myName }: { gameId: string; arena: 
 /** Telefon: xarita uchun ovoz (bosilgani darhol belgilanadi, server keyin tasdiqlaydi) */
 function ArenaVotePlayer({ gameId, round, vote }: { gameId: string; round: number; vote: NonNullable<PlayerArena["vote"]> }) {
   const [mine, setMine] = useState<{ round: number; map: MapId } | null>(null);
+  // Ovoz berish paytida (15 s) hamma personajlar oldindan tayyorlanadi — jang boshida telefon qotmasin
+  useEffect(() => {
+    const g = new GameLooks(gameId, (m) => prewarmLooks(m, phoneArenaLookW()));
+    return () => g.stop();
+  }, [gameId]);
   const myVote = mine?.round === round ? mine.map : vote.myVote;
   const counts = { ...vote.counts };
   // Server hisobi hali yangilanmagan bo'lsa ham o'z ovozi ko'rinsin

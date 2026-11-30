@@ -1,6 +1,6 @@
 "use client";
 
-import { GameLooks } from "./game-looks";
+import { GameLooks, phoneArenaLookW, prewarmLooks } from "./game-looks";
 import { useEffect, useRef, useState } from "react";
 import { Scoreboard, byScore, type BoardRow } from "./arena-scoreboard";
 import { Crosshair, Eye, Skull, Users } from "lucide-react";
@@ -559,7 +559,8 @@ export function PvpGame({
     const room = newClientState();
     const meBase = { weapon: init.weapon, cooldown: init.cooldown, name: myName, skin: init.skin };
     // Personajlar: robot o'rniga o'quvchilarning o'z personaji chiziladi (yuklanmasa — qayta uriniladi)
-    const looks = new GameLooks(gameId);
+    const lookW = phoneArenaLookW();
+    const looks = new GameLooks(gameId, (m) => prewarmLooks(m, lookW));
     const lookOf = (id: string) => looks.get(id);
     const connect = () => {
       if (!wsUrl || closed) return;
@@ -688,6 +689,8 @@ export function PvpGame({
       const sx = sparks.shake.x;
       const sy = sparks.shake.y;
       sparks.pxScale = scale * dpr;
+      // Personaj rasmi bir marta tanlangan o'lchamda tayyorlanadi (har o'lcham — yangi og'ir 3D chizish)
+      if (!sparks.lookW) sparks.lookW = lookW;
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = AC.void;
