@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-arena-revive-view-2026-11-30",
+    date: "2026-11-30",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "Kiber arenada kim kimni ko'tarayotgani ekraningizda 🩹",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🩹",
+        title: "Yordamni ko'ring",
+        text: "Jamoaviy jangda yiqilgan o'yinchi atrofida yashil halqa chiqadi. Jamoadoshi uni ko'tarayotganda ikkisi orasida yashil nur paydo bo'ladi, halqa to'lib boradi, ostida esa «Ali ko'taryapti · 60%» yozuvi turadi. Jang lentasida ham kim kimni ko'targani va kim yiqilgani yoziladi.",
+      },
+    ],
+  },
+  {
     id: "student-install-app-2026-11-30",
     date: "2026-11-30",
     audience: "student",

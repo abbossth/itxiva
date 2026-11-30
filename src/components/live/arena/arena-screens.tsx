@@ -5,11 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import { Crown, Skull, Swords, Trophy, Users } from "lucide-react";
 import type { LiveArenaView, LivePlayerState } from "@/actions/live-game.actions";
 import type { PvpFeedView, PvpWorld } from "@/lib/live-game/pvp-server";
-import { BULLET_RANGE, BULLET_SPEED, PLAYER_R, POWERS, inBush, mapOf, sameTeam, skinOf, stepShots, teamColor, type MapId, type Shot } from "@/lib/live-game/pvp";
+import { BULLET_RANGE, BULLET_SPEED, PLAYER_R, POWERS, REVIVE_R, inBush, mapOf, sameTeam, skinOf, stepShots, teamColor, type MapId, type Shot } from "@/lib/live-game/pvp";
 import { resolveArenaVoteAction, voteArenaMapAction } from "@/actions/live-game.actions";
 import { MapVote } from "./map-vote";
 import { playSfx } from "@/lib/game/sfx";
-import { theme } from "@/lib/game/theme";
+import { alpha, theme } from "@/lib/game/theme";
 import { useCountdown } from "../live-ui";
 import { PvpGame, pvpFetch } from "./pvp-game";
 import { Smoother } from "./interp";
@@ -355,6 +355,14 @@ function ArenaFight({
                   <>
                     <span className="text-amber-300">{f.a}</span> 💥 <span className="text-rose-300">{f.b}</span>
                   </>
+                ) : f.kind === "revive" ? (
+                  <>
+                    <span className="text-emerald-300">{f.a}</span> 🩹 <span className="text-emerald-300">{f.b}</span>ni ko&apos;tardi
+                  </>
+                ) : f.kind === "down" ? (
+                  <>
+                    <span className="text-rose-300">{f.b}</span> yiqildi — yordam kerak 🩹
+                  </>
                 ) : (
                   <>
                     <span className="text-sky-300">{f.a}</span> {f.power ? `${POWERS[f.power].icon} ${POWERS[f.power].label} oldi` : ""}
@@ -490,6 +498,68 @@ function ArenaSpectator({ gameId, worldRef, realtime, mapId }: { gameId: string;
           sparks
         );
       }
+      // Yiqilgan jamoadoshni ko'tarish (o'quvchi ekranidagidek): halqa, ulush yoyi va ko'tarayotgandan yashil nur
+      const helps: { x: number; y: number; text: string }[] = [];
+      for (const p of peers) {
+        if (!((p.downed && !p.out) || p.revivable)) continue;
+        const s = shown.get(p.id) ?? p;
+        const pct = p.revive ?? 0;
+        const R = (PLAYER_R + 16) * big;
+        let helper: (typeof peers)[number] | null = null;
+        if (pct > 0) {
+          let bd = (REVIVE_R * 1.6) ** 2;
+          for (const q of peers) {
+            if (q.id === p.id || q.out || q.downed || !sameTeam(q.team, p.team)) continue;
+            const qs = shown.get(q.id) ?? q;
+            const d = (qs.x - s.x) ** 2 + (qs.y - s.y) ** 2;
+            if (d < bd) {
+              bd = d;
+              helper = q;
+            }
+          }
+        }
+        ctx.save();
+        if (helper) {
+          const hs = shown.get(helper.id) ?? helper;
+          ctx.strokeStyle = alpha(theme.arena.revive, 0.75);
+          ctx.lineWidth = 6 * big;
+          ctx.lineCap = "round";
+          ctx.setLineDash([4 * big, 12 * big]);
+          ctx.lineDashOffset = -t * 50;
+          ctx.beginPath();
+          ctx.moveTo(hs.x, hs.y);
+          ctx.lineTo(s.x, s.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = alpha(theme.arena.revive, 0.22 + Math.sin(t * 8) * 0.1);
+          ctx.beginPath();
+          ctx.arc(hs.x, hs.y, (PLAYER_R + 10) * big, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.lineWidth = 5 * big;
+        ctx.strokeStyle = alpha(theme.arena.revive, 0.25);
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, R, 0, Math.PI * 2);
+        ctx.stroke();
+        if (pct > 0) {
+          ctx.strokeStyle = theme.arena.revive;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, R, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * pct) / 100);
+          ctx.stroke();
+        }
+        ctx.font = `${Math.round(22 * big)}px system-ui`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.globalAlpha = 0.7 + Math.sin(t * 5) * 0.3;
+        ctx.fillText(p.out ? "💀" : "🩹", s.x, s.y - R - 14 * big);
+        ctx.restore();
+        const first = (n: string) => n.split(" ")[0] || n;
+        helps.push({
+          x: s.x,
+          y: s.y + R + 18 * big,
+          text: helper ? `🩹 ${first(helper.name)} ko'taryapti · ${pct}%` : pct > 0 ? `🩹 Ko'tarilmoqda · ${pct}%` : p.out ? "💀 Yordam kutyapti" : "🩹 Yordam kutyapti",
+        });
+      }
       const targets = peers.filter((p) => !p.out).map((p) => ({ id: p.id, ...(shown.get(p.id) ?? p) }));
       const teamOf = new Map(peers.map((p) => [p.id, p.team]));
       const step = stepShots(shots, dt, targets, (o, tg) => sameTeam(teamOf.get(o), teamOf.get(tg)), map);
@@ -505,6 +575,22 @@ function ArenaSpectator({ gameId, worldRef, realtime, mapId }: { gameId: string;
         const s = shown.get(p.id) ?? p;
         nameTag(ctx, `${p.out ? "💀 " : ""}${p.name} · ${p.kills}`, s.x, s.y - PLAYER_R * big - 14, teamColor(p.team) ?? colorFor(p.id), p.lives, p.maxLives, big);
         if (!p.out && p.emote >= 0) drawEmote(ctx, p.emote, s.x, s.y - PLAYER_R * big - 64 * big, t, big);
+      }
+      // Ko'tarish yorlig'i (yiqilgan o'yinchi ostida)
+      for (const h of helps) {
+        ctx.save();
+        ctx.font = `800 ${Math.round(13 * big)}px system-ui`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const lw = ctx.measureText(h.text).width + 16 * big;
+        const lh = 22 * big;
+        ctx.fillStyle = alpha(theme.outline, 0.85);
+        ctx.beginPath();
+        ctx.roundRect(h.x - lw / 2, h.y - lh / 2, lw, lh, lh / 2);
+        ctx.fill();
+        ctx.fillStyle = theme.arena.revive;
+        ctx.fillText(h.text, h.x, h.y + 1);
+        ctx.restore();
       }
       raf = requestAnimationFrame(loop);
     };
