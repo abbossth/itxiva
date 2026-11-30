@@ -333,7 +333,7 @@ export function SessionDetailView({ detail }: { detail: SessionDetail }) {
                           {s === "absent" && rules.absentLadder
                             ? active && row.penalty
                               ? `−${row.penalty.wanted}`
-                              : "−10…50"
+                              : "−50…100"
                             : formatCoinDelta(rules[s])}
                         </span>
                       </button>

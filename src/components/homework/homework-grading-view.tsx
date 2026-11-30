@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { BellRing, ClipboardCheck, Clock, ChevronRight, RotateCcw, Check, ShieldCheck } from "lucide-react";
+import { BellRing, ClipboardCheck, Clock, ChevronRight, RotateCcw, Check, ShieldCheck, Ban } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import {
   returnHomeworkAction,
   rejectHomeworkAppealAction,
   retryHomeworkAiAction,
+  markHomeworkOffTopicAction,
   checkHomeworkIntegrityAction,
   remindMissingHomeworkAction,
   HomeworkRoster,
@@ -453,7 +454,7 @@ function GradeForm({
   // Mentor coin maydonini o'zi o'zgartirmaguncha, u ballga qarab avtomatik to'ldiriladi
   const [coinsTouched, setCoinsTouched] = useState(isGraded);
   const [feedback, setFeedback] = useState(submission.feedback);
-  const [busy, setBusy] = useState<"grade" | "return" | null>(null);
+  const [busy, setBusy] = useState<"grade" | "return" | "offtopic" | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleScore = (value: string) => {
@@ -489,6 +490,21 @@ function GradeForm({
       else setErrorMsg(res.message || "Bahoni saqlab bo'lmadi");
     } catch {
       setErrorMsg("Bahoni saqlab bo'lmadi");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // "..", boshqa narsa — topshirilmagan hisoblanadi, muddat o'tgan bo'lsa jarima tushadi
+  const handleOffTopic = async () => {
+    try {
+      setBusy("offtopic");
+      setErrorMsg(null);
+      const res = await markHomeworkOffTopicAction(submission._id);
+      if (res.success) finish(res.message || "Belgilandi");
+      else setErrorMsg(res.message || "Bo'lmadi");
+    } catch {
+      setErrorMsg("Bo'lmadi");
     } finally {
       setBusy(null);
     }
@@ -530,7 +546,7 @@ function GradeForm({
         <Badge variant={HOMEWORK_STATE_BADGE[row.state]}>{HOMEWORK_STATE_LABELS[row.state]}</Badge>
         {submission.autoGraded && <Badge variant="secondary">🤖 AI baholadi — o&apos;zgartirishingiz mumkin</Badge>}
       </div>
-      {submission.aiGrade && !submission.autoGraded && <AiGradeNote submissionId={submission._id} status={submission.aiGrade.status} note={submission.aiGrade.note} />}
+      {submission.aiGrade && !submission.autoGraded && row.state === "submitted" && <AiGradeNote submissionId={submission._id} status={submission.aiGrade.status} note={submission.aiGrade.note} />}
 
       {submission.appeal?.status === "open" && <AppealReview submissionId={submission._id} reason={submission.appeal.reason} score={submission.score} onDone={() => { router.refresh(); onDone(); }} />}
 
@@ -625,6 +641,20 @@ function GradeForm({
 
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="mr-auto hidden lg:block text-[11px] text-slate-500 dark:text-slate-400">Ctrl + Enter — saqlash</span>
+          {(!isGraded || submission.coinsAwarded <= 0) && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={handleOffTopic}
+              isLoading={busy === "offtopic"}
+              disabled={busy !== null}
+              title="Javob vazifaga tegishli emas (masalan, «..»): topshirilmagan hisoblanadi, jarima tushadi"
+              className="gap-2 min-h-[44px] text-rose-600 dark:text-rose-400"
+            >
+              <Ban className="w-4 h-4" />
+              Tegishli emas
+            </Button>
+          )}
           {!isGraded && (
             <Button
               type="button"

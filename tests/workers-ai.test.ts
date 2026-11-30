@@ -75,6 +75,38 @@ describe("bepul ochiq AI", () => {
       })
     );
     expect(await transcribeImageWithWorkersAi("AAAA", "image/png")).toBe("```python\nprint(1)\n```\nTavsif: kod");
-    expect(seen).toEqual(WORKERS_AI_VISION_MODELS.slice(0, 2));
+    expect([...seen].sort()).toEqual(WORKERS_AI_VISION_MODELS.slice(0, 2).sort());
+  });
+
+  it("rasm o'qish: aniq va tez model parallel; aniq model ulgursa — uning matni, aks holda tez modelniki", async () => {
+    const [best, fast] = WORKERS_AI_VISION_MODELS;
+    const started: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_u: string, init: RequestInit) => {
+        const body = JSON.parse(String(init.body));
+        started.push(body.model);
+        if (body.model === best) {
+          await new Promise((r) => setTimeout(r, 30));
+          return reply({ ok: true, text: "aniq: print(1) va print(2)" });
+        }
+        return reply({ ok: true, text: "tez: print(1)" });
+      })
+    );
+    expect(await transcribeImageWithWorkersAi("AAAA", "image/png")).toBe("aniq: print(1) va print(2)");
+    expect(started.slice(0, 2).sort()).toEqual([best, fast].sort());
+
+    // aniq model belgilangan vaqtga ulgurmaydi — tez modelning matni olinadi
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_u: string, init: RequestInit) => {
+        const body = JSON.parse(String(init.body));
+        if (body.model === best) {
+          await new Promise((_, rej) => (init.signal as AbortSignal).addEventListener("abort", () => rej(new Error("abort"))));
+        }
+        return reply({ ok: true, text: "tez: print(1)" });
+      })
+    );
+    expect(await transcribeImageWithWorkersAi("AAAA", "image/png", 200)).toBe("tez: print(1)");
   });
 });

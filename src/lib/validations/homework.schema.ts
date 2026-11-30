@@ -25,6 +25,13 @@ export const homeworkFileSchema = z.object({
   size: z.number().nonnegative().optional(),
 });
 
+/** Matndagi harf va raqamlar soni (HTML teglarsiz): ".." yoki "-" kabi javob vazifa hisoblanmaydi */
+export function meaningfulChars(text: string): number {
+  return (text.replace(/<[^>]*>/g, " ").replace(/&[a-z]+;/gi, " ").match(/[\p{L}\p{N}]/gu) ?? []).length;
+}
+/** Havola va fayl bo'lmasa, matnda kamida shuncha harf/raqam bo'lishi kerak */
+export const HOMEWORK_MIN_TEXT_CHARS = 5;
+
 export const homeworkSubmitSchema = z
   .object({
     lessonId: z.string().min(1),
@@ -43,6 +50,9 @@ export const homeworkSubmitSchema = z
   })
   .refine((v) => v.text.trim().length > 0 || v.links.length > 0 || v.files.length > 0, {
     message: "Javob bo'sh: matn yozing, havola qo'shing yoki fayl yuklang",
+  })
+  .refine((v) => v.links.length > 0 || v.files.length > 0 || meaningfulChars(v.text) >= HOMEWORK_MIN_TEXT_CHARS, {
+    message: "Bu javob vazifa hisoblanmaydi: vazifani bajarib, yechimni yozing, havola yoki fayl qo'shing",
   });
 
 export const homeworkGradeSchema = z.object({

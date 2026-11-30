@@ -16,6 +16,8 @@ export interface HomeworkReviewInput {
   files: (AiAttachment & { name: string; source: "task" | "student" })[];
   /** AI o'qiy olmagan fayllar nomi (docx, zip, juda katta va h.k.) */
   unreadFiles: string[];
+  /** O'quvchining rasmlari (skrinshot), mazmuni matnga o'girilmagan — matn modeli ularni ko'rmaydi */
+  unreadImages?: string[];
   /** Boshqa o'quvchilarning eng o'xshash javoblari (ismsiz) — ko'chirishni baholash uchun */
   similarAnswers?: { percent: number; text: string }[];
   /** O'quvchining avvalgi vazifalardagi javoblari — yozish uslubini solishtirish uchun */
@@ -54,6 +56,8 @@ export interface HomeworkReview {
   checks: HomeworkCheck[];
   confidence: "high" | "medium" | "low";
   originality: HomeworkOriginality;
+  /** false — javob vazifaga umuman tegishli emas (AI fikri) */
+  relevant?: boolean;
 }
 
 const MAX_TEXT_CHARS = 12000;
@@ -79,6 +83,12 @@ const reviewSchema = z.object({
     )
     .describe("Har bir topshiriq (yoki kichik savol) uchun alohida tekshiruv, tartib bilan"),
   score: z.number().describe("Taxminiy ball, 0–100 butun son"),
+  relevant: z
+    .boolean()
+    .optional()
+    .describe(
+      "Javob shu vazifaga umuman tegishlimi. false — faqat aniq tegishli bo'lmasa: \"..\", \"-\", tasodifiy harflar, boshqa fan yoki boshqa vazifaga oid narsa, vazifaga aloqasiz rasm/fayl. Xato yoki chala bajarilgan, lekin shu vazifaga oid javob — true. Ko'ra olmagan fayl/rasm bo'lsa — true"
+    ),
   feedback: z
     .string()
     .describe(
@@ -155,6 +165,10 @@ ${studentFiles.length > 0 ? `O'quvchi fayllari (ilova qilingan): ${studentFiles.
           .join("\n")}\n`
       : ""
   }${input.unreadFiles.length > 0 ? `O'quvchi yuborgan, lekin senga ko'rsatilmagan fayllar: ${input.unreadFiles.join(", ")}\n` : ""}${
+    (input.unreadImages ?? []).length > 0
+      ? `O'quvchi rasm (skrinshot) yuborgan: ${input.unreadImages!.join(", ")}. Agar bu rasmlarni ilova sifatida ko'rmayotgan bo'lsang — ularda nima borligini bilmaysan: "skrinshot yo'q" yoki "bajarilmagan" DEMA, rasmga tayanadigan topshiriqlarni "unchecked" deb belgila.\n`
+      : ""
+  }${
     similar.length > 0
       ? `\nBoshqa o'quvchilarning shu vazifaga eng o'xshash javoblari (faqat ko'chirishni baholash uchun; ularni baholama):\n${similar
           .map((s, i) => `--- O'xshash javob ${i + 1} (matn o'xshashligi ${s.percent}%) ---\n"""\n${s.text.slice(0, MAX_COMPARE_CHARS)}\n"""`)
@@ -227,6 +241,7 @@ async function runReview(prompt: string, attachments: { mimeType: string; data: 
     feedback: composeStudentFeedback(data.feedback, checks),
     checks,
     confidence: data.confidence,
+    relevant: data.relevant !== false,
     originality: {
       aiLikelihood: data.originality.aiLikelihood,
       aiSignals: cleanList(data.originality.aiSignals, 6),

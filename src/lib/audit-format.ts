@@ -36,6 +36,7 @@ const ACTIONS: Record<string, { label: string; tone: AuditTone; category: AuditC
   EXAM_UNLOCKED: { label: "Imtihon blokdan ochildi", tone: "warning", category: "exams" },
   GRADE_HOMEWORK: { label: "Vazifa baholandi", tone: "success", category: "homework" },
   RETURN_HOMEWORK: { label: "Vazifa qayta ishlashga qaytarildi", tone: "warning", category: "homework" },
+  HOMEWORK_OFF_TOPIC: { label: "Javob vazifaga tegishli emas deb belgilandi", tone: "warning", category: "homework" },
   HOMEWORK_REMINDER: { label: "Vazifa eslatmasi yuborildi", tone: "teal", category: "homework" },
   START_ATTENDANCE: { label: "Davomat boshlandi", tone: "success", category: "attendance" },
   CLOSE_ATTENDANCE: { label: "Davomat yopildi", tone: "teal", category: "attendance" },

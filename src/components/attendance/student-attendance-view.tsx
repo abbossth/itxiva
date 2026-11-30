@@ -370,7 +370,7 @@ export function StudentAttendanceView({
           ))}
         </ul>
         <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-          Sababsiz qoldirilgan dars uchun jarima oy ichida oshib boradi: 1-marta −10, 2-marta −30, 3-martadan boshlab har safar −50.
+          Sababsiz qoldirilgan dars uchun jarima oy ichida oshib boradi: 1-marta −50, 2-martadan boshlab har safar −100.
           Uyga vazifani muddatida topshirmaslik ham xuddi shunday hisoblanadi. Darsga kela olmasangiz, sababini mentorga ayting —
           &quot;sababli&quot; deb belgilansa coin olinmaydi. Balans 0 dan pastga tushmaydi.
         </p>

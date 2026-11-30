@@ -1,5 +1,6 @@
 "use server";
 
+import { markSubmissionOffTopic } from "@/lib/homework-offtopic";
 import mongoose from "mongoose";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
@@ -253,6 +254,7 @@ export async function submitHomeworkAction(input: unknown): Promise<ActionResult
     existing.authoring = authoring;
     existing.autoGraded = false;
     existing.aiGrade = null;
+    existing.offTopic = false;
     await existing.save();
     submissionId = existing._id.toString();
   } else {
@@ -972,6 +974,17 @@ export async function returnHomeworkAction(input: unknown): Promise<ActionResult
 
   revalidateHomework(submission.lessonId.toString());
   return { success: true, message: "Qayta ishlashga qaytarildi" };
+}
+
+/** Mentor: javob vazifaga tegishli emas ("..", boshqa narsa) — topshirilmagan hisoblanadi, jarima tushadi */
+export async function markHomeworkOffTopicAction(submissionId: string): Promise<ActionResult> {
+  const mentor = await requireMentor();
+  if (!isObjectId(submissionId)) return { success: false, message: "Javob topilmadi" };
+  await connectToDatabase();
+  const r = await markSubmissionOffTopic(submissionId, { by: mentor.userId });
+  if (!r.ok) return { success: false, message: r.message };
+  revalidateHomework(r.lessonId);
+  return { success: true, message: r.penalized ? "Topshirilmagan deb belgilandi, jarima olindi" : "Topshirilmagan deb belgilandi: muddat o'tganda jarima tushadi" };
 }
 
 /** Javob fayli uchun vaqtinchalik havola: faqat mentor yoki javob egasi */

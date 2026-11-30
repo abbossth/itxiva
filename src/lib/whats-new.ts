@@ -29,6 +29,66 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-coin-rules-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Muhim",
+    title: "Coin qoidalari o'zgardi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "✅",
+        title: "Darsga keling — +20 coin",
+        text: "Darsga kelsangiz endi +20 coin olasiz (avval +10). Kechikib kelsangiz — +10 coin.",
+      },
+      {
+        art: "emoji",
+        emoji: "⛔",
+        title: "Sababsiz qoldirish qimmatlashdi",
+        text: "Darsni sababsiz qoldirsangiz: oy ichida birinchi marta −50 coin, keyingi har safar −100 coin. Sababli bo'lsa (kasallik va h.k.), mentorga ayting — jarima olinmaydi.",
+      },
+      {
+        art: "emoji",
+        emoji: "📚",
+        title: "Uyga vazifa — muddatida",
+        text: "Uyga vazifani muddatida topshirmasangiz −45 coin (avval −20). Vazifaga tegishli bo'lmagan javob (masalan, «..») topshirilgan hisoblanmaydi.",
+      },
+    ],
+  },
+  {
+    id: "mentor-coin-rules-2026-11-30",
+    date: "2026-11-30",
+    audience: "mentor",
+    badge: "Yangilandi",
+    title: "Yangi coin qoidalari va butun sinf o'yini ro'yxati",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🪙",
+        title: "Davomat va vazifa coinlari",
+        text: "Yangi ochilgan darslardan: kelgan +20, kechikkan +10, sababli 0, sababsiz kelmagan — oy ichida 1-marta −50, keyingilari −100. Uyga vazifa muddatida topshirilmasa −45 coin. Oldingi darslar o'z qoidasida qoladi. Balans 0 dan pastga tushmaydi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🎮",
+        title: "«Butun 8-sinf» o'yinida hamma ko'rinadi",
+        text: "O'quvchilar butun sinf uchun ochgan o'yinda kutish zali endi shu sinfdagi barcha guruhlarning qo'shilmagan o'quvchilarini ko'rsatadi, tepada esa «Butun 8-sinf» yoziladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🚫",
+        title: "«Tegishli emas» tugmasi — jarimadan qochib bo'lmaydi",
+        text: "«..» kabi bo'sh javob endi umuman qabul qilinmaydi. Vazifaga aloqasiz narsa yuborilsa, vazifa sahifasida «Tegishli emas» tugmasini bosing: javob qaytariladi va topshirilmagan hisoblanadi, muddat o'tgan bo'lsa −45 coin jarima darhol tushadi. AI ham aniq aloqasiz javobni o'zi shunday belgilaydi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🖼️",
+        title: "AI skrinshotlarni endi ko'radi",
+        text: "Kod skrinshotlarini ikki bepul model parallel o'qiydi (tez va aniq), shuning uchun AI endi «skrinshot yo'q» deb adashmaydi. Rasm baribir o'qilmasa, AI baho qo'ymaydi — mentorga qoldiradi. Eski noto'g'ri izohni yangilash uchun «AI bilan tekshirish»ni qayta bosing.",
+      },
+    ],
+  },
+  {
     id: "mentor-ai-reads-links-images-2026-11-29",
     date: "2026-11-29",
     audience: "mentor",

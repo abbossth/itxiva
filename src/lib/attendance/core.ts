@@ -90,7 +90,7 @@ export async function settleRecordCoins(
 ): Promise<number> {
   const rules = coinRulesOf(session);
   const finalized = isSessionFinalized(session);
-  // Yakunlangan darsda sababsiz kelmaganga oy ichidagi zinapoya: −10 / −30 / −50 (tartib birinchi qo'llanganda belgilanadi)
+  // Yakunlangan darsda sababsiz kelmaganga oy ichidagi zinapoya: −50 / −100 (tartib birinchi qo'llanganda belgilanadi)
   const penalized = record.status === "absent" && finalized && Boolean(rules.absentLadder);
   const penaltyRes = penalized
     ? await ensurePenalty({ studentId: record.studentId, kind: "absence", refId: session._id, at: session.date })

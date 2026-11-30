@@ -3,6 +3,16 @@ import { actAs, clearDb, guardsMock, sessionFor, startDb, stopDb } from "./helpe
 
 vi.mock("@/lib/auth/guards", () => guardsMock);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+// Bu testlar jarima/davomat MANTIG'INI tekshiradi — eski raqamlar bilan (yangi qiymatlar: tests/coin-rules.test.ts)
+vi.mock("@/lib/penalty-ladder", async (orig) => {
+  const m = await orig<typeof import("@/lib/penalty-ladder")>();
+  const ladder = [10, 30, 50];
+  return { ...m, PENALTY_LADDER: ladder, HOMEWORK_PENALTY: 20, PENALTY_LADDER_LABEL: "−10 / −30 / −50", penaltyAmount: (no: number) => ladder[Math.min(Math.max(no, 1), 3) - 1] };
+});
+vi.mock("@/lib/attendance-status", async (orig) => ({
+  ...(await orig<typeof import("@/lib/attendance-status")>()),
+  ATTENDANCE_COINS: { present: 10, late: 5, excused: 0, absent: -10, absentLadder: true },
+}));
 vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: () => ({ allowed: true, remaining: 99, resetInSeconds: 1 }), resetRateLimit: vi.fn() }));
 
 const { User } = await import("@/lib/db/models/user.model");

@@ -36,7 +36,12 @@ export interface ReviewSource {
   note: string;
 }
 
-export type HomeworkReviewResult = HomeworkReview & { similar: SimilarSubmission[]; sources: ReviewSource[] };
+export type HomeworkReviewResult = HomeworkReview & {
+  similar: SimilarSubmission[];
+  sources: ReviewSource[];
+  /** O'quvchining mazmuni o'qilmagan rasmlari */
+  unreadImages: string[];
+};
 
 export type ReviewOutcome = { ok: true; review: HomeworkReviewResult } | { ok: false; message: string; unreadable?: boolean };
 
@@ -77,6 +82,7 @@ export async function reviewSubmission(
   }
   const textRead = new Set(fileSources.map((x) => x.ref));
   const imageJobs: Promise<SourceContent | null>[] = [];
+  const studentImages: string[] = [];
   for (const f of candidates) {
     const readable =
       AI_READABLE_TYPES.includes(f.mimeType ?? "") &&
@@ -96,6 +102,7 @@ export async function reviewSubmission(
       totalBytes += buffer.length;
       files.push({ mimeType: f.mimeType!, data: buffer.toString("base64"), name: f.name, source: f.source });
       // O'quvchining rasmi: bepul vision model rasmdagi kod/matnni aynan ko'chiradi (rasmni ko'rmaydigan model ham tekshira olsin)
+      if (f.source === "student" && f.mimeType?.startsWith("image/")) studentImages.push(f.name);
       if (f.source === "student" && f.mimeType?.startsWith("image/") && imageJobs.length < MAX_IMAGE_READS) {
         const b64 = buffer.toString("base64");
         const mime = f.mimeType;
@@ -103,7 +110,8 @@ export async function reviewSubmission(
         // Bir xil rasm qayta o'qilmaydi (natija keshlanadi — mentor tugmasi tayyor natijani oladi)
         imageJobs.push(
           cachedAi(aiCacheKey("img-text:v1", [b64]), async () => {
-            const t = await transcribeImageWithWorkersAi(b64, mime, Math.min(40_000, deadlineMs ? deadlineMs * 0.6 : 40_000));
+            // Aniq model (qwen) skrinshotni ~50 s o'qiydi — tez model bilan parallel; baholashga ham vaqt qolsin
+            const t = await transcribeImageWithWorkersAi(b64, mime, Math.min(65_000, deadlineMs ? deadlineMs * 0.45 : 65_000));
             if (!t) throw new Error("o'qilmadi");
             return t;
           })
@@ -122,6 +130,8 @@ export async function reviewSubmission(
     (submission.links ?? []).length > 0 ? collectLinkContents(submission.links ?? []) : Promise.resolve([]),
     Promise.all(imageJobs),
   ]);
+  const readImages = new Set(imageSources.filter((x) => x?.ok).map((x) => x!.ref));
+  const unreadImages = studentImages.filter((n) => !readImages.has(n));
   const sources = budgetSources([...fileSources, ...imageSources.filter((x): x is SourceContent => Boolean(x)), ...linkSources]);
 
   const studentText = submission.text ?? "";
@@ -158,6 +168,7 @@ export async function reviewSubmission(
       similarAnswers: similar.map((s) => ({ percent: s.percent, text: s.text })),
       previousAnswers: previous.map((p) => p.text ?? "").filter((t) => t.trim()),
       sources,
+      unreadImages,
     },
     { fresh, deadlineMs }
   );
@@ -173,6 +184,7 @@ export async function reviewSubmission(
         percent: s.percent,
       })),
       sources: sources.map(({ ref, kind, ok, note }) => ({ ref, kind, ok, note })),
+      unreadImages,
     },
   };
 }

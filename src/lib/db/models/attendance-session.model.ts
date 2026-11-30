@@ -26,7 +26,7 @@ export interface IAttendanceSessionData {
     late: number;
     excused: number;
     absent: number;
-    /** Sababsiz kelmaganga oy ichidagi zinapoya (−10 / −30 / −50) qo'llanadi; `absent` o'rniga */
+    /** Sababsiz kelmaganga oy ichidagi zinapoya (−50 / −100) qo'llanadi; `absent` o'rniga */
     absentLadder?: boolean;
   } | null;
   /** Kelmaganlarga jarima qo'llangan vaqt; null — hali yakunlanmagan */

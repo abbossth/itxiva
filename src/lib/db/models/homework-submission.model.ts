@@ -83,6 +83,8 @@ export interface IHomeworkSubmissionData {
   appeal?: IHomeworkAppeal | null;
   /** Shu javob bo'yicha nechta e'tiroz yuborilgan (chegara bor) */
   appealCount?: number;
+  /** Javob vazifaga tegishli emas (masalan, "..", boshqa narsa) — topshirilmagan hisoblanadi: muddat o'tsa jarima tushadi */
+  offTopic?: boolean;
   authoring?: IHomeworkAuthoring | null;
   createdAt?: Date | string;
   updatedAt?: Date | string;
@@ -166,6 +168,7 @@ const HomeworkSubmissionSchema = new Schema<IHomeworkSubmission>(
       default: null,
     },
     appealCount: { type: Number, default: 0 },
+    offTopic: { type: Boolean, default: false },
     authoring: {
       type: new Schema<IHomeworkAuthoring>({ typed: Number, pasted: Number, pastes: Number, ms: Number }, { _id: false }),
       default: null,

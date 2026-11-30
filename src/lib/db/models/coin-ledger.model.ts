@@ -8,7 +8,7 @@ export type CoinTransactionType =
   | "bonus"
   | "purchase"
   | "adjustment"
-  // Sababsiz dars qoldirish va topshirilmagan uyga vazifa uchun jarima (zinapoya: −10 / −30 / −50)
+  // Sababsiz dars qoldirish va topshirilmagan uyga vazifa uchun jarima (dars: −50 / −100, vazifa: −45)
   | "penalty"
   // Gamifikatsiya
   | "quest"

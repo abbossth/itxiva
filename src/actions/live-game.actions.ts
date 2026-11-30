@@ -1358,7 +1358,8 @@ export async function getLiveHostStateAction(gameId: string): Promise<Result<Liv
         total: game.questions.length,
         teams: game.teams,
         prizes: game.prizes,
-        groupName: group?.name ?? "",
+        // Butun sinf o'yini — barcha guruhlar qo'shiladi: sarlavhada sinf ko'rsatiladi
+        groupName: typeof game.grade === "number" ? `Butun ${game.grade}-sinf` : group?.name ?? "",
         remainingMs: remainingOf(game),
         question: q ? { prompt: q.prompt, type: q.type, options: q.options, timeLimit: q.timeLimit } : null,
         correctAnswers: q && revealed ? q.correctAnswers : [],
@@ -1397,7 +1398,7 @@ export async function getLiveHostStateAction(gameId: string): Promise<Result<Liv
         planks: bridgePlanks(game),
         waiting:
           game.status === "lobby"
-            ? (await groupRoster(game.groupId.toString())).filter((s) => !players.some((p) => p.studentId.toString() === s.id)).map((s) => s.name)
+            ? (await (typeof game.grade === "number" ? gradeRoster(game.grade) : groupRoster(game.groupId.toString()))).filter((s) => !players.some((p) => p.studentId.toString() === s.id)).map((s) => s.name)
             : [],
       },
     };
@@ -1414,6 +1415,21 @@ async function groupRoster(groupId: string): Promise<{ id: string; name: string 
   const list = (await User.find({ groupId, role: "student" }).select("fullName").sort({ fullName: 1 }).lean()).map((u) => ({ id: u._id.toString(), name: u.fullName }));
   if (rosterCache.size > 100) rosterCache.clear();
   rosterCache.set(groupId, { at: Date.now(), list });
+  return list;
+}
+
+/** Butun sinf o'yini uchun: shu sinfdagi barcha faol guruhlarning o'quvchilari */
+async function gradeRoster(grade: number): Promise<{ id: string; name: string }[]> {
+  const key = `grade:${grade}`;
+  const c = rosterCache.get(key);
+  if (c && isFresh(c.at, 15_000, Date.now())) return c.list;
+  const groups = await Group.find({ grade, isActive: { $ne: false } }).select("_id").lean();
+  const list = (await User.find({ groupId: { $in: groups.map((g) => g._id) }, role: "student" }).select("fullName").sort({ fullName: 1 }).lean()).map((u) => ({
+    id: u._id.toString(),
+    name: u.fullName,
+  }));
+  if (rosterCache.size > 100) rosterCache.clear();
+  rosterCache.set(key, { at: Date.now(), list });
   return list;
 }
 

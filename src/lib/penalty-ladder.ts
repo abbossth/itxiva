@@ -1,9 +1,9 @@
 import { toDateKey } from "@/lib/schedule";
 
-// Jarima zinapoyasi: kalendar oy (Toshkent) ichida shu turdagi 1-jarima −10, 2-si −30, 3-si va keyingilari −50.
+// Jarima zinapoyasi: kalendar oy (Toshkent) ichida shu turdagi 1-jarima −50, 2-si va keyingilari −100.
 // Bu fayl brauzerda ham ishlatiladi (qoida matnlari), shuning uchun serverga bog'liq emas.
 
-export const PENALTY_LADDER = [10, 30, 50] as const;
+export const PENALTY_LADDER = [50, 100] as const;
 
 /** Oydagi `no`-jarima uchun olinadigan coin (musbat son) */
 export function penaltyAmount(no: number): number {
@@ -11,9 +11,9 @@ export function penaltyAmount(no: number): number {
 }
 
 /** Uyga vazifa muddatida topshirilmasa — har safar bir xil jarima (coin; XP olinmaydi) */
-export const HOMEWORK_PENALTY = 20;
+export const HOMEWORK_PENALTY = 45;
 
-/** "−10 / −30 / −50" */
+/** "−50 / −100" */
 export const PENALTY_LADDER_LABEL = PENALTY_LADDER.map((n) => `−${n}`).join(" / ");
 
 /** Toshkent bo'yicha oy kaliti: "2026-11" */

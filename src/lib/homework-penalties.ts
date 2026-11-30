@@ -1,3 +1,4 @@
+import type mongoose from "mongoose";
 import { connectToDatabase } from "@/lib/db/connect";
 import { Lesson } from "@/lib/db/models/lesson.model";
 import { User } from "@/lib/db/models/user.model";
@@ -7,7 +8,7 @@ import { Penalty } from "@/lib/db/models/penalty.model";
 import { deductClamped, ensurePenalty } from "@/lib/penalties";
 import { notify } from "@/lib/notifications/notify";
 
-// Uyga vazifani muddatida topshirmaganlarga jarima (oy ichidagi zinapoya: −10 / −30 / −50).
+// Uyga vazifani muddatida topshirmaganlarga jarima (har safar −45 coin).
 // Har 5 daqiqalik cron (/api/cron/reminders) va kunlik cron chaqiradi. Bu fayl "use server" emas.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -15,6 +16,36 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const LOOKBACK_MS = 14 * DAY_MS;
 /** Qoida shu paytdan kuchga kirgan: undan oldingi muddatlar uchun orqaga qarab jarima yo'q */
 export const HOMEWORK_PENALTY_SINCE = new Date("2026-11-09T00:00:00+05:00");
+
+/** Bitta o'quvchiga vazifa jarimasi (bir vazifaga bir marta — takror chaqirilsa hech narsa qilmaydi) */
+export async function penalizeMissedHomework(
+  studentId: string | mongoose.Types.ObjectId,
+  lesson: { _id: string | mongoose.Types.ObjectId; title: string; dueAt: Date },
+  reasonBase = `«${lesson.title}» uyga vazifasi muddatida topshirilmagani uchun`
+): Promise<boolean> {
+  const { penalty, created } = await ensurePenalty({ studentId, kind: "homework", refId: lesson._id, at: lesson.dueAt, reasonBase });
+  if (!created) return false;
+  const { applied, balanceAfter } = await deductClamped(studentId, penalty.wanted);
+  if (applied > 0) {
+    await Penalty.updateOne({ _id: penalty._id }, { $set: { applied } });
+    await CoinLedger.create({
+      studentId,
+      amount: -applied,
+      xp: 0,
+      type: "penalty",
+      referenceId: lesson._id,
+      description: penalty.reason,
+      balanceAfter,
+    });
+  }
+  notify(studentId, "coins_changed", {
+    amount: -applied,
+    reason: penalty.reason,
+    balance: balanceAfter,
+    penalty: { wanted: penalty.wanted, no: penalty.no },
+  });
+  return true;
+}
 
 /**
  * Muddati o'tgan vazifalar: guruhda hech narsa topshirmagan o'quvchilardan coin olinadi va xabar yuboriladi.
@@ -41,41 +72,14 @@ export async function applyMissedHomeworkPenalties(now: Date = new Date()): Prom
     const [students, submitted] = await Promise.all([
       // Muddatdan keyin qo'shilgan o'quvchi bu vazifa uchun javobgar emas
       User.find({ groupId: lesson.groupId, role: "student", createdAt: { $lte: dueAt } }).select("_id").lean(),
-      HomeworkSubmission.find({ lessonId: lesson._id }).select("studentId").lean(),
+      // "Vazifaga tegishli emas" deb belgilangan javob topshirilmagan hisoblanadi
+      HomeworkSubmission.find({ lessonId: lesson._id, offTopic: { $ne: true } }).select("studentId").lean(),
     ]);
     const done = new Set(submitted.map((s) => s.studentId.toString()));
 
     for (const student of students) {
       if (done.has(student._id.toString())) continue;
-      const { penalty, created } = await ensurePenalty({
-        studentId: student._id,
-        kind: "homework",
-        refId: lesson._id,
-        at: dueAt,
-        reasonBase: `«${lesson.title}» uyga vazifasi muddatida topshirilmagani uchun`,
-      });
-      if (!created) continue;
-
-      const { applied, balanceAfter } = await deductClamped(student._id, penalty.wanted);
-      if (applied > 0) {
-        await Penalty.updateOne({ _id: penalty._id }, { $set: { applied } });
-        await CoinLedger.create({
-          studentId: student._id,
-          amount: -applied,
-          xp: 0,
-          type: "penalty",
-          referenceId: lesson._id,
-          description: penalty.reason,
-          balanceAfter,
-        });
-      }
-      notify(student._id, "coins_changed", {
-        amount: -applied,
-        reason: penalty.reason,
-        balance: balanceAfter,
-        penalty: { wanted: penalty.wanted, no: penalty.no },
-      });
-      penalized++;
+      if (await penalizeMissedHomework(student._id, { _id: lesson._id, title: lesson.title, dueAt })) penalized++;
     }
     await Lesson.updateOne({ _id: lesson._id }, { $set: { homeworkPenaltyDueAt: dueAt } });
   }

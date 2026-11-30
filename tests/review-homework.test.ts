@@ -35,6 +35,7 @@ describe("AI uyga vazifa tekshiruvi", () => {
       feedback: "Yaxshi\n\nXatolar:\n• 1) «3 KB = 24 bayt» → to'g'risi: 3072 bayt",
       checks: [{ ...check, task: "1)" }],
       confidence: "medium",
+      relevant: true,
       originality: { ...originality, aiSignals: ["Imlo xatolari bor"], verifyQuestions: ["3 KB ni qanday hisobladingiz?", "b", "c"] },
     });
     expect(generateStructured.mock.calls[0][0].attachments).toEqual([{ mimeType: "image/png", data: "AAAA" }]);

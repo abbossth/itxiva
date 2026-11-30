@@ -47,7 +47,7 @@ export async function ensurePenalty(params: {
       ...filter,
       monthKey,
       no,
-      // Uyga vazifa — har safar bir xil; dars qoldirish — oy ichida zinapoya (10 / 30 / 50)
+      // Uyga vazifa — har safar bir xil; dars qoldirish — oy ichida zinapoya (50 / 100)
       wanted: params.kind === "homework" ? HOMEWORK_PENALTY : penaltyAmount(no),
       applied: 0,
       reason: `${base} (${penaltyOrdinalLabel(monthKey, no)})`,

@@ -19,6 +19,7 @@ type Review = {
   score: number;
   feedback: string;
   confidence: "high" | "medium" | "low";
+  relevant?: boolean;
   originality: { aiSignals: string[]; aiLikelihood: "low" | "medium" | "high"; copySignals: string[]; copyLikelihood: "low" | "medium" | "high"; verifyQuestions: string[] };
 };
 const good: Review = {
@@ -177,5 +178,64 @@ describe("AI avtomatik baholash", () => {
     await hw.getHomeworkRoster(lessonId);
     await flushAfter();
     expect(await HomeworkSubmission.findById(sub!._id).lean()).toMatchObject({ status: "graded", autoGraded: true, score: 85 });
+  });
+
+  it("\"..\" kabi javob qabul qilinmaydi", async () => {
+    const { student, lessonId } = await seed();
+    actAs(sessionFor(student));
+    const r = await hw.submitHomeworkAction({ lessonId, text: "<p>..</p>", links: [], files: [] });
+    expect(r.success).toBe(false);
+    expect(r.message).toContain("vazifa hisoblanmaydi");
+  });
+
+  it("vazifaga tegishli bo'lmagan javob: mentor belgilasa — topshirilmagan hisoblanadi, muddat o'tgan bo'lsa jarima −45", async () => {
+    const { student, mentor, lessonId } = await seed();
+    await User.updateOne({ _id: student._id }, { $set: { totalCoins: 100, spendableBalance: 100 } });
+    next = { ...good, confidence: "low" };
+    actAs(sessionFor(student));
+    expect((await hw.submitHomeworkAction({ lessonId, text: "Salom dunyo bu mening javobim", links: [], files: [] })).success).toBe(true);
+    await flushAfter();
+    await Lesson.updateOne({ _id: lessonId }, { $set: { "homework.dueAt": new Date(Date.now() - 60_000) } });
+    const sub = await HomeworkSubmission.findOne({ studentId: student._id }).lean();
+
+    actAs(sessionFor(mentor));
+    const r = await hw.markHomeworkOffTopicAction(String(sub!._id));
+    expect(r.success).toBe(true);
+    expect(await HomeworkSubmission.findById(sub!._id).lean()).toMatchObject({ status: "returned", offTopic: true });
+    expect((await User.findById(student._id).lean())?.spendableBalance).toBe(55);
+    // takror bosilsa ikkinchi jarima yo'q
+    await hw.markHomeworkOffTopicAction(String(sub!._id));
+    expect((await User.findById(student._id).lean())?.spendableBalance).toBe(55);
+  });
+
+  it("muddatgacha tegishli emas deb belgilangan javob muddat o'tganda jarimaga tushadi; qayta topshirsa — yo'q", async () => {
+    const { student, mentor, lessonId } = await seed();
+    const { applyMissedHomeworkPenalties } = await import("@/lib/homework-penalties");
+    await User.updateOne({ _id: student._id }, { $set: { totalCoins: 100, spendableBalance: 100 } });
+    next = { ...good, confidence: "low" };
+    actAs(sessionFor(student));
+    await hw.submitHomeworkAction({ lessonId, text: "boshqa narsa yozdim", links: [], files: [] });
+    await flushAfter();
+    const sub = await HomeworkSubmission.findOne({ studentId: student._id }).lean();
+    await Lesson.updateOne({ _id: lessonId }, { $set: { "homework.dueAt": new Date(Date.now() + 3_600_000) } });
+    actAs(sessionFor(mentor));
+    expect((await hw.markHomeworkOffTopicAction(String(sub!._id))).success).toBe(true);
+    expect((await User.findById(student._id).lean())?.spendableBalance).toBe(100);
+
+    await applyMissedHomeworkPenalties(new Date(Date.now() + 2 * 3_600_000));
+    expect((await User.findById(student._id).lean())?.spendableBalance).toBe(55);
+  });
+
+  it("AI aniq tegishli emas desa (ishonch yuqori) — o'zi topshirilmagan deb belgilaydi", async () => {
+    const { student, lessonId } = await seed();
+    next = { ...good, score: 0, relevant: false } as Review;
+    actAs(sessionFor(student));
+    await hw.submitHomeworkAction({ lessonId, text: "asdfgh qwerty", links: [], files: [] });
+    await flushAfter();
+    expect(await HomeworkSubmission.findOne({ studentId: student._id }).lean()).toMatchObject({ status: "returned", offTopic: true });
+  });
+
+  it("o'qilmagan rasm bo'lsa avtomatik baholanmaydi", () => {
+    expect(autoGradeBlockers({ ...good, unreadImages: ["a.png"] }, 0)).toContain("rasmlarni o'qiy olmadi");
   });
 });

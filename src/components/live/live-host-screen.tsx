@@ -742,14 +742,16 @@ function Lobby({ state, busy, onStart, onCancel }: { state: LiveHostState; busy:
             Hali qo&apos;shilmagan ({state.waiting.length}) · {state.groupName}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {state.waiting.map((n) => (
-              <span key={n} className="rounded-xl bg-white/5 px-2.5 py-1 text-sm font-semibold text-slate-300 ring-1 ring-white/10">
+            {state.waiting.map((n, i) => (
+              <span key={`${i}-${n}`} className="rounded-xl bg-white/5 px-2.5 py-1 text-sm font-semibold text-slate-300 ring-1 ring-white/10">
                 {n}
               </span>
             ))}
           </div>
           <p className="mt-2 text-[11px] text-slate-500">
-            Bu ro&apos;yxatda yo&apos;q o&apos;quvchi boshqa guruhda turibdi — unga o&apos;yin ko&apos;rinmaydi. Guruh sahifasidan bu guruhga ko&apos;chiring.
+            {state.groupName.startsWith("Butun ")
+              ? "Shu sinfdagi barcha guruhlar o'quvchilari. Ro'yxatda yo'q o'quvchi boshqa sinf guruhida turibdi — unga o'yin ko'rinmaydi."
+              : "Bu ro'yxatda yo'q o'quvchi boshqa guruhda turibdi — unga o'yin ko'rinmaydi. Guruh sahifasidan bu guruhga ko'chiring."}
           </p>
         </div>
       )}
