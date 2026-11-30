@@ -2626,6 +2626,34 @@ function autopilotDue(
 // Bir server nusxasida bitta o'yin uchun bir vaqtda bitta qadam (100 ta so'rov bir lahzada kelsa ham)
 const autopilotBusy = new Map<string, number>();
 
+/**
+ * Fondagi yurituvchi (src/instrumentation-node.ts har 2 soniyada chaqiradi): ekran va telefonlar so'rov yubormasa ham
+ * (ustoz chiqib ketgan, o'quvchilar telefoni fonda) faol o'yinlar o'z vaqtida oldinga yuradi — natija, keyingi savol,
+ * arena, g'oliblar. Mentor o'yinida ustoz ekrani ochiq bo'lsa — faqat kutish zali qoidasi (ekran o'zi boshqaradi).
+ * Faqat shu jarayonning ichki kaliti bilan ishlaydi (brauzerdan chaqirib bo'lmaydi). Qaytaradi: faol o'yinlar soni.
+ */
+export async function driveLiveGamesAction(key: string): Promise<number> {
+  const expected = (globalThis as { __itxivaLiveDriverKey?: string }).__itxivaLiveDriverKey;
+  if (!expected || key !== expected) return 0;
+  await connectDB();
+  const games = await LiveGame.find({ ...activeFilter() }).select("_id studentGame status hostSeenAt createdAt").limit(50).lean();
+  for (const g of games) {
+    if (!g.studentGame && g.status !== "lobby" && !hostAway(g)) continue;
+    try {
+      const snap = await liveSnapshot(String(g._id));
+      if (!snap) continue;
+      if (voteDue(snap.game, snap.players)) {
+        if (await resolveArenaVote(g._id)) invalidateLiveSnapshot(String(g._id));
+        continue;
+      }
+      await autopilot(snap);
+    } catch (error) {
+      console.error("Live driver error:", error);
+    }
+  }
+  return games.length;
+}
+
 /** O'quvchi o'yinini oldinga surish (holat so'rovlari ichidan). Qadam qilingan bo'lsa — true */
 async function autopilot(snap: { game: ILiveGame & { _id: mongoose.Types.ObjectId; createdAt?: Date | string }; players: ILiveGamePlayer[] }): Promise<boolean> {
   const g = snap.game;

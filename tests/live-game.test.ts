@@ -425,4 +425,31 @@ describe("ustoz ekrani yopilsa", () => {
     as(ali);
     expect(((await live.getLivePlayerStateAction(id2)) as { success: true; data: { status: string } }).data.status).toBe("lobby");
   });
+
+  it("hech kim so'rov yubormasa ham (ustoz chiqib ketgan, telefonlar fonda) fondagi yurituvchi o'yinni oxirigacha olib boradi", async () => {
+    const { gid, mentor, ali, vali } = await seed();
+    (globalThis as { __itxivaLiveDriverKey?: string }).__itxivaLiveDriverKey = "test-key";
+    as(mentor);
+    const res = await live.createLiveGameAction({ groupId: gid, mode: "classic", source: "all", count: 5, arena: true });
+    if (!res.success) throw new Error(res.error);
+    const id = res.data.gameId;
+    for (const s of [ali, vali]) {
+      as(s);
+      await live.joinLiveGameAction(id);
+    }
+    as(mentor);
+    await live.startLiveQuestionAction(id);
+    await live.getLiveHostStateAction(id);
+    // begona kalit bilan hech narsa qilmaydi
+    expect(await live.driveLiveGamesAction("wrong")).toBe(0);
+    const seen = new Set<string>();
+    for (let i = 0; i < 400; i++) {
+      tick(3000);
+      await live.driveLiveGamesAction("test-key");
+      const g = (await LiveGame.findById(id).lean())!;
+      seen.add(g.status);
+      if (g.status === "finished") break;
+    }
+    expect([...seen]).toEqual(expect.arrayContaining(["reveal", "question", "arena", "finished"]));
+  });
 });

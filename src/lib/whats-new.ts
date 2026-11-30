@@ -92,7 +92,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "🛰️",
         title: "Ekranni yopsangiz ham o'yin to'xtamaydi",
-        text: "Boshlangan jonli o'yindan chiqib ketsangiz (sahifani yopsangiz yoki boshqa tabga o'tsangiz), 10 soniyadan keyin server o'yinni o'zi yuritadi: vaqt tugasa natija ochiladi, keyingi savol, mini o'yin va jang o'tadi, oxirida g'oliblarga sovrin beriladi. Qaytsangiz, boshqaruv yana sizda. Boshlanmagan o'yin esa siz «Boshlash»ni bosmaguningizcha kutadi. O'quvchilar ochgan o'yinlar avvalgidek o'zi yuradi.",
+        text: "Boshlangan jonli o'yindan chiqib ketsangiz (sahifani yopsangiz yoki boshqa tabga o'tsangiz), 10 soniyadan keyin server o'yinni o'zi yuritadi: vaqt tugasa natija ochiladi, keyingi savol, mini o'yin va jang o'tadi, oxirida g'oliblarga sovrin beriladi. Qaytsangiz, boshqaruv yana sizda. Server o'yinni o'zi soatga qarab yuritadi — o'quvchilar telefoni fonda bo'lsa ham to'xtab qolmaydi. O'quvchilar ochgan o'yinlar avvalgidek o'zi yuradi.",
       },
       {
         art: "emoji",
