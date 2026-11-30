@@ -138,6 +138,7 @@ function arenaRoundDue(mode: LiveGameMode, index: number, total: number, done: n
 }
 import { arenaSocketUrl, finishPvp, loadPvpGame, pvpTick, setupPvp, watchPvp, type PvpTickInput, type PvpTickResult, type PvpWorld } from "@/lib/live-game/pvp-server";
 import { mayPlay } from "@/lib/live-game/student-games";
+import { DAILY_HARD_START_MS } from "@/lib/live-game/daily";
 import { isFresh } from "@/lib/utils";
 
 // Jonli o'yin: mentor proyektorda boshqaradi, o'quvchilar telefondan qo'shiladi. Holat qisqa so'rovlar bilan olinadi.
@@ -1437,7 +1438,7 @@ export async function getLiveHostStateAction(gameId: string): Promise<Result<Liv
         teams: game.teams,
         prizes: game.prizes,
         // Butun sinf o'yini — barcha guruhlar qo'shiladi: sarlavhada sinf ko'rsatiladi
-        groupName: game.allGrades ? "Barcha sinflar" : typeof game.grade === "number" ? `Butun ${game.grade}-sinf` : group?.name ?? "",
+        groupName: game.daily ? "Kechki katta o'yin · barcha sinflar" : game.allGrades ? "Barcha sinflar" : typeof game.grade === "number" ? `Butun ${game.grade}-sinf` : group?.name ?? "",
         remainingMs: remainingOf(game),
         question: q ? { prompt: q.prompt, type: q.type, options: q.options, timeLimit: q.timeLimit } : null,
         correctAnswers: q && revealed ? q.correctAnswers : [],
@@ -2545,7 +2546,7 @@ function hostAway(g: { _id: unknown; studentGame?: boolean; hostSeenAt?: Date | 
 
 /** Avto-boshqaruv: hozir qanday qadam kerak (sof hisob; snapshotdan, bazaga murojaatsiz) */
 function autopilotDue(
-  g: Pick<ILiveGame, "status" | "studentGame" | "autoplay" | "introAt" | "fundedAt" | "price" | "needPlayers" | "autoStartMs" | "questionStartedAt" | "questions" | "index" | "mode" | "revealedAt" | "minigame" | "galaxy" | "zone" | "arena"> & { createdAt?: Date | string },
+  g: Pick<ILiveGame, "status" | "studentGame" | "autoplay" | "daily" | "introAt" | "fundedAt" | "price" | "needPlayers" | "autoStartMs" | "questionStartedAt" | "questions" | "index" | "mode" | "revealedAt" | "minigame" | "galaxy" | "zone" | "arena"> & { createdAt?: Date | string },
   players: (Pick<ILiveGamePlayer, "eliminated" | "answers" | "arena" | "team"> & { createdAt?: Date | string })[],
   now: number
 ): AutoStep | null {
@@ -2556,6 +2557,8 @@ function autopilotDue(
       // Mentor o'yini: "Avto" yoqilgan bo'lsa — kamida 3 o'yinchi va 1 daqiqa hech kim qo'shilmasa o'zi boshlanadi
       // (har yangi o'yinchi kutishni qaytadan boshlaydi). Ustoz ekrani ochiq-yopiqligidan qat'i nazar
       if (!g.studentGame) {
+        // Kechki katta o'yin: 15 daqiqadan keyin 2 kishi bo'lsa ham boshlanadi
+        if (g.daily && players.length >= 2 && now - t(g.createdAt) >= DAILY_HARD_START_MS) return "intro";
         if (g.autoplay === false || players.length < MENTOR_AUTO_MIN_PLAYERS) return null;
         const lastJoin = Math.max(...players.map((p) => t(p.createdAt) || 0));
         return now - lastJoin >= MENTOR_AUTO_START_MS ? "intro" : null;

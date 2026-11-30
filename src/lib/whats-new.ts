@@ -29,6 +29,43 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-daily-big-game-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Yangi",
+    title: "Har kuni 21:00 da — katta jonli o'yin!",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🌙",
+        title: "Barcha sinflar uchun, har kuni",
+        text: "Har kuni kechqurun soat 21:00 da barcha sinflar uchun katta jonli o'yin ochiladi — o'yin turi har kuni tasodifiy. Har kimga o'z sinfining savollari tushadi, oxirida final arena. Bosh sahifadagi kartochkadan yoki tepadagi «Jonli o'yinga qo'shilish» tugmasidan kiring.",
+      },
+      {
+        art: "emoji",
+        emoji: "🏆",
+        title: "Sovrinlar",
+        text: "🥇 1-o'rin — 30 coin, 🥈 2-o'rin — 20 coin, 🥉 3-o'rin — 10 coin. Jamoaviy o'yin chiqsa — g'olib jamoaning har bir a'zosiga 20 coin. O'yin ustozsiz ham o'zi boshlanadi: 3 kishi yig'ilib, 1 daqiqa hech kim qo'shilmasa yoki 15 daqiqa o'tsa.",
+      },
+    ],
+    cta: { label: "Jonli o'yinlar", href: "/live" },
+  },
+  {
+    id: "mentor-daily-big-game-2026-11-30",
+    date: "2026-11-30",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "Har kungi kechki katta o'yin (21:00)",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🌙",
+        title: "Avtomatik, ustozsiz",
+        text: "Har kuni 21:00 (Toshkent) da server barcha sinflar uchun jonli o'yin ochadi: turi tasodifiy, 10 ta savol, har o'quvchiga o'z sinfi darslaridan; oxirida final arena. Sovrin: 30 / 20 / 10 coin, jamoaviyda g'olib jamoa a'zolariga 20 coin. «Avto» qoidasi bilan o'zi boshlanadi (3+ o'yinchi va 1 daqiqa sukut, yoki 15 daqiqadan keyin 2 kishi bilan) va oxirigacha o'zi yuradi. O'quvchilar bosh sahifasida e'lon kartochkasi bor, Telegram xabari barcha guruhlarga boradi. Uni «Jonli o'yin» bo'limida kuzatishingiz mumkin.",
+      },
+    ],
+  },
+  {
     id: "student-final-arena-2026-11-30",
     date: "2026-11-30",
     audience: "student",

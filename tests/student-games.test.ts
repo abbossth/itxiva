@@ -468,3 +468,42 @@ describe("o'quvchi o'yini doim arena bilan tugaydi", () => {
     expect(g.arenaRounds).toContain(g.questions.length - 1);
   });
 });
+
+describe("har kungi kechki katta o'yin (21:00)", () => {
+  it("21:00 da bir marta ochiladi: barcha sinflar, tasodifiy tur, sovrin 30/20/10 (jamoaviyda 20); ustozsiz o'zi boshlanadi", async () => {
+    const { ali, olim, g9 } = await seed();
+    const daily = await import("@/lib/live-game/daily");
+    const l9 = await Lesson.create({ groupId: g9._id, quarter: 1, order: 1, title: "D9", isPublished: true, date: NOW });
+    await Quiz.create({
+      lessonId: l9._id,
+      title: "T9",
+      isPublished: true,
+      questions: Array.from({ length: 3 }, (_, i) => ({ type: "single_choice", prompt: `9-sinf ${i}?`, options: ["bor", "yo'q"], correctAnswers: ["bor"], points: 1, timeLimit: 30 })),
+    });
+    // NOW — Toshkent 20:00: hali emas
+    expect(await daily.openDailyGame(new Date())).toBeNull();
+    tick(65 * 60_000); // 21:05
+    const id = await daily.openDailyGame(new Date(), () => 0); // birinchi tur
+    expect(id).toBeTruthy();
+    expect(await daily.openDailyGame(new Date())).toBeNull(); // kuniga bir marta
+    const g = (await LiveGame.findById(id).lean())!;
+    expect(g).toMatchObject({ daily: true, allGrades: true, studentGame: false, autoplay: true, prizes: daily.dailyGamePrizes(g.mode) });
+    expect(g.options.arena).toBe(true);
+    expect(daily.dailyGamePrizes("team")).toEqual([20, 0, 0]);
+    expect(daily.dailyGamePrizes("classic")).toEqual([30, 20, 10]);
+
+    // 8- va 9-sinf o'quvchilari qo'shiladi; 2 kishi — 15 daqiqadan keyin o'zi boshlanadi
+    for (const s of [ali, olim]) {
+      as(s);
+      expect((await live.joinLiveGameAction(id!)).success).toBe(true);
+    }
+    tick(16 * 60_000);
+    as(ali);
+    await live.getLivePlayerStateAction(id!);
+    expect((await LiveGame.findById(id).lean())?.introAt).toBeTruthy();
+    tick(20_000);
+    as(olim);
+    const st = (await live.getLivePlayerStateAction(id!)) as { success: true; data: { status: string } };
+    expect(st.data.status).not.toBe("lobby");
+  });
+});

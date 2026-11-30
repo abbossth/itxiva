@@ -7,6 +7,8 @@ import { MentorDashboardView } from "@/components/dashboard/mentor-dashboard";
 import { StudentDashboardView } from "@/components/dashboard/student-dashboard";
 import { getActivePromos } from "@/actions/promo.actions";
 import { PromoBoard } from "@/components/promo/promo-board";
+import { DailyGameCard } from "@/components/live/daily-game-card";
+import { todaysDailyGame } from "@/lib/live-game/daily";
 
 export const metadata = {
   title: "Bosh sahifa — ITXiva",
@@ -21,6 +23,25 @@ export default async function DashboardPage() {
     const [data, promos] = await Promise.all([getMentorDashboard(), getActivePromos().catch(() => [])]);
     return <MentorDashboardView data={data} promos={<PromoBoard promos={promos} role="mentor" />} />;
   }
-  const [data, stats, quests, promos] = await Promise.all([getStudentDashboard(), getStudentHomeStats(), getStudentQuestsData(), getActivePromos().catch(() => [])]);
-  return <StudentDashboardView data={data} stats={stats} quests={quests} promos={<PromoBoard promos={promos} role="student" />} />;
+  const [data, stats, quests, promos, daily] = await Promise.all([
+    getStudentDashboard(),
+    getStudentHomeStats(),
+    getStudentQuestsData(),
+    getActivePromos().catch(() => []),
+    todaysDailyGame().catch(() => null),
+  ]);
+  const dailyInfo = daily ? { id: daily._id.toString(), mode: daily.mode, status: daily.status } : null;
+  return (
+    <StudentDashboardView
+      data={data}
+      stats={stats}
+      quests={quests}
+      promos={
+        <>
+          <DailyGameCard game={dailyInfo} />
+          <PromoBoard promos={promos} role="student" />
+        </>
+      }
+    />
+  );
 }
