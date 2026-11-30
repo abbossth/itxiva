@@ -60,8 +60,8 @@ export const NEWS: NewsItem[] = [
       {
         art: "emoji",
         emoji: "✅",
-        title: "Darsga keling — +20 coin",
-        text: "Darsga kelsangiz endi +20 coin olasiz (avval +10). Kechikib kelsangiz — +10 coin.",
+        title: "Darsga keling — +50 coin",
+        text: "Darsga kelsangiz endi +50 coin olasiz (avval +10). Kechikib kelsangiz — +20 coin.",
       },
       {
         art: "emoji",
@@ -73,7 +73,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "📚",
         title: "Uyga vazifa — muddatida",
-        text: "Uyga vazifani muddatida topshirmasangiz −45 coin (avval −20). Vazifaga tegishli bo'lmagan javob (masalan, «..») topshirilgan hisoblanmaydi.",
+        text: "Uyga vazifani muddatida topshirmasangiz −45 coin (avval −20) — va topshirmaguncha har oy yana −45 coin. Vazifaga tegishli bo'lmagan javob (masalan, «..») topshirilgan hisoblanmaydi.",
       },
       {
         art: "emoji",
@@ -94,7 +94,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "🪙",
         title: "Davomat va vazifa coinlari",
-        text: "Yangi ochilgan darslardan: kelgan +20, kechikkan +10, sababli 0, sababsiz kelmagan — oy ichida 1-marta −50, keyingilari −100. Uyga vazifa muddatida topshirilmasa −45 coin. Yangi vazifalarning sukut mukofoti 100 ball uchun +40 coin (oldin yaratilgan vazifalar o'z qiymatida qoladi — darsni tahrirlab o'zgartirsa bo'ladi); vazifa XP si — berilgan coinning yarmi. Oldingi darslar o'z qoidasida qoladi. Balans 0 dan pastga tushmaydi.",
+        text: "Yangi ochilgan darslardan: kelgan +50, kechikkan +20, sababli 0, sababsiz kelmagan — oy ichida 1-marta −50, keyingilari −100. Uyga vazifa muddatida topshirilmasa −45 coin, so'ng topshirilmaguncha muddatdan har to'liq oy o'tganda yana −45. Yangi vazifalarning sukut mukofoti 100 ball uchun +40 coin (oldin yaratilgan vazifalar o'z qiymatida qoladi — darsni tahrirlab o'zgartirsa bo'ladi); vazifa XP si — berilgan coinning yarmi. Oldingi darslar o'z qoidasida qoladi. Balans 0 dan pastga tushmaydi.",
       },
       {
         art: "emoji",
@@ -113,6 +113,12 @@ export const NEWS: NewsItem[] = [
         emoji: "🖼️",
         title: "AI skrinshotlarni endi ko'radi",
         text: "Kod skrinshotlarini ikki bepul model parallel o'qiydi (tez va aniq), shuning uchun AI endi «skrinshot yo'q» deb adashmaydi. Rasm baribir o'qilmasa, AI baho qo'ymaydi — mentorga qoldiradi. Eski noto'g'ri izohni yangilash uchun «AI bilan tekshirish»ni qayta bosing.",
+      },
+      {
+        art: "emoji",
+        emoji: "🏫",
+        title: "Jonli o'yinni butun sinf yoki hamma uchun oching",
+        text: "«Yangi jonli o'yin» → «Kimlar uchun» ro'yxatida guruhlardan tashqari «Butun 8-sinf», «Butun 9-sinf»… va «Barcha o'quvchilar» bor. Savollar sinfning eng ko'p savolli guruhidan olinadi; «Barcha o'quvchilar»da har o'quvchiga o'z sinfi savollari tushadi. Telegram xabari hamma tegishli guruhlarga boradi.",
       },
       {
         art: "emoji",

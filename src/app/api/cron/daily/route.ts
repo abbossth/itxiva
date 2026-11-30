@@ -3,7 +3,7 @@ import { isCronAuthorized } from "@/lib/cron-auth";
 import { notifyFinishedExams, sendHomeworkDueReminders } from "@/lib/notifications/scheduled";
 import { runGamificationCron } from "@/lib/gamification/cron";
 import { retryFailedAiWork } from "@/lib/ai/retry";
-import { applyMissedHomeworkPenalties } from "@/lib/homework-penalties";
+import { applyMissedHomeworkPenalties, applyMonthlyHomeworkPenalties } from "@/lib/homework-penalties";
 import { awardQuizPlaces } from "@/lib/quiz-places";
 import { rollForwardLessons } from "@/lib/lesson-plan";
 import { deleteObjectsOlderThan } from "@/lib/storage/r2";
@@ -36,6 +36,11 @@ export async function GET(req: NextRequest) {
       console.error("Homework penalty cron error:", error);
       return null;
     });
+    // Bajarilmagan eski vazifalar: har yangi oyda yana jarima (oyda bir marta)
+    const monthlyHomework = await applyMonthlyHomeworkPenalties().catch((error) => {
+      console.error("Monthly homework penalty cron error:", error);
+      return null;
+    });
     // Test reytingi yakunlangan darslar: 1–3 o'ringa bonus coin
     const quizPlaces = await awardQuizPlaces().catch((error) => {
       console.error("Quiz places cron error:", error);
@@ -54,7 +59,7 @@ export async function GET(req: NextRequest) {
         console.error("Chat media cleanup error:", error);
         return null;
       });
-    return NextResponse.json({ ok: true, homework, examsNotified: exams, gamification, aiRetry, homeworkPenalties, quizPlaces, lessonDates, chatVoiceDeleted });
+    return NextResponse.json({ ok: true, homework, examsNotified: exams, gamification, aiRetry, homeworkPenalties, monthlyHomework, quizPlaces, lessonDates, chatVoiceDeleted });
   } catch (error) {
     console.error("Daily cron error:", error);
     return NextResponse.json({ ok: false }, { status: 500 });

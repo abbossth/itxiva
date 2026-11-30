@@ -393,3 +393,40 @@ describe("barcha sinflar uchun o'yin", () => {
     expect(p!.answers[0].isCorrect).toBe(true);
   });
 });
+
+describe("mentor: butun sinf va barcha o'quvchilar uchun o'yin", () => {
+  it("«Butun 8-sinf» — 8-sinfning hamma guruhi ko'radi, 9-sinf ko'rmaydi; «Barcha o'quvchilar» — 9-sinfga o'z savoli", async () => {
+    const { mentor, laylo, olim, g9 } = await seed();
+    const l9 = await Lesson.create({ groupId: g9._id, quarter: 1, order: 1, title: "D9", isPublished: true, date: NOW });
+    await Quiz.create({
+      lessonId: l9._id,
+      title: "T9",
+      isPublished: true,
+      questions: Array.from({ length: 3 }, (_, i) => ({ type: "single_choice", prompt: `9-sinf ${i}?`, options: ["bor", "yo'q"], correctAnswers: ["bor"], points: 1, timeLimit: 30 })),
+    });
+    as(mentor);
+    const setup = await live.getLiveGameSetupAction();
+    const ids = setup.success ? setup.data.groups.map((g) => g.id) : [];
+    expect(ids).toEqual(expect.arrayContaining(["grade:8", "grade:9", "all"]));
+
+    const r8 = await live.createLiveGameAction({ groupId: "grade:8", mode: "classic", source: "all", count: 5 });
+    if (!r8.success) throw new Error(r8.error);
+    expect(await LiveGame.findById(r8.data.gameId).lean()).toMatchObject({ grade: 8, allGrades: false });
+    as(laylo);
+    expect((await live.getPlayableGamesAction()).success && (await live.getPlayableGamesAction() as { data: { id: string }[] }).data.map((x) => x.id)).toContain(r8.data.gameId);
+    expect((await live.joinLiveGameAction(r8.data.gameId)).success).toBe(true);
+    as(olim);
+    expect((await live.joinLiveGameAction(r8.data.gameId)).success).toBe(false);
+    // shu sinf uchun qayta ochilsa — mavjudi qaytadi
+    as(mentor);
+    expect(await live.createLiveGameAction({ groupId: "grade:8", mode: "classic", source: "all", count: 5 })).toMatchObject({ success: true, data: { existing: true } });
+
+    const ra = await live.createLiveGameAction({ groupId: "all", mode: "classic", source: "all", count: 5 });
+    if (!ra.success) throw new Error(ra.error);
+    const g = (await LiveGame.findById(ra.data.gameId).lean())!;
+    expect(g.allGrades).toBe(true);
+    expect(g.gradeQuestions!.find((x) => x.grade === 9)!.questions[0].prompt).toMatch(/^9-sinf/);
+    as(olim);
+    expect((await live.joinLiveGameAction(ra.data.gameId)).success).toBe(true);
+  });
+});

@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { questionForGrade } from "@/lib/live-game/questions";
 import { LiveGame } from "@/lib/db/models/live-game.model";
 import { LiveGamePlayer } from "@/lib/db/models/live-game-player.model";
 import { awardCoins } from "@/lib/gamification/award";
@@ -68,7 +69,8 @@ export async function finishLiveGame(gameId: Id, now: Date = new Date()): Promis
   // O'quvchi o'yinida yo'q — test coinini o'yin ochib "yig'ib olish" bo'lmasin
   for (const p of game.studentGame ? [] : players) {
     const answered = p.answers
-      .map((ans) => ({ questionId: game.questions[ans.index]?.sourceQuestionId ?? null, isCorrect: ans.isCorrect }))
+      // Barcha o'quvchilar o'yinida har kim o'z sinfining savoliga javob bergan
+      .map((ans) => ({ questionId: questionForGrade(game, p.grade, ans.index)?.sourceQuestionId ?? null, isCorrect: ans.isCorrect }))
       .filter((x): x is { questionId: string; isCorrect: boolean } => Boolean(x.questionId));
     if (answered.length > 0) {
       await rewardQuizAnswers(p.studentId, answered, { xp: false }).catch((error) => console.error("Live game quiz reward error:", error));

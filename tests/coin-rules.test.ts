@@ -4,8 +4,8 @@ import { ATTENDANCE_COINS, coinRuleLabel } from "@/lib/attendance-status";
 import { DEFAULT_HOMEWORK_COINS, homeworkXpFor } from "@/lib/homework-status";
 
 describe("coin qoidalari (2026-11-30)", () => {
-  it("darsga kelgan +20, kechikkan +10", () => {
-    expect(ATTENDANCE_COINS).toMatchObject({ present: 20, late: 10, excused: 0, absentLadder: true });
+  it("darsga kelgan +50, kechikkan +20", () => {
+    expect(ATTENDANCE_COINS).toMatchObject({ present: 50, late: 20, excused: 0, absentLadder: true });
   });
   it("sababsiz qoldirish: oy ichida 1-marta −50, keyingilari −100", () => {
     expect([1, 2, 3, 5].map(penaltyAmount)).toEqual([50, 100, 100, 100]);

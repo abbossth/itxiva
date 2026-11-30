@@ -78,7 +78,8 @@ export async function pickGradeQuestionSets(
   base: ILiveQuestion[],
   baseGrade: number | null,
   count: number,
-  now = new Date()
+  now = new Date(),
+  source: LiveGameSource = "all"
 ): Promise<{ grade: number; questions: ILiveQuestion[] }[]> {
   const { Group } = await import("@/lib/db/models/group.model");
   const groups = await Group.find({ isActive: { $ne: false }, grade: { $ne: null } }).select("_id grade").lean();
@@ -89,10 +90,16 @@ export async function pickGradeQuestionSets(
   }
   const sets = await Promise.all(
     [...byGrade].map(async ([grade, ids]) => {
-      const counts = await Promise.all(ids.map((id) => countLiveQuestions(id, "all", now)));
+      // Bugungi dars savoli bo'lmasa — shu sinfning barcha darslaridan
+      let src = source;
+      let counts = await Promise.all(ids.map((id) => countLiveQuestions(id, src, now)));
+      if (Math.max(0, ...counts) === 0 && src === "today") {
+        src = "all";
+        counts = await Promise.all(ids.map((id) => countLiveQuestions(id, src, now)));
+      }
       const best = counts.indexOf(Math.max(...counts));
       if (best < 0 || counts[best] === 0) return null;
-      const qs = await pickQuestions(ids[best], "all", count, now);
+      const qs = await pickQuestions(ids[best], src, count, now);
       if (qs.length === 0) return null;
       return { grade, questions: base.map((b, i) => ({ ...qs[i % qs.length], timeLimit: b.timeLimit })) };
     })

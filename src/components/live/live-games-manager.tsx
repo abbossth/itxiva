@@ -222,18 +222,34 @@ function CreateLiveGameDialog({ onClose }: { onClose: () => void }) {
         <p className="py-10 text-center text-sm text-slate-500">Yuklanmoqda…</p>
       ) : (
         <div className="space-y-5">
-          <Field label="Guruh">
+          <Field label="Kimlar uchun">
             <select
               value={groupId}
               onChange={(e) => setGroupId(e.target.value)}
               className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
             >
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name} {g.activeGameId ? "· o'yin ochiq" : ""}
-                </option>
-              ))}
+              <optgroup label="Guruh">
+                {groups
+                  .filter((g) => !g.id.startsWith("grade:") && g.id !== "all")
+                  .map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name} {g.activeGameId ? "· o'yin ochiq" : ""}
+                    </option>
+                  ))}
+              </optgroup>
+              <optgroup label="Butun sinf / hamma">
+                {groups
+                  .filter((g) => g.id.startsWith("grade:") || g.id === "all")
+                  .map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name} {g.activeGameId ? "· o'yin ochiq" : ""}
+                    </option>
+                  ))}
+              </optgroup>
             </select>
+            {groupId === "all" && (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Hamma bitta o&apos;yinda, har o&apos;quvchiga o&apos;z sinfi darslaridan savol tushadi.</p>
+            )}
           </Field>
 
           <Field label="O'yin turi">

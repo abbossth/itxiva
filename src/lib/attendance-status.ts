@@ -39,10 +39,10 @@ export type AttendanceCoinRules = Record<AttendanceStatus, number> & {
 };
 
 /**
- * Sukutdagi coin qoidasi: kelgan +20, kechikkan +10, sababli 0,
+ * Sukutdagi coin qoidasi: kelgan +50, kechikkan +20, sababli 0,
  * sababsiz kelmagan — kalendar oy ichida −50 / −100 (src/lib/penalties.ts)
  */
-export const ATTENDANCE_COINS: AttendanceCoinRules = { present: 20, late: 10, excused: 0, absent: -50, absentLadder: true };
+export const ATTENDANCE_COINS: AttendanceCoinRules = { present: 50, late: 20, excused: 0, absent: -50, absentLadder: true };
 
 /**
  * Sessiyaning coin qoidasi. Qoida saqlanmagan eski sessiyalar o'z davridagi hisobda qoladi:

@@ -256,4 +256,28 @@ describe("AI avtomatik baholash", () => {
     expect((await applyHomeworkGrade({ submissionId: String(sub!._id), score: 50, feedback: "", coins: 10, gradedBy: null })).ok).toBe(true);
     expect(await User.findById(student._id).lean()).toMatchObject({ spendableBalance: 10, xp: 5 });
   });
+
+  it("bajarilmagan vazifa: muddatdan har to'liq oy o'tganda yana −45 (bir marta); topshirsa — to'xtaydi", async () => {
+    const { applyMonthlyHomeworkPenalties } = await import("@/lib/homework-penalties");
+    const { student, lessonId } = await seed();
+    // createdAt Mongoose orqali o'zgarmaydi (timestamps) — to'g'ridan-to'g'ri kolleksiyada
+    await User.collection.updateOne({ _id: student._id }, { $set: { totalCoins: 500, spendableBalance: 500, createdAt: new Date("2026-11-01T00:00:00Z") } });
+    await Lesson.updateOne({ _id: lessonId }, { $set: { "homework.dueAt": new Date("2026-11-20T12:00:00Z") } });
+    const bal = async () => (await User.findById(student._id).lean())?.spendableBalance;
+
+    // bir oy to'lmagan — oylik jarima yo'q (muddat jarimasi alohida)
+    await applyMonthlyHomeworkPenalties(new Date("2026-12-19T10:00:00Z"));
+    expect(await bal()).toBe(500);
+    // 20-dekabr: −45, keyin yana ishlasa ham bir marta
+    await applyMonthlyHomeworkPenalties(new Date("2026-12-20T13:00:00Z"));
+    await applyMonthlyHomeworkPenalties(new Date("2027-01-05T03:00:00Z"));
+    expect(await bal()).toBe(455);
+    // 20-yanvar: yana −45
+    await applyMonthlyHomeworkPenalties(new Date("2027-01-21T03:00:00Z"));
+    expect(await bal()).toBe(410);
+    // topshirdi — fevralda jarima yo'q
+    await HomeworkSubmission.create({ lessonId, groupId: (await Lesson.findById(lessonId).lean())!.groupId, studentId: student._id, text: "javob", status: "submitted", submittedAt: new Date() });
+    await applyMonthlyHomeworkPenalties(new Date("2027-02-22T03:00:00Z"));
+    expect(await bal()).toBe(410);
+  });
 });

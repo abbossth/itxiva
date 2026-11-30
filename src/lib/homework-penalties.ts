@@ -1,4 +1,5 @@
-import type mongoose from "mongoose";
+import mongoose from "mongoose";
+import { createHash } from "node:crypto";
 import { connectToDatabase } from "@/lib/db/connect";
 import { Lesson } from "@/lib/db/models/lesson.model";
 import { User } from "@/lib/db/models/user.model";
@@ -8,7 +9,7 @@ import { Penalty } from "@/lib/db/models/penalty.model";
 import { deductClamped, ensurePenalty } from "@/lib/penalties";
 import { notify } from "@/lib/notifications/notify";
 
-// Uyga vazifani muddatida topshirmaganlarga jarima (har safar −45 coin).
+// Uyga vazifani muddatida topshirmaganlarga jarima (har safar −45 coin), keyin topshirmaguncha har oy yana −45.
 // Har 5 daqiqalik cron (/api/cron/reminders) va kunlik cron chaqiradi. Bu fayl "use server" emas.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -82,6 +83,56 @@ export async function applyMissedHomeworkPenalties(now: Date = new Date()): Prom
       if (await penalizeMissedHomework(student._id, { _id: lesson._id, title: lesson.title, dueAt })) penalized++;
     }
     await Lesson.updateOne({ _id: lesson._id }, { $set: { homeworkPenaltyDueAt: dueAt } });
+  }
+  return { lessons: lessons.length, penalized };
+}
+
+/** Takroriy jarima yozuvi uchun barqaror id (dars + muddatdan keyingi nechanchi oy): har biri bir marta */
+export function monthlyHomeworkRef(lessonId: string | mongoose.Types.ObjectId, monthNo: number): mongoose.Types.ObjectId {
+  return new mongoose.Types.ObjectId(createHash("sha1").update(`hw-monthly:${String(lessonId)}:${monthNo}`).digest("hex").slice(0, 24));
+}
+
+/** Muddatdan beri to'liq o'tgan oylar soni (20-noyabr → 20-dekabrdan boshlab 1) */
+export function monthsSince(from: Date, now: Date): number {
+  let k = (now.getUTCFullYear() - from.getUTCFullYear()) * 12 + (now.getUTCMonth() - from.getUTCMonth());
+  const shifted = new Date(from);
+  shifted.setUTCMonth(from.getUTCMonth() + k);
+  if (shifted.getTime() > now.getTime()) k--;
+  return Math.max(0, k);
+}
+
+/**
+ * Bajarilmagan vazifa: muddatdan keyin har to'liq oy o'tganda yana −45 coin (20-noyabr muddat → 20-dekabr, 20-yanvar…)
+ * — toki o'quvchi topshirmaguncha ("vazifaga tegishli emas" javob topshirilmagan hisoblanadi). Kunlik cron chaqiradi.
+ */
+export async function applyMonthlyHomeworkPenalties(now: Date = new Date()): Promise<{ lessons: number; penalized: number }> {
+  await connectToDatabase();
+  const lessons = await Lesson.find({
+    isPublished: true,
+    "homework.isEnabled": true,
+    "homework.dueAt": { $gte: HOMEWORK_PENALTY_SINCE, $lte: new Date(now.getTime() - 27 * DAY_MS) },
+  })
+    .select("title groupId homework.dueAt")
+    .lean();
+  let penalized = 0;
+  for (const lesson of lessons) {
+    const dueAt = new Date(lesson.homework!.dueAt!);
+    const monthNo = monthsSince(dueAt, now);
+    if (monthNo < 1) continue;
+    const [students, submitted] = await Promise.all([
+      User.find({ groupId: lesson.groupId, role: "student", createdAt: { $lte: dueAt } }).select("_id").lean(),
+      HomeworkSubmission.find({ lessonId: lesson._id, offTopic: { $ne: true } }).select("studentId").lean(),
+    ]);
+    const done = new Set(submitted.map((s) => s.studentId.toString()));
+    for (const student of students) {
+      if (done.has(student._id.toString())) continue;
+      const ok = await penalizeMissedHomework(
+        student._id,
+        { _id: monthlyHomeworkRef(lesson._id, monthNo), title: lesson.title, dueAt: now },
+        `«${lesson.title}» uyga vazifasi hali bajarilmagani uchun (har oy, topshirguncha)`
+      );
+      if (ok) penalized++;
+    }
   }
   return { lessons: lessons.length, penalized };
 }
