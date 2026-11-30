@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-live-lighter-big-games-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Tezroq",
+    title: "Katta jonli o'yinlar yengillashdi ⚡",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚡",
+        title: "Ko'p o'yinchi — kamroq qotish",
+        text: "Butun sinf yoki barcha sinflar o'ynaydigan katta o'yinlarda server endi bazaga kamroq murojaat qiladi. Boshqalarning holati soniyaning bir qismiga kechroq yangilanishi mumkin, lekin o'yin qotmaydi.",
+      },
+    ],
+  },
+  {
     id: "student-arena-vote-faster-2026-11-30",
     date: "2026-11-30",
     audience: "student",

@@ -34,20 +34,46 @@ async function groupName(id: string): Promise<string> {
   return name;
 }
 
+// ---- O'lchovlar (ustoz diagnostikasi uchun): yuklash vaqti va o'yinchilar soni ----
+export interface SnapStat {
+  gameId: string;
+  ms: number;
+  players: number;
+  at: number;
+}
+const stats: SnapStat[] = [];
+export const snapshotStats = () => stats.slice();
+const sizes = new Map<string, number>();
+
 async function load(gameId: string): Promise<LiveSnapshot | null> {
+  const t0 = Date.now();
   const [game, players] = await Promise.all([
     LiveGame.findById(gameId).lean<LeanGame>(),
-    LiveGamePlayer.find({ gameId }).lean<LeanPlayer[]>(),
+    // Holat ekranlariga kerak bo'lmagan og'ir maydonlar (HTTP jangidagi o'q ro'yxatlari) yuklanmaydi
+    LiveGamePlayer.find({ gameId }).select("-arena.shots -arena.used").lean<LeanPlayer[]>(),
   ]);
+  stats.push({ gameId, ms: Date.now() - t0, players: players.length, at: Date.now() });
+  if (stats.length > 300) stats.splice(0, stats.length - 300);
+  sizes.set(gameId, players.length);
   if (!game) return null;
   return { game, players, groupName: await groupName(game.groupId.toString()) };
 }
 
-/** O'yin va o'yinchilar (≤400 ms eski bo'lishi mumkin) */
+/**
+ * Kesh muddati o'yinchilar soniga qarab: katta (butun sinf / barcha sinflar) o'yinda bazadan har 400 ms da yuzlab
+ * yozuv tortilsa, bepul Atlas va server sekinlashib, hamma ekran qotardi. 100 o'yinchida ~1 s, 150+ da 1,3 s.
+ */
+const ttlFor = (gameId: string) => {
+  if (!TTL_MS) return 0;
+  const n = sizes.get(gameId) ?? 0;
+  return Math.min(1300, TTL_MS + Math.max(0, n - 20) * 7);
+};
+
+/** O'yin va o'yinchilar (≤0,4–1,3 s eski bo'lishi mumkin) */
 export function liveSnapshot(gameId: string): Promise<LiveSnapshot | null> {
   const now = Date.now();
   const c = snaps.get(gameId);
-  if (c && isFresh(c.at, TTL_MS, now)) return c.p;
+  if (c && isFresh(c.at, ttlFor(gameId), now)) return c.p;
   const p = load(gameId).catch((err) => {
     snaps.delete(gameId);
     throw err;
