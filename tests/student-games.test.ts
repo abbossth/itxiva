@@ -430,3 +430,41 @@ describe("mentor: butun sinf va barcha o'quvchilar uchun o'yin", () => {
     expect((await live.joinLiveGameAction(ra.data.gameId)).success).toBe(true);
   });
 });
+
+describe("o'quvchi o'yini doim arena bilan tugaydi", () => {
+  it("klassik va galaktika — oxirida final jang", async () => {
+    const { ali } = await seed();
+    as(ali);
+    for (const mode of ["classic", "galaxy"] as const) {
+      await LiveGame.deleteMany({});
+      const r = await live.createStudentGameAction({ mode, audience: "group", count: 5, first: 1, nonce: nonce() });
+      if (!r.success) throw new Error(r.error);
+      expect((await LiveGame.findById(r.data.gameId).lean())?.options?.arena).toBe(true);
+    }
+  });
+
+  it("galaktika: poyga finalidan keyin ham final jang bo'ladi va o'yin tugaydi", async () => {
+    const { ali, vali } = await seed();
+    as(ali);
+    const r = await live.createStudentGameAction({ mode: "galaxy", audience: "group", count: 5, first: 10, nonce: nonce() });
+    if (!r.success) throw new Error(r.error);
+    const id = r.data.gameId;
+    as(vali);
+    await live.joinLiveGameAction(id);
+    await LiveGame.updateOne({ _id: id }, { $set: { needPlayers: 2, price: 0 } });
+    as(ali);
+    expect((await live.startStudentGameAction(id)).success).toBe(true);
+    const seen = new Set<string>();
+    for (let i = 0; i < 200; i++) {
+      as(ali);
+      const st = (await live.getLivePlayerStateAction(id)) as { success: true; data: { status: string } };
+      seen.add(st.data.status);
+      if (st.data.status === "finished") break;
+      tick(5000);
+    }
+    const g = (await LiveGame.findById(id).lean())!;
+    expect(g.status).toBe("finished");
+    expect(seen.has("arena")).toBe(true);
+    expect(g.arenaRounds).toContain(g.questions.length - 1);
+  });
+});

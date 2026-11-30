@@ -29,6 +29,22 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-final-arena-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Yangi",
+    title: "O'zingiz ochgan o'yin endi doim arena bilan tugaydi!",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚔️",
+        title: "Final jang — har o'yinda",
+        text: "Qaysi o'yin turini tanlamang (klassik, sandiq, galaktika poygasi, yashil zona…), oxirida hamma Kiber arenada final jangga chiqadi. Jangda yutgan bonus ochkolar umumiy hisobga qo'shiladi — oxirgi daqiqada ham g'olib bo'lish mumkin!",
+      },
+    ],
+    cta: { label: "O'yin ochish", href: "/live" },
+  },
+  {
     id: "mentor-live-continues-2026-11-30",
     date: "2026-11-30",
     audience: "mentor",
@@ -40,6 +56,12 @@ export const NEWS: NewsItem[] = [
         emoji: "🛰️",
         title: "Ekranni yopsangiz ham o'yin to'xtamaydi",
         text: "Boshlangan jonli o'yindan chiqib ketsangiz (sahifani yopsangiz yoki boshqa tabga o'tsangiz), 10 soniyadan keyin server o'yinni o'zi yuritadi: vaqt tugasa natija ochiladi, keyingi savol, mini o'yin va jang o'tadi, oxirida g'oliblarga sovrin beriladi. Qaytsangiz, boshqaruv yana sizda. Boshlanmagan o'yin esa siz «Boshlash»ni bosmaguningizcha kutadi. O'quvchilar ochgan o'yinlar avvalgidek o'zi yuradi.",
+      },
+      {
+        art: "emoji",
+        emoji: "⏱️",
+        title: "«Avto» — kutish zali o'zi boshlanadi",
+        text: "Proyektordagi «Avto» yoqilgan bo'lsa: kamida 3 o'yinchi qo'shilib, 1 daqiqa davomida hech kim yangi qo'shilmasa, o'yin o'zi boshlanadi (har yangi o'yinchi kutishni yana 1 daqiqaga uzaytiradi). Ekranda sanoq ko'rinadi. Ekranni yopib ketsangiz ham ishlaydi; «Avto» o'chiq bo'lsa — siz «Boshlash»ni bosasiz. O'quvchilar ochgan o'yinlar endi doim final arena bilan tugaydi.",
       },
     ],
   },

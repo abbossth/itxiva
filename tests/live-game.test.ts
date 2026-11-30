@@ -379,4 +379,50 @@ describe("ustoz ekrani yopilsa", () => {
     const st = (await live.getLivePlayerStateAction(id)) as { success: true; data: { status: string } };
     expect(st.data.status).toBe("lobby");
   });
+
+  it("Avto: 3+ o'yinchi va 1 daqiqa hech kim qo'shilmasa — o'zi boshlanadi; yangi o'yinchi kutishni qaytadan boshlaydi; Avto o'chiq — boshlanmaydi", async () => {
+    const { gid, mentor, ali, vali, guli } = await seed();
+    const begona2 = await User.create({ login: "nodir", fullName: "NODIR", role: "student", passwordHash: "x", groupId: gid });
+    const id = await create(gid, mentor, "classic");
+    const status = async () => {
+      as(ali);
+      return ((await live.getLivePlayerStateAction(id)) as { success: true; data: { status: string } }).data.status;
+    };
+    for (const s of [ali, vali]) {
+      as(s);
+      await live.joinLiveGameAction(id);
+    }
+    tick(70_000);
+    expect(await status()).toBe("lobby"); // 2 o'yinchi — yetarli emas
+    as(guli);
+    await live.joinLiveGameAction(id);
+    tick(50_000);
+    expect(await status()).toBe("lobby");
+    as(begona2);
+    await live.joinLiveGameAction(id); // yangi o'yinchi — yana 1 daqiqa
+    tick(50_000);
+    expect(await status()).toBe("lobby");
+    as(mentor);
+    const host = await live.getLiveHostStateAction(id);
+    expect(host.success && host.data.autoStartMs).toBeGreaterThan(0);
+    tick(11_000);
+    expect(await status()).toBe("lobby"); // intro boshlandi (status hali lobby)
+    expect((await LiveGame.findById(id).lean())?.introAt).toBeTruthy();
+    // ustoz ekrani yo'q — intro tugagach birinchi savol ham o'zi
+    tick(15_000);
+    expect(await status()).toBe("question");
+
+    // Avto o'chiq — o'zi boshlanmaydi
+    await LiveGame.deleteMany({});
+    const id2 = await create(gid, mentor, "classic");
+    as(mentor);
+    await live.setLiveAutoplayAction(id2, false);
+    for (const s of [ali, vali, guli]) {
+      as(s);
+      await live.joinLiveGameAction(id2);
+    }
+    tick(5 * 60_000);
+    as(ali);
+    expect(((await live.getLivePlayerStateAction(id2)) as { success: true; data: { status: string } }).data.status).toBe("lobby");
+  });
 });

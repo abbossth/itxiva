@@ -124,6 +124,8 @@ export interface ILiveGameData {
   allGrades?: boolean;
   /** Mentor (proyektor) ekrani oxirgi marta qachon holat so'radi — ekran yopilsa o'yinni server o'zi yuritadi */
   hostSeenAt?: Date | string | null;
+  /** Mentor o'yinida "Avto" (proyektor tugmasi): kutish zalida o'zi boshlanadi, savollar o'zi almashadi */
+  autoplay?: boolean;
   /** allGrades: sinf → savollar (game.questions bilan bir xil uzunlik va vaqt; sinfi yo'q bo'lsa — game.questions) */
   gradeQuestions?: { grade: number; questions: ILiveQuestion[] }[];
   /** O'yin narxi (coin) — qatnashchilar birgalikda yig'adi; paid — hozircha yig'ilgani */
@@ -282,6 +284,7 @@ const LiveGameSchema = new Schema<ILiveGame>(
     grade: { type: Number, default: null },
     allGrades: { type: Boolean, default: false },
     hostSeenAt: { type: Date, default: null },
+    autoplay: { type: Boolean, default: true },
     gradeQuestions: {
       type: [new Schema({ grade: { type: Number, required: true }, questions: { type: [LiveQuestionSchema], default: [] } }, { _id: false })],
       default: [],

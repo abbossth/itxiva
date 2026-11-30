@@ -437,16 +437,17 @@ async function advanceGame(gameId: string | mongoose.Types.ObjectId): Promise<Re
     if (next >= game.questions.length) {
       // Oxirgi savoldan keyin — final jang (yoqilgan bo'lsa, bir marta), keyin g'oliblar
       const finalKey = game.questions.length - 1;
-      if (game.options?.arena && !rounds.includes(finalKey) && game.status !== "arena") {
-        await startArena(game._id, finalKey, PVP_SECONDS, gameHasTeams(game.mode, game.options) && Boolean(game.options?.teamArena));
-        return { success: true, data: { finished: false } };
-      }
-      if (game.mode === "zone" && !zoneRounds.includes(finalKey) && game.status !== "zone") {
+      if (game.mode === "zone" && !zoneRounds.includes(finalKey) && game.status !== "zone" && game.status !== "arena") {
         await startZone(game._id, finalKey, true);
         return { success: true, data: { finished: false } };
       }
-      if (game.mode === "galaxy" && !galaxyRounds.includes(finalKey) && game.status !== "galaxy") {
+      if (game.mode === "galaxy" && !galaxyRounds.includes(finalKey) && game.status !== "galaxy" && game.status !== "arena") {
         await startGalaxy(game._id, finalKey, true);
+        return { success: true, data: { finished: false } };
+      }
+      // Final jang — eng oxirida (poyga/zona finalidan keyin ham)
+      if (game.options?.arena && !rounds.includes(finalKey) && game.status !== "arena") {
+        await startArena(game._id, finalKey, PVP_SECONDS, gameHasTeams(game.mode, game.options) && Boolean(game.options?.teamArena));
         return { success: true, data: { finished: false } };
       }
       await finishLiveGame(game._id);
@@ -665,7 +666,7 @@ async function startArena(gameId: mongoose.Types.ObjectId, round: number, second
   const startedAt = new Date(voteEndsAt.getTime() + PVP_INTRO_S * 1000);
   const endsAt = new Date(startedAt.getTime() + seconds * 1000);
   const res = await LiveGame.updateOne(
-    { _id: gameId, arenaRounds: { $ne: round }, status: { $in: ["reveal", "minigame"] } },
+    { _id: gameId, arenaRounds: { $ne: round }, status: { $in: ["reveal", "minigame", "zone", "galaxy"] } },
     {
       $set: {
         status: "arena",
@@ -1085,6 +1086,20 @@ export async function finishLiveGameAction(gameId: string): Promise<Result<{ fin
 }
 
 /** Boshlanmagan o'yinni bekor qilish (coin berilmaydi) */
+/** Proyektordagi "Avto" tugmasi: server ham biladi (ustoz chiqib ketsa ham kutish zali o'zi boshlanadi) */
+export async function setLiveAutoplayAction(gameId: string, on: boolean): Promise<Result<{ autoplay: boolean }>> {
+  try {
+    await requireMentor();
+    if (!mongoose.isValidObjectId(gameId)) return fail("O'yin topilmadi");
+    await connectDB();
+    await LiveGame.updateOne({ _id: gameId, studentGame: { $ne: true } }, { $set: { autoplay: Boolean(on) } });
+    invalidateLiveSnapshot(gameId);
+    return { success: true, data: { autoplay: Boolean(on) } };
+  } catch (err) {
+    return errorOf(err, "Saqlab bo'lmadi");
+  }
+}
+
 export async function cancelLiveGameAction(gameId: string): Promise<Result<{ cancelled: boolean }>> {
   try {
     await requireMentor();
@@ -1326,6 +1341,10 @@ export interface LiveHostState {
   slots: string[];
   /** "Ko'prikdan o'tish": har qadamda ochilgan taxtalar — singanmi */
   planks: { known: number; broken: number }[];
+  /** "Avto" yoqilganmi (server ham biladi: ustoz ekrani yopiq bo'lsa ham o'yin o'zi boshlanadi va yuradi) */
+  autoplay: boolean;
+  /** Kutish zalida "Avto" bilan o'zi boshlanishigacha (ms); null — hali emas (o'yinchi yetarli emas yoki Avto o'chiq) */
+  autoStartMs: number | null;
   /** Kutish zalida: guruhdagi hali qo'shilmagan o'quvchilar (ismlari) */
   waiting: string[];
 }
@@ -1391,7 +1410,7 @@ export async function getLiveHostStateAction(gameId: string): Promise<Result<Liv
       players = await LiveGamePlayer.find({ gameId: game._id }).lean<(ILiveGamePlayer & { _id: mongoose.Types.ObjectId })[]>();
     }
     // Mentor o'quvchi o'yinini kuzatayotganda ham o'yin o'zi yuraveradi
-    if (game.studentGame && (await autopilot({ game, players }))) {
+    if ((game.studentGame || game.status === "lobby") && (await autopilot({ game, players }))) {
       game = (await LiveGame.findById(gameId).lean()) ?? game;
       players = await LiveGamePlayer.find({ gameId: game._id }).lean<(ILiveGamePlayer & { _id: mongoose.Types.ObjectId })[]>();
     }
@@ -1455,6 +1474,11 @@ export async function getLiveHostStateAction(gameId: string): Promise<Result<Liv
         cells: game.mode === "territory" || isTeamAdventure(game.mode) ? game.cells ?? [] : [],
         slots: slotsOf(players),
         planks: bridgePlanks(game),
+        autoplay: game.autoplay !== false,
+        autoStartMs:
+          game.status === "lobby" && !game.studentGame && !game.introAt && game.autoplay !== false && players.length >= MENTOR_AUTO_MIN_PLAYERS
+            ? Math.max(0, Math.max(...players.map((p) => new Date(p.createdAt ?? 0).getTime())) + MENTOR_AUTO_START_MS - Date.now())
+            : null,
         waiting:
           game.status === "lobby" && !game.allGrades
             ? (await (typeof game.grade === "number" ? gradeRoster(game.grade) : groupRoster(game.groupId.toString()))).filter((s) => !players.some((p) => p.studentId.toString() === s.id)).map((s) => s.name)
@@ -1981,7 +2005,7 @@ export async function getLivePlayerStateAction(gameId: string): Promise<Result<L
     }
     // O'quvchi o'yini: proyektor yo'q — o'yinchilar so'rovi o'yinni oldinga suradi
     // Mentor o'yinida ham — agar ustoz ekrani yopilgan bo'lsa (o'yin to'xtab qolmasin)
-    if ((snap.game.studentGame || hostAway(snap.game)) && (await autopilot(snap))) snap = (await liveSnapshot(gameId)) ?? snap;
+    if ((snap.game.studentGame || snap.game.status === "lobby" || hostAway(snap.game)) && (await autopilot(snap))) snap = (await liveSnapshot(gameId)) ?? snap;
     const game = snap.game;
     const group = { name: snap.groupName };
     const players: ILiveGamePlayer[] = [...snap.players];
@@ -2494,6 +2518,9 @@ type AutoStep = "intro" | "advance" | "reveal" | "endMinigame" | "endGalaxy" | "
 // Mentor o'yini: proyektor ekrani boshqaradi. Ekran yopilsa (ustoz chiqib ketsa, tab yashirilsa) — shuncha vaqtdan
 // keyin server o'yinni o'quvchilar so'rovlari orqali o'zi yuritadi; ustoz qaytsa, boshqaruv yana ekranga o'tadi.
 const HOST_AWAY_MS = 10_000;
+/** Mentor o'yinida "Avto": shuncha o'yinchi bo'lib, shuncha vaqt hech kim qo'shilmasa — o'zi boshlanadi */
+const MENTOR_AUTO_MIN_PLAYERS = 3;
+const MENTOR_AUTO_START_MS = 60_000;
 const HOST_MARK_MS = 4_000;
 const hostSeen = new Map<string, number>();
 const hostMarked = new Map<string, number>();
@@ -2518,7 +2545,7 @@ function hostAway(g: { _id: unknown; studentGame?: boolean; hostSeenAt?: Date | 
 
 /** Avto-boshqaruv: hozir qanday qadam kerak (sof hisob; snapshotdan, bazaga murojaatsiz) */
 function autopilotDue(
-  g: Pick<ILiveGame, "status" | "studentGame" | "introAt" | "fundedAt" | "price" | "needPlayers" | "autoStartMs" | "questionStartedAt" | "questions" | "index" | "mode" | "revealedAt" | "minigame" | "galaxy" | "zone" | "arena"> & { createdAt?: Date | string },
+  g: Pick<ILiveGame, "status" | "studentGame" | "autoplay" | "introAt" | "fundedAt" | "price" | "needPlayers" | "autoStartMs" | "questionStartedAt" | "questions" | "index" | "mode" | "revealedAt" | "minigame" | "galaxy" | "zone" | "arena"> & { createdAt?: Date | string },
   players: (Pick<ILiveGamePlayer, "eliminated" | "answers" | "arena" | "team"> & { createdAt?: Date | string })[],
   now: number
 ): AutoStep | null {
@@ -2526,8 +2553,13 @@ function autopilotDue(
   switch (g.status) {
     case "lobby":
       if (g.introAt) return now >= t(g.introAt) + INTRO_MS ? "advance" : null;
-      // Mentor o'yinini faqat ustoz boshlaydi (u ketsa — o'yin boshlanmay kutadi)
-      if (!g.studentGame) return null;
+      // Mentor o'yini: "Avto" yoqilgan bo'lsa — kamida 3 o'yinchi va 1 daqiqa hech kim qo'shilmasa o'zi boshlanadi
+      // (har yangi o'yinchi kutishni qaytadan boshlaydi). Ustoz ekrani ochiq-yopiqligidan qat'i nazar
+      if (!g.studentGame) {
+        if (g.autoplay === false || players.length < MENTOR_AUTO_MIN_PLAYERS) return null;
+        const lastJoin = Math.max(...players.map((p) => t(p.createdAt) || 0));
+        return now - lastJoin >= MENTOR_AUTO_START_MS ? "intro" : null;
+      }
       // Tayyor (coin yig'ilgan, kamida N o'yinchi): egasi yoki mentor boshlaydi; shuncha vaqt yangi o'yinchi
       // qo'shilmasa — o'zi boshlanadi. Tayyor bo'lmasa va lobby uzoq kutsa — bekor (coin qaytadi)
       if (studentGameReady(g, players.length)) {
@@ -2594,9 +2626,13 @@ const autopilotBusy = new Map<string, number>();
 /** O'quvchi o'yinini oldinga surish (holat so'rovlari ichidan). Qadam qilingan bo'lsa — true */
 async function autopilot(snap: { game: ILiveGame & { _id: mongoose.Types.ObjectId; createdAt?: Date | string }; players: ILiveGamePlayer[] }): Promise<boolean> {
   const g = snap.game;
-  if ((!g.studentGame && !hostAway(g)) || g.status === "finished") return false;
+  if (g.status === "finished") return false;
+  const away = hostAway(g);
+  if (!g.studentGame && !away && g.status !== "lobby") return false;
   const step = autopilotDue(g, snap.players, Date.now());
   if (!step) return false;
+  // Ustoz ekrani ochiq bo'lsa, server faqat boshlab beradi (intro) — qolganini ekran o'zi yuritadi
+  if (!g.studentGame && !away && step !== "intro") return false;
   const id = g._id.toString();
   const busy = autopilotBusy.get(id);
   if (busy && Date.now() - busy < 5000) return false;
@@ -2884,12 +2920,13 @@ export async function createStudentGameAction(input: {
       autoStartMs: settings.autoStartMin * 60_000,
       minPlayers: settings.minPlayersForPrizes,
       questions,
+      // O'quvchi o'yini doim final jang (arena) bilan tugaydi
       options:
         input.mode === "arena"
           ? { minigames: false, arena: true, teamArena: false }
           : input.mode === "galaxy" || input.mode === "zone"
-          ? { minigames: false, arena: false, teamArena: false }
-          : { minigames: true, arena: false, teamArena: false, zone: true },
+          ? { minigames: false, arena: true, teamArena: false }
+          : { minigames: true, arena: true, teamArena: false, zone: true },
       cells: startCells(input.mode, 2),
       cracks: input.mode === "bridge" ? makeCracks(bridgeLength(questions.length)) : [],
       studentGame: true,

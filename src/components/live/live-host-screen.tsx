@@ -17,6 +17,7 @@ import {
   resolveArenaVoteAction,
   revealLiveQuestionAction,
   startLiveIntroAction,
+  setLiveAutoplayAction,
   startLiveQuestionAction,
   type LiveHostState,
 } from "@/actions/live-game.actions";
@@ -97,6 +98,12 @@ export function LiveHostScreen({ initial }: { initial: LiveHostState }) {
   // Natijaning ikkinchi qadami (reyting) qaysi savol uchun ochilgan
   const [boardFor, setBoardFor] = useState<number | null>(null);
   const autoplay = useSyncExternalStore(subscribeAuto, readAuto, () => false);
+  // Server ham bilsin: ustoz ekrani yopilsa ham kutish zali o'zi boshlanadi (yoki boshlanmaydi).
+  // Ochilganda brauzerdagi tanlov bir marta yuboriladi (hook qiymati gidratsiyada vaqtincha false bo'ladi)
+  useEffect(() => {
+    const local = readAuto();
+    if (initial.status !== "finished" && local !== initial.autoplay) void setLiveAutoplayAction(initial.id, local).catch(() => {});
+  }, [initial.id, initial.status, initial.autoplay]);
   // Avto rejim sanog'i: qaysi savol natijasi uchun va necha soniya qoldi
   const [auto, setAuto] = useState<{ key: string; left: number } | null>(null);
   const autoFired = useRef<string | null>(null);
@@ -415,7 +422,10 @@ export function LiveHostScreen({ initial }: { initial: LiveHostState }) {
         <>
           <button
             type="button"
-            onClick={() => writeAuto(!autoplay)}
+            onClick={() => {
+              writeAuto(!autoplay);
+              void setLiveAutoplayAction(state.id, !autoplay).catch(() => {});
+            }}
             aria-pressed={autoplay}
             title="Natijadan keyin keyingi savol o'zi boshlanadi"
             className={cn(
@@ -754,6 +764,13 @@ function Lobby({ state, busy, onStart, onCancel }: { state: LiveHostState; busy:
               : "Bu ro'yxatda yo'q o'quvchi boshqa guruhda turibdi — unga o'yin ko'rinmaydi. Guruh sahifasidan bu guruhga ko'chiring."}
           </p>
         </div>
+      )}
+      {state.autoplay && (
+        <p className="text-sm font-semibold text-emerald-300">
+          {state.autoStartMs !== null
+            ? `Avto: ${Math.ceil(state.autoStartMs / 1000)} soniyada o'zi boshlanadi — yangi o'yinchi qo'shilsa, yana 1 daqiqa kutiladi`
+            : "Avto: kamida 3 o'yinchi qo'shilib, 1 daqiqa hech kim qo'shilmasa — o'yin o'zi boshlanadi"}
+        </p>
       )}
       <div className="flex flex-col gap-2 sm:flex-row">
         <button
