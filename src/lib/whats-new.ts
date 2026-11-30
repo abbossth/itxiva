@@ -78,6 +78,12 @@ export const NEWS: NewsItem[] = [
         title: "Tabrik ekrani va +10 coin",
         text: "O'quvchining tug'ilgan kuni (profilidagi sana bo'yicha) bo'lsa, sizning ekraningizda ham e'lon chiqadi va «Tabriklash» tugmasi bor. Guruhda o'sha kuni dars bo'lsa — tabrik dars boshlanganda, bo'lmasa — ertalabdan. Tug'ilgan kun egasiga +10 coin beriladi, guruh chatiga e'lon tushadi, uning ekrani kun bo'yi bayramona bezatiladi.",
       },
+      {
+        art: "emoji",
+        emoji: "📅",
+        title: "Shu oydagi tug'ilgan kunlar",
+        text: "Bosh sahifada «Yaqinlashayotgan tug'ilgan kunlar» bo'limi bor: shu oyda kimning tug'ilgan kuni, qaysi guruhdan va nechaga to'lishi. Bugungilar ajratib ko'rsatiladi. Ro'yxat o'quvchilar profilidagi sanadan olinadi.",
+      },
     ],
   },
   {

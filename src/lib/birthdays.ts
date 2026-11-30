@@ -104,3 +104,49 @@ export async function celebrateBirthdays(now = new Date()): Promise<number> {
   }
   return done;
 }
+
+export interface MonthBirthday {
+  id: string;
+  name: string;
+  groupName: string;
+  /** Oyning kuni */
+  day: number;
+  /** Shu kuni nechaga to'ladi */
+  age: number;
+  when: "past" | "today" | "soon";
+}
+
+/** Ustoz bosh sahifasi: shu oydagi tug'ilgan kunlar (kun tartibida) */
+export async function monthBirthdays(now = new Date()): Promise<MonthBirthday[]> {
+  await connectToDatabase();
+  const key = toDateKey(now);
+  const year = Number(key.slice(0, 4));
+  const month = Number(key.slice(5, 7));
+  const today = Number(key.slice(8, 10));
+  const profiles = await StudentProfile.find({ birthDate: { $ne: null }, $expr: { $eq: [{ $month: "$birthDate" }, month] } })
+    .select("studentId birthDate")
+    .lean();
+  if (profiles.length === 0) return [];
+  const users = await User.find({ _id: { $in: profiles.map((p) => p.studentId) }, role: "student" }).select("fullName groupId").lean();
+  const groups = await Group.find({ _id: { $in: users.map((u) => (u.groupId ? String(u.groupId) : null)).filter((x): x is string => Boolean(x)) } })
+    .select("name")
+    .lean();
+  const groupName = new Map(groups.map((g) => [g._id.toString(), g.name]));
+  const userOf = new Map(users.map((u) => [u._id.toString(), u]));
+  const out: MonthBirthday[] = [];
+  for (const p of profiles) {
+    const u = userOf.get(p.studentId.toString());
+    if (!u || !p.birthDate) continue;
+    const b = new Date(p.birthDate);
+    const day = b.getUTCDate();
+    out.push({
+      id: u._id.toString(),
+      name: u.fullName,
+      groupName: u.groupId ? groupName.get(u.groupId.toString()) ?? "" : "",
+      day,
+      age: year - b.getUTCFullYear(),
+      when: day < today ? "past" : day === today ? "today" : "soon",
+    });
+  }
+  return out.sort((a, b) => a.day - b.day || a.name.localeCompare(b.name));
+}

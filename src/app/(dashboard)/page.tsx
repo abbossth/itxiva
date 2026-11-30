@@ -10,7 +10,9 @@ import { PromoBoard } from "@/components/promo/promo-board";
 import { DailyGameCard } from "@/components/live/daily-game-card";
 import { todaysDailyGame } from "@/lib/live-game/daily";
 import { BirthdaysCard } from "@/components/birthday/birthdays-card";
-import { todaysBirthdays } from "@/lib/birthdays";
+import { monthBirthdays, todaysBirthdays } from "@/lib/birthdays";
+import { MonthBirthdaysCard } from "@/components/birthday/month-birthdays-card";
+import { toDateKey } from "@/lib/schedule";
 
 export const metadata = {
   title: "Bosh sahifa — ITXiva",
@@ -22,8 +24,18 @@ export default async function DashboardPage() {
   if (session.role === "mentor") {
     // Kun davomida (AI limiti tiklangach) bajarilmay qolgan AI tekshiruvlari fonda qayta bajariladi — soatiga bir marta
     after(() => retryFailedAiWork().catch((error) => console.error("AI retry error:", error)));
-    const [data, promos] = await Promise.all([getMentorDashboard(), getActivePromos().catch(() => [])]);
-    return <MentorDashboardView data={data} promos={<PromoBoard promos={promos} role="mentor" />} />;
+    const [data, promos, birthdays] = await Promise.all([getMentorDashboard(), getActivePromos().catch(() => []), monthBirthdays().catch(() => [])]);
+    return (
+      <MentorDashboardView
+        data={data}
+        promos={
+          <>
+            <MonthBirthdaysCard people={birthdays} month={Number(toDateKey().slice(5, 7))} />
+            <PromoBoard promos={promos} role="mentor" />
+          </>
+        }
+      />
+    );
   }
   const [data, stats, quests, promos, daily, birthdays] = await Promise.all([
     getStudentDashboard(),

@@ -86,4 +86,17 @@ describe("tug'ilgan kun", () => {
     expect((await actions.congratulateBirthdayAction(String(olim._id), 10)).success).toBe(true);
     expect((await User.findById(olim._id).lean())?.spendableBalance).toBe(10);
   });
+
+  it("ustoz: shu oydagi tug'ilgan kunlar kun tartibida, bugungi va yoshi bilan", async () => {
+    const { ali } = await seed();
+    const u = await User.create({ login: "Sardor", fullName: "Sardor Aliyev", role: "student", passwordHash: "x", groupId: (await User.findById(ali._id).lean())!.groupId });
+    await StudentProfile.create({ studentId: u._id, birthDate: new Date("2013-12-20T00:00:00Z") });
+    vi.setSystemTime(at("10:00"));
+    const list = await bday.monthBirthdays();
+    expect(list.map((p) => [p.name, p.day, p.when, p.age])).toEqual([
+      ["Ali Aliyev", 2, "today", 14],
+      ["Olim Aliyev", 2, "today", 15],
+      ["Sardor Aliyev", 20, "soon", 13],
+    ]);
+  });
 });
