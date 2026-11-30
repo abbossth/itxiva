@@ -79,7 +79,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "⭐",
         title: "Vazifa uchun ko'proq coin",
-        text: "Yangi vazifalarda 100 ball uchun +40 coin (avval +20). XP esa berilgan coinning yarmi: masalan, 40 coin olsangiz — 20 XP.",
+        text: "Uyga vazifa uchun endi 100 ball uchun +40 coin (avval +20) — hali topshirilmagan eski vazifalarda ham. XP esa berilgan coinning yarmi: masalan, 40 coin olsangiz — 20 XP.",
       },
     ],
   },
@@ -94,7 +94,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "🪙",
         title: "Davomat va vazifa coinlari",
-        text: "Yangi ochilgan darslardan: kelgan +50, kechikkan +20, sababli 0, sababsiz kelmagan — oy ichida 1-marta −50, keyingilari −100. Uyga vazifa muddatida topshirilmasa −45 coin, so'ng topshirilmaguncha muddatdan har to'liq oy o'tganda yana −45. Yangi vazifalarning sukut mukofoti 100 ball uchun +40 coin (oldin yaratilgan vazifalar o'z qiymatida qoladi — darsni tahrirlab o'zgartirsa bo'ladi); vazifa XP si — berilgan coinning yarmi. Oldingi darslar o'z qoidasida qoladi. Balans 0 dan pastga tushmaydi.",
+        text: "Yangi ochilgan darslardan: kelgan +50, kechikkan +20, sababli 0, sababsiz kelmagan — oy ichida 1-marta −50, keyingilari −100. Uyga vazifa muddatida topshirilmasa −45 coin, so'ng topshirilmaguncha muddatdan har to'liq oy o'tganda yana −45. Uyga vazifa sukut mukofoti 100 ball uchun +40 coin — eski 20 coinli vazifalar ham 40 ga o'tkazildi (siz boshqa qiymat qo'ygan vazifalar o'zgarmadi, berilgan baholar ham); vazifa XP si — berilgan coinning yarmi. Oldingi darslar o'z qoidasida qoladi. Balans 0 dan pastga tushmaydi.",
       },
       {
         art: "emoji",

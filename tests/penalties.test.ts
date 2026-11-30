@@ -312,8 +312,16 @@ describe("bir martalik tuzatish", () => {
     await CoinLedger.create({ studentId: guli._id, amount: -10, xp: -10, type: "penalty", description: "eski", referenceId: ref });
     await CoinLedger.create({ studentId: guli._id, amount: 0, xp: 0, type: "penalty", description: "qaytarilgan", referenceId: ref, voidedAt: new Date() });
     await Penalty.create({ studentId: guli._id, kind: "absence", refId: ref, monthKey: "2026-11", no: 1, wanted: 10, applied: 10, reason: "x" });
+    // eski sukut (20) — 40 ga; mentor qo'ygan boshqa qiymat (30) — o'zgarmaydi
+    const gid = String((await User.findById(guli._id).lean())!.groupId);
+    const mkLesson = (order: number, coinsReward: number) =>
+      Lesson.create({ groupId: gid, quarter: 1, order, title: `L${order}`, homework: { isEnabled: true, instructions: "x", attachments: [], dueAt: null, coinsReward } });
+    const old20 = await mkLesson(91, 20);
+    const own30 = await mkLesson(92, 30);
     const r = await applyGamificationFixes();
-    expect(r).toMatchObject({ xpRestored: 1, penaltiesVoided: 1 });
+    expect(r).toMatchObject({ xpRestored: 1, penaltiesVoided: 1, homeworkRewards: 1 });
+    expect((await Lesson.findById(old20._id).lean())?.homework?.coinsReward).toBe(40);
+    expect((await Lesson.findById(own30._id).lean())?.homework?.coinsReward).toBe(30);
     expect((await User.findById(guli._id).lean())?.xp).toBe(60);
     expect((await Penalty.findOne({ refId: ref }).lean())?.voidedAt).toBeTruthy();
     expect(await applyGamificationFixes()).toBeNull();
