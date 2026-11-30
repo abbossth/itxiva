@@ -1,12 +1,12 @@
 "use client";
 
+import { GameLooks } from "./game-looks";
 import { useEffect, useRef, useState } from "react";
 import { Crown, Skull, Swords, Trophy, Users } from "lucide-react";
 import type { LiveArenaView, LivePlayerState } from "@/actions/live-game.actions";
 import type { PvpFeedView, PvpWorld } from "@/lib/live-game/pvp-server";
 import { BULLET_RANGE, BULLET_SPEED, PLAYER_R, POWERS, inBush, mapOf, sameTeam, skinOf, stepShots, teamColor, type MapId, type Shot } from "@/lib/live-game/pvp";
-import { getGameLooksAction, resolveArenaVoteAction, voteArenaMapAction } from "@/actions/live-game.actions";
-import type { GameLook } from "@/lib/character/catalog";
+import { resolveArenaVoteAction, voteArenaMapAction } from "@/actions/live-game.actions";
 import { MapVote } from "./map-vote";
 import { playSfx } from "@/lib/game/sfx";
 import { theme } from "@/lib/game/theme";
@@ -391,15 +391,8 @@ function ArenaSpectator({ gameId, worldRef, realtime, mapId }: { gameId: string;
     const outSeen = new Set<string>();
     const prevState = new Map<string, { lives: number; kills: number }>();
     let lastWorld: PvpWorld | null = null;
-    // Personajlar: robot o'rniga o'quvchilarning o'z personaji chiziladi
-    const looks = new Map<string, GameLook>();
-    let looksReady = false;
-    void getGameLooksAction(gameId)
-      .then((r) => {
-        if (r.success) for (const [id, l] of Object.entries(r.data)) looks.set(id, l);
-        looksReady = r.success;
-      })
-      .catch(() => {});
+    // Personajlar: robot o'rniga o'quvchilarning o'z personaji chiziladi (yuklanmasa — qayta uriniladi)
+    const looks = new GameLooks(gameId);
     let raf = 0;
     let last = performance.now();
     const loop = (now: number) => {
@@ -492,7 +485,7 @@ function ArenaSpectator({ gameId, worldRef, realtime, mapId }: { gameId: string;
         shown.set(p.id, s);
         drawRobot(
           ctx,
-          { id: p.id, x: s.x, y: s.y, a: s.a, skin: p.skin, shield: p.shield, powers: p.powers, out: p.out, downed: Boolean(p.downed), moving: s.moving, ghost: inBush(s.x, s.y, map), size: big, ring: teamColor(p.team), fired: now - (fired.get(p.id) ?? -1e9) < 110, look: looksReady ? looks.get(p.id) ?? null : undefined },
+          { id: p.id, x: s.x, y: s.y, a: s.a, skin: p.skin, shield: p.shield, powers: p.powers, out: p.out, downed: Boolean(p.downed), moving: s.moving, ghost: inBush(s.x, s.y, map), size: big, ring: teamColor(p.team), fired: now - (fired.get(p.id) ?? -1e9) < 110, look: looks.get(p.id) },
           t,
           sparks
         );

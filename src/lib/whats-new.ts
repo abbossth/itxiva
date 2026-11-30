@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-live-own-screen-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Yangilandi",
+    title: "Jonli o'yinda hamma narsa telefoningizda",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📱",
+        title: "Monitor bo'lmasa — telefonda",
+        text: "«Monitorga qarang» faqat ustoz o'yinni sinfda katta ekranda ochib turganda chiqadi. Boshqa paytda (o'quvchilar o'yini, kechki katta o'yin, ustoz ekranni yopgan bo'lsa) natijalar, reyting va g'oliblar darhol telefoningizda ko'rinadi. Kiber arenada esa har doim o'z personajingiz bilan jang qilasiz.",
+      },
+    ],
+  },
+  {
     id: "student-birthdays-2026-11-30",
     date: "2026-11-30",
     audience: "student",

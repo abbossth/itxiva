@@ -1809,6 +1809,8 @@ export interface LivePlayerState {
   teamed: boolean;
   /** O'yin tugaganidan beri o'tgan vaqt (server soati) — telefon avval monitorni ko'rsatadi, keyin o'rinni */
   finishedAgoMs: number | null;
+  /** Ustoz o'yini va proyektor ekrani ochiq — "Monitorga qarang"; aks holda hamma ma'lumot telefonning o'zida */
+  hostOnline: boolean;
   /** Kutish zali: chap/o'ng qo'shnilar (itarish uchun) va so'nggi itarishlar */
   lobby: {
     /** busy — hozir otishda (otib/otilib bo'lguncha bosib bo'lmaydi) */
@@ -2172,7 +2174,9 @@ export async function getLivePlayerStateAction(gameId: string): Promise<Result<L
         cells: (game.mode === "territory" && game.status !== "question") || isTeamAdventure(game.mode) ? game.cells ?? [] : [],
         introMs: introLeft(game),
         standings: gameHasTeams(game.mode, game.options) ? teamStandingsFor(game.mode, players, game.teams, game.cells ?? []) : [],
-        top: game.status === "finished" ? rows.slice(0, 5).map((r) => ({ name: r.name, score: r.score, coins: r.coins })) : [],
+        hostOnline: !game.studentGame && !hostAway(game),
+        // Monitor yo'q bo'lsa — natijada ham top-5 telefonda (katta ekran o'rniga)
+        top: game.status === "finished" || (game.status === "reveal" && (game.studentGame || hostAway(game))) ? rows.slice(0, 5).map((r) => ({ name: r.name, score: r.score, coins: r.coins })) : [],
         minigame: (() => {
           const view = minigameView(game, players);
           if (!view) return null;

@@ -1,9 +1,8 @@
 "use client";
 
+import { GameLooks } from "./game-looks";
 import { useEffect, useRef, useState } from "react";
 import { Scoreboard, byScore, type BoardRow } from "./arena-scoreboard";
-import { getGameLooksAction } from "@/actions/live-game.actions";
-import type { GameLook } from "@/lib/character/catalog";
 import { Crosshair, Eye, Skull, Users } from "lucide-react";
 import type { PvpFeedView, PvpMe, PvpPeer, PvpTickInput, PvpTickResult, PvpWorld } from "@/lib/live-game/pvp-types";
 import { decodeRoomMessage, newClientState } from "@/lib/live-game/pvp-room";
@@ -559,16 +558,9 @@ export function PvpGame({
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     const room = newClientState();
     const meBase = { weapon: init.weapon, cooldown: init.cooldown, name: myName, skin: init.skin };
-    // Personajlar: robot o'rniga o'quvchilarning o'z personaji chiziladi
-    const looks = new Map<string, GameLook>();
-    let looksReady = false;
-    void getGameLooksAction(gameId)
-      .then((r) => {
-        if (r.success) for (const [id, l] of Object.entries(r.data)) looks.set(id, l);
-        looksReady = r.success;
-      })
-      .catch(() => {});
-    const lookOf = (id: string) => (looksReady ? looks.get(id) ?? null : undefined);
+    // Personajlar: robot o'rniga o'quvchilarning o'z personaji chiziladi (yuklanmasa — qayta uriniladi)
+    const looks = new GameLooks(gameId);
+    const lookOf = (id: string) => looks.get(id);
     const connect = () => {
       if (!wsUrl || closed) return;
       let opened = false;

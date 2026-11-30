@@ -399,7 +399,7 @@ export function LobbyView({ state, onRefresh }: { state: LivePlayerState; onRefr
       {/* Sahna: personaj va harakatlar g'ildiragi */}
       <div className="flex flex-col items-center gap-1">
         <EmotePad gameId={state.id} look={me?.look ?? null} shop={false} />
-        <p className="text-center text-xs text-white/55">👆 Doiradagi tugmani bosing: personajingiz harakat qiladi, katta ekranda ham ko&apos;rinadi</p>
+        <p className="text-center text-xs text-white/55">👆 Doiradagi tugmani bosing: personajingiz harakat qiladi{state.hostOnline ? ", katta ekranda ham ko'rinadi" : ""}</p>
       </div>
 
       {/* Qo'shimchalar — tablar */}
@@ -694,6 +694,19 @@ function RevealView({
           ))}
         </div>
       )}
+      {/* Monitor yo'q (ustoz ekrani yopiq yoki o'quvchilar o'yini): reyting telefonning o'zida */}
+      {!state.teamed && state.top.length > 0 && (
+        <div className="space-y-1.5 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
+          <p className="text-xs font-black uppercase tracking-widest text-slate-400">Reyting</p>
+          {state.top.map((t, i) => (
+            <div key={`${i}-${t.name}`} className={cn("flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-bold", t.name === me.name ? "bg-amber-400/20 text-amber-100" : "bg-white/5")}>
+              <span className="w-6 text-center">{["🥇", "🥈", "🥉"][i] ?? `${i + 1}.`}</span>
+              <span className="min-w-0 flex-1 truncate">{t.name}</span>
+              <span className="font-mono">{formatNumberUz(t.score)}</span>
+            </div>
+          ))}
+        </div>
+      )}
       <p className="text-center text-xs text-slate-400">Keyingi savolni kuting…</p>
     </div>
   );
@@ -701,7 +714,8 @@ function RevealView({
 
 /** Telefon monitordagi e'lon tugashini kutadi (o'quvchilar o'yinida monitor yo'q — kutmaydi) */
 function podiumWait(state: LivePlayerState): number {
-  if (state.studentGame || state.finishedAgoMs === null) return 0;
+  // Monitor faqat ustoz o'yini ochiq ekranda bo'lsa; aks holda natija darhol telefonda
+  if (state.studentGame || !state.hostOnline || state.finishedAgoMs === null) return 0;
   return Math.max(0, PODIUM_REVEAL_MS - state.finishedAgoMs);
 }
 
