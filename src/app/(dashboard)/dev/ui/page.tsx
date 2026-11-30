@@ -405,7 +405,7 @@ export default function UIDevShowroomPage() {
   );
 }
 
-const DEMO_COUNTS: Record<MapId, number> = { neon: 3, ice: 1, forest: 0, space: 2, lava: 5, desert: 1, reef: 2, factory: 0 };
+const DEMO_COUNTS: Record<MapId, number> = { neon: 3, ice: 1, forest: 0, space: 2, lava: 5, desert: 1, reef: 2, factory: 0, khiva: 4, bukhara: 2, tashcity: 1, magic: 3, arda: 0 };
 
 function MapVoteShowcase() {
   const [mine, setMine] = React.useState<MapId | null>(null);

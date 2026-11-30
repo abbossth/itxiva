@@ -120,6 +120,15 @@ export const theme = {
     water: "#7DD3FC",
     waterLight: "#A5F3FC",
     hazard: "#FACC15",
+    /** Uzbekistan maps */
+    clay: "#FDBA74",
+    majolica: "#2DD4BF",
+    cityLine: "#FDE047",
+    parkPath: "#FEF3C7",
+    flowerA: "#F472B6",
+    flowerB: "#FACC15",
+    flowerC: "#A78BFA",
+    poolDeep: "#0C4A6E",
   },
 } as const;
 

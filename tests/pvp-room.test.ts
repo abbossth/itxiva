@@ -138,13 +138,13 @@ describe("bilet va imzo", () => {
 describe("xaritalar va reaksiyalar", () => {
   it("har xaritada paydo bo'lish, sovg'a, teleport va baza joylari devor ichida emas va xarita ichida", async () => {
     const { ARENA_MAPS, MAP_IDS, MAP_PACKS, inWall, resolve, PLAYER_R } = await import("@/lib/live-game/pvp");
-    expect(MAP_IDS).toHaveLength(8);
-    // Har xarita bitta to'plamda, to'plamda 4 tadan
+    expect(MAP_IDS).toHaveLength(13);
+    // Har xarita bitta to'plamda: ikki to'plamda 4 tadan, O'zbekiston to'plamida 5 ta
     expect(MAP_PACKS.flatMap((p) => p.maps).sort()).toEqual([...MAP_IDS].sort());
-    for (const p of MAP_PACKS) expect(p.maps).toHaveLength(4);
+    expect(MAP_PACKS.map((p) => p.maps.length)).toEqual([4, 4, 5]);
     for (const id of MAP_IDS) {
       const m = ARENA_MAPS[id];
-      expect(m.w).toBeGreaterThanOrEqual(3000);
+      expect(m.w).toBeGreaterThanOrEqual(2600);
       const pts = [...m.spawns, ...m.pickups, ...m.bases, ...m.teleports.flatMap((t) => [t.a, t.b])];
       for (const p of pts) {
         expect(inWall(p.x, p.y, m), `${id}: ${p.x},${p.y}`).toBe(false);

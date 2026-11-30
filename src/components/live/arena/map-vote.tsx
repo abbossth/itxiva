@@ -31,6 +31,9 @@ function Preview({ id, className }: { id: MapId; className?: string }) {
   return <canvas ref={ref} className={cn("block aspect-[16/9] w-full rounded-lg bg-black/40", className)} aria-hidden />;
 }
 
+/** Proyektorda bir qatordagi eng ko'p xarita (eng katta to'plam) */
+const MAX_PER_PACK = Math.max(...MAP_PACKS.map((p) => p.maps.length));
+
 const packVotes = (p: MapPack, counts: Record<MapId, number>) => p.maps.reduce((n, id) => n + (counts[id] ?? 0), 0);
 
 function Header({ vote, title, big }: { vote: MapVoteView; title: string; big: boolean }) {
@@ -119,7 +122,7 @@ export function MapVote({
   const leader = MAP_IDS.reduce((a, b) => ((vote.counts[b] ?? 0) > (vote.counts[a] ?? 0) ? b : a), MAP_IDS[0]);
   const isLead = (id: MapId) => (vote.counts[id] ?? 0) > 0 && id === leader;
 
-  // Proyektor: ikkala to'plam ikki qatorda; o'lcham ekranda QOLGAN balandlikdan hisoblanadi — 8 tasi ham skrollsiz sig'adi
+  // Proyektor: har to'plam bir qatorda; o'lcham ekranda QOLGAN balandlikdan hisoblanadi — hammasi skrollsiz sig'adi
   if (!onVote) return <HostVote vote={vote} max={max} isLead={isLead} big={big} />;
   return <PlayerVote vote={vote} myVote={myVote} onVote={onVote} busy={busy} max={max} isLead={isLead} />;
 }
@@ -135,11 +138,12 @@ function HostVote({ vote, max, isLead, big }: { vote: MapVoteView; max: number; 
       const top = el.getBoundingClientRect().top;
       // Pastdagi izoh qatori uchun joy qoldiriladi
       const avail = Math.max(240, window.innerHeight - top - 56);
-      // Sarlavha (~72px) + 2 ta to'plam sarlavhasi (~28px) + har kartadagi matn va chiziq (~44px) + oraliqlar
-      const previewH = Math.max(50, (avail - 72 - 2 * 28 - 2 * 44 - 40) / 2);
+      // Sarlavha (~72px) + har to'plam sarlavhasi (~28px) + har kartadagi matn va chiziq (~44px) + oraliqlar
+      const n = MAP_PACKS.length;
+      const previewH = Math.max(40, (avail - 72 - n * 28 - n * 44 - 20 * n) / n);
       const cardW = (previewH * 16) / 9 + 16;
       const parent = el.parentElement?.clientWidth ?? window.innerWidth;
-      setWidth(Math.min(parent, Math.round(cardW * 4 + 3 * 10)));
+      setWidth(Math.min(parent, Math.round(cardW * MAX_PER_PACK + (MAX_PER_PACK - 1) * 10)));
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -159,7 +163,7 @@ function HostVote({ vote, max, isLead, big }: { vote: MapVoteView; max: number; 
             <span className="text-lg">{p.emoji}</span> {p.name}
             <span className="rounded-full bg-white/10 px-2 py-0.5 font-mono text-xs">{packVotes(p, vote.counts)} ovoz</span>
           </p>
-          <div className="grid grid-cols-4 gap-2.5">
+          <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${MAX_PER_PACK}, minmax(0, 1fr))` }}>
             {p.maps.map((id) => (
               <MapCard key={id} id={id} n={vote.counts[id] ?? 0} max={max} mine={false} lead={isLead(id)} big={big} />
             ))}
@@ -201,7 +205,7 @@ function PlayerVote({
               onClick={() => setPack(p.id)}
               className="group flex cursor-pointer flex-col gap-2 rounded-2xl bg-white/5 p-2.5 text-left ring-2 ring-white/10 transition-all hover:bg-white/10 active:scale-[0.98]"
             >
-              <div className="grid grid-cols-4 gap-1 sm:grid-cols-2">
+              <div className={cn("grid gap-1", p.maps.length > 4 ? "grid-cols-5 sm:grid-cols-3" : "grid-cols-4 sm:grid-cols-2")}>
                 {p.maps.map((id) => (
                   <Preview key={id} id={id} className="rounded-md" />
                 ))}
@@ -238,7 +242,7 @@ function PlayerVote({
           {current.emoji} {current.name}
         </span>
       </div>
-      <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
+      <div className={cn("grid gap-1.5 sm:gap-3", current.maps.length > 4 ? "grid-cols-3 sm:grid-cols-5" : "grid-cols-4")}>
         {current.maps.map((id) => (
           <MapCard key={id} id={id} n={vote.counts[id] ?? 0} max={max} mine={myVote === id} lead={isLead(id)} big={false} onPick={() => onVote(id)} busy={busy} />
         ))}

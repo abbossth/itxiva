@@ -270,6 +270,98 @@ function drawPattern(ctx: CanvasRenderingContext2D, map: ArenaMap) {
         ctx.fill();
       }
     }
+  } else if (mt.pattern === "brick") {
+    // Khiva: sun-baked clay bricks laid in offset rows
+    ctx.strokeStyle = alpha(A.clay, 0.07);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let y = 0, row = 0; y < H; y += 44, row++) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      for (let x = row % 2 ? 45 : 0; x < W; x += 90) {
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y + 44);
+      }
+    }
+    ctx.stroke();
+    // Majolica medallions around the centre square
+    for (let i = 0; i < 18; i++) {
+      ctx.fillStyle = alpha(A.majolica, 0.05 + hash(i + 40) * 0.05);
+      ctx.beginPath();
+      ctx.arc(hash(i + 10) * W, hash(i + 20) * H, 30 + hash(i + 30) * 40, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (mt.pattern === "tiles") {
+    // Bukhara: faint eight-point girih stars
+    ctx.strokeStyle = alpha(A.majolica, 0.08);
+    ctx.lineWidth = 2;
+    const st = 170;
+    ctx.beginPath();
+    for (let y = st / 2, row = 0; y < H; y += st, row++) {
+      for (let x = row % 2 ? st : st / 2; x < W; x += st) {
+        for (const rot of [0, Math.PI / 4]) {
+          const r = 34;
+          ctx.moveTo(x + Math.cos(rot) * r - Math.sin(rot) * r, y + Math.sin(rot) * r + Math.cos(rot) * r);
+          for (const [a, b] of [
+            [r, r],
+            [r, -r],
+            [-r, -r],
+            [-r, r],
+            [r, r],
+          ])
+            ctx.lineTo(x + Math.cos(rot) * a - Math.sin(rot) * b, y + Math.sin(rot) * a + Math.cos(rot) * b);
+        }
+      }
+    }
+    ctx.stroke();
+  } else if (mt.pattern === "city") {
+    // Tashkent City: avenues with dashed centre lines, crossings, plaza tiles
+    const road = 500;
+    ctx.fillStyle = alpha(P.white, 0.025);
+    for (let x = road / 2; x < W; x += road) ctx.fillRect(x - 50, 0, 100, H);
+    for (let y = road / 2; y < H; y += road) ctx.fillRect(0, y - 50, W, 100);
+    ctx.strokeStyle = alpha(A.cityLine, 0.16);
+    ctx.lineWidth = 4;
+    ctx.setLineDash([36, 30]);
+    ctx.beginPath();
+    for (let x = road / 2; x < W; x += road) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, H);
+    }
+    for (let y = road / 2; y < H; y += road) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = alpha(P.white, 0.06);
+    for (let x = road / 2; x < W; x += road)
+      for (let y = road / 2; y < H; y += road) for (let k = -2; k <= 2; k++) ctx.fillRect(x - 60, y + k * 20 - 5, 18, 10);
+  } else if (mt.pattern === "park") {
+    // Parks: winding light paths, grass speckles and flowers
+    ctx.lineCap = "round";
+    ctx.strokeStyle = alpha(A.parkPath, 0.08);
+    ctx.lineWidth = 70;
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      let x = hash(i + 500) * W;
+      let y = 0;
+      ctx.moveTo(x, y);
+      while (y < H) {
+        y += 160;
+        x += (hash(i * 7 + y) - 0.5) * 260;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.lineCap = "butt";
+    const flowers = [A.flowerA, A.flowerB, A.flowerC];
+    for (let i = 0; i < 260; i++) {
+      ctx.fillStyle = alpha(flowers[i % 3], 0.1 + hash(i + 60) * 0.12);
+      ctx.beginPath();
+      ctx.arc(hash(i + 1000) * W, hash(i + 2000) * H, 3 + hash(i + 3000) * 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else if (mt.pattern === "hex") {
     const r = 46;
     const hw = Math.sqrt(3) * r;
@@ -403,11 +495,96 @@ export function drawMapPreview(canvas: HTMLCanvasElement, map: ArenaMap) {
   drawBushes(ctx, 0, map);
 }
 
+type MapRectLike = { x: number; y: number; w: number; h: number };
+
+/** Union of rects as one clip path (no seams between neighbouring rects) */
+function rectsPath(ctx: CanvasRenderingContext2D, rects: MapRectLike[], grow = 0) {
+  ctx.beginPath();
+  for (const r of rects) ctx.rect(r.x - grow, r.y - grow, r.w + grow * 2, r.h + grow * 2);
+}
+
+/**
+ * Shaped maps: the area outside the playfield (sand, dark, or a lake) and the pools inside it.
+ * A glowing shore is drawn first (rects grown by a few px), then the fill covers the inner seams.
+ */
+function drawOutside(ctx: CanvasRenderingContext2D, map: ArenaMap) {
+  const th = map.theme;
+  const layers: { rects: MapRectLike[]; fill: string; kind: "water" | "sand" | "dark" }[] = [];
+  if (map.voids.length) layers.push({ rects: map.voids, fill: th.outside ?? A.void, kind: th.outsideKind ?? "dark" });
+  if (map.pools.length) layers.push({ rects: map.pools, fill: A.poolDeep, kind: "water" });
+  for (const L of layers) {
+    ctx.save();
+    // Shore: soft glow and a crisp outline toward the floor
+    ctx.fillStyle = L.kind === "water" ? alpha(A.waterLight, 0.55) : `rgba(${th.wallEdge},0.55)`;
+    rectsPath(ctx, L.rects, 10);
+    ctx.fill();
+    ctx.fillStyle = theme.outline;
+    rectsPath(ctx, L.rects, 5);
+    ctx.fill();
+    ctx.fillStyle = L.fill;
+    rectsPath(ctx, L.rects);
+    ctx.fill();
+    // Texture inside the area
+    rectsPath(ctx, L.rects);
+    ctx.clip();
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const r of L.rects) {
+      x0 = Math.min(x0, r.x);
+      y0 = Math.min(y0, r.y);
+      x1 = Math.max(x1, r.x + r.w);
+      y1 = Math.max(y1, r.y + r.h);
+    }
+    if (L.kind === "water") {
+      ctx.strokeStyle = alpha(A.waterLight, 0.16);
+      ctx.lineWidth = 3;
+      for (let y = y0 + 20, row = 0; y < y1; y += 46, row++) {
+        ctx.beginPath();
+        for (let x = x0; x <= x1; x += 24) {
+          const yy = y + Math.sin((x + row * 60) / 70) * 6;
+          if (x === x0) ctx.moveTo(x, yy);
+          else ctx.lineTo(x, yy);
+        }
+        ctx.stroke();
+      }
+      for (let i = 0; i < 40; i++) {
+        ctx.fillStyle = alpha(A.waterLight, 0.05 + hash(i + 900) * 0.06);
+        ctx.beginPath();
+        ctx.arc(x0 + hash(i + 700) * (x1 - x0), y0 + hash(i + 800) * (y1 - y0), 10 + hash(i + 600) * 40, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (L.kind === "sand") {
+      ctx.strokeStyle = alpha(A.sand, 0.08);
+      ctx.lineWidth = 4;
+      for (let y = y0 + 30, row = 0; y < y1; y += 70, row++) {
+        ctx.beginPath();
+        for (let x = x0; x <= x1; x += 30) {
+          const yy = y + Math.sin((x + row * 90) / 160) * 14;
+          if (x === x0) ctx.moveTo(x, yy);
+          else ctx.lineTo(x, yy);
+        }
+        ctx.stroke();
+      }
+    } else {
+      for (let i = 0; i < 120; i++) {
+        ctx.fillStyle = alpha(P.white, 0.04 + hash(i + 300) * 0.08);
+        ctx.fillRect(x0 + hash(i + 100) * (x1 - x0), y0 + hash(i + 200) * (y1 - y0), 2, 2);
+      }
+    }
+    ctx.restore();
+  }
+}
+
 /** Walls and crates: indigo outline, glowing edge, bevel (light top-left, shade bottom-right) */
 export function drawWalls(ctx: CanvasRenderingContext2D, map: ArenaMap = DEFAULT_MAP) {
   const th = map.theme;
+  drawOutside(ctx, map);
+  const skip = new Set<MapRectLike>([...map.voids, ...map.pools]);
   ctx.save();
   for (const w of map.walls) {
+    if (skip.has(w)) continue;
     const box = w.w === w.h;
     // Drop shadow toward bottom-right
     ctx.fillStyle = alpha(theme.outline, 0.45);

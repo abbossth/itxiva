@@ -179,7 +179,7 @@ export function pvpBonus(kills: number, survived: boolean, lastStanding: boolean
   return Math.min(2000, Math.max(0, Math.floor(kills)) * 150 + (survived ? 300 : 0) + (lastStanding ? 500 : 0));
 }
 
-function collideRect(x: number, y: number, r: number, rect: Rect): { x: number; y: number } | null {
+function collideRect(x: number, y: number, r: number, rect: Rect, score?: (p: { x: number; y: number; m: number }) => number): { x: number; y: number } | null {
   const cx = Math.max(rect.x, Math.min(x, rect.x + rect.w));
   const cy = Math.max(rect.y, Math.min(y, rect.y + rect.h));
   const dx = x - cx;
@@ -193,7 +193,7 @@ function collideRect(x: number, y: number, r: number, rect: Rect): { x: number; 
       { x: rect.x + rect.w + r, y, m: rect.x + rect.w - x },
       { x, y: rect.y - r, m: y - rect.y },
       { x, y: rect.y + rect.h + r, m: rect.y + rect.h - y },
-    ].sort((p, q) => p.m - q.m);
+    ].sort(score ? (p, q) => score(p) - score(q) : (p, q) => p.m - q.m);
     return { x: opts[0].x, y: opts[0].y };
   }
   return { x: cx + (dx / d) * r, y: cy + (dy / d) * r };
@@ -201,10 +201,30 @@ function collideRect(x: number, y: number, r: number, rect: Rect): { x: number; 
 
 /** Doira devor va chegaralardan tashqariga chiqariladi */
 export function resolve(x: number, y: number, r = PLAYER_R, map: ArenaMap = DEFAULT_MAP): { x: number; y: number } {
-  let p = { x: Math.max(r, Math.min(map.w - r, x)), y: Math.max(r, Math.min(map.h - r, y)) };
-  for (const w of map.walls) {
-    const c = collideRect(p.x, p.y, r, w);
-    if (c) p = c;
+  const clamp = (q: { x: number; y: number }) => ({ x: Math.max(r, Math.min(map.w - r, q.x)), y: Math.max(r, Math.min(map.h - r, q.y)) });
+  let p = clamp({ x, y });
+  if (map.voids.length === 0 && map.pools.length === 0) {
+    for (const w of map.walls) {
+      const c = collideRect(p.x, p.y, r, w);
+      if (c) p = c;
+    }
+    return p;
+  }
+  // Shaklli xarita: tashqari maydon ko'p bo'lakdan iborat — chuqur kirib qolgan nuqta xarita ichidagi bo'sh tomonga
+  // chiqariladi (xarita chetidan tashqariga yoki qo'shni bo'lakka emas), bir necha o'tishda
+  const score = (o: { x: number; y: number; m: number }) =>
+    o.m + (o.x < r || o.y < r || o.x > map.w - r || o.y > map.h - r ? 1e6 : 0) + (inWall(o.x, o.y, map) ? 1e5 : 0);
+  for (let pass = 0; pass < 4; pass++) {
+    let hit = false;
+    for (const w of map.walls) {
+      const c = collideRect(p.x, p.y, r, w, score);
+      if (c) {
+        p = c;
+        hit = true;
+      }
+    }
+    p = clamp(p);
+    if (!hit) break;
   }
   return p;
 }

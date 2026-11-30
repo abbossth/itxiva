@@ -29,6 +29,42 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-arena-uzbek-maps-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Yangi",
+    title: "Kiber arenada 5 ta yangi xarita: O'zbekiston 🕌",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🏰",
+        title: "Xiva, Buxoro, Tashkent City, Magic City, Arda Khiva",
+        text: "Xarita tanlashda yangi «O'zbekiston» to'plami bor. Ichan Qal'a — burjli qal'a devori va to'rt darvoza. Buxoro — olti burchakli shahar va Labi hovuz. Tashkent City — minoralar, park ko'llari va metro. Magic City — ko'l o'rtasidagi dumaloq park. Arda Khiva — sakkiz burchakli bog' va ko'l ustidagi ko'priklar. Har birining shakli va o'lchami boshqacha!",
+      },
+      {
+        art: "emoji",
+        emoji: "⚡",
+        title: "Jang endi silliqroq",
+        text: "Jang paytida telefon qotib qolmasligi uchun hamma o'yinchilarning personajlari xarita uchun ovoz berish paytida oldindan tayyorlanadi.",
+      },
+    ],
+  },
+  {
+    id: "mentor-arena-uzbek-maps-2026-11-30",
+    date: "2026-11-30",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "Kiber arena: «O'zbekiston» xaritalari to'plami",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🕌",
+        title: "5 ta yangi xarita",
+        text: "Ichan Qal'a, Buxoro, Tashkent City, Magic City va Arda Khiva. Ular to'rtburchak emas: qal'a devori, olti burchak, doira va sakkiz burchak shaklida, o'lchamlari ham har xil. Hammasi jamoalar uchun teng (to'rt tomonga simmetrik). Proyektordagi ovoz berish oynasida uchinchi qator bo'lib chiqadi.",
+      },
+    ],
+  },
+  {
     id: "student-live-mic-howto-2026-11-30",
     date: "2026-11-30",
     audience: "student",

@@ -193,6 +193,7 @@ export function PvpGame({
 
     const map = mapOf(init.map);
     const layers = makeMapLayers(map);
+    const mmSkip = new Set<object>([...map.voids, ...map.pools]);
     // ---- Holat ----
     let meId = "";
     let me: PvpMe | null = null;
@@ -912,8 +913,14 @@ export function PvpGame({
       ctx.strokeStyle = alpha(AC.minimapEdge, 0.7);
       ctx.lineWidth = 1.5;
       ctx.strokeRect(mx0, my0, mmW, mmH);
+      // Shaklli xarita: tashqarisi qorong'i, ko'llar ko'k; devorlar alohida
+      const mmRect = (wl: { x: number; y: number; w: number; h: number }) => ctx.fillRect(mx0 + wl.x * k, my0 + wl.y * k, Math.max(1, wl.w * k), Math.max(1, wl.h * k));
+      ctx.fillStyle = alpha(theme.outline, 0.95);
+      map.voids.forEach(mmRect);
+      ctx.fillStyle = alpha(AC.water, 0.55);
+      map.pools.forEach(mmRect);
       ctx.fillStyle = alpha(AC.minimapWall, 0.6);
-      for (const wl of map.walls) ctx.fillRect(mx0 + wl.x * k, my0 + wl.y * k, Math.max(1, wl.w * k), Math.max(1, wl.h * k));
+      for (const wl of map.walls) if (!mmSkip.has(wl)) mmRect(wl);
       for (const p of world?.pickups ?? []) {
         if (claimed.has(p.id)) continue;
         ctx.fillStyle = POWERS[p.kind].color;
