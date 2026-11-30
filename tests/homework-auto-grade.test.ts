@@ -238,4 +238,22 @@ describe("AI avtomatik baholash", () => {
   it("o'qilmagan rasm bo'lsa avtomatik baholanmaydi", () => {
     expect(autoGradeBlockers({ ...good, unreadImages: ["a.png"] }, 0)).toContain("rasmlarni o'qiy olmadi");
   });
+
+  it("uyga vazifa XP si — coinning yarmi; eski qoida bilan berilgan XP qayta baholashda to'g'ri qaytariladi", async () => {
+    const { applyHomeworkGrade } = await import("@/lib/homework-grade");
+    const { student, lessonId } = await seed();
+    next = { ...good, confidence: "low" };
+    actAs(sessionFor(student));
+    await hw.submitHomeworkAction({ lessonId, text: "Salom dunyo javobim", links: [], files: [] });
+    await flushAfter();
+    const sub = await HomeworkSubmission.findOne({ studentId: student._id }).lean();
+    expect((await applyHomeworkGrade({ submissionId: String(sub!._id), score: 100, feedback: "", coins: 20, gradedBy: null })).ok).toBe(true);
+    expect(await User.findById(student._id).lean()).toMatchObject({ spendableBalance: 20, xp: 10 });
+
+    // eski qoida: XP = coin (xpAwarded yo'q) — 20 coin / 20 XP berilgan deb, 10 coin ga tushirilsa 15 XP qaytariladi
+    await HomeworkSubmission.updateOne({ _id: sub!._id }, { $set: { xpAwarded: null } });
+    await User.updateOne({ _id: student._id }, { $set: { xp: 20 } });
+    expect((await applyHomeworkGrade({ submissionId: String(sub!._id), score: 50, feedback: "", coins: 10, gradedBy: null })).ok).toBe(true);
+    expect(await User.findById(student._id).lean()).toMatchObject({ spendableBalance: 10, xp: 5 });
+  });
 });

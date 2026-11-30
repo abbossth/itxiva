@@ -18,7 +18,9 @@ export const HOMEWORK_STATE_BADGE: Record<HomeworkState, "secondary" | "warning"
 };
 
 /** 100 ball uchun beriladigan coin — sukut qiymati */
-export const DEFAULT_HOMEWORK_COINS = 20;
+export const DEFAULT_HOMEWORK_COINS = 40;
+/** Uyga vazifa XP si — berilgan coinning yarmi */
+export const homeworkXpFor = (coins: number): number => Math.round(Math.max(coins, 0) / 2);
 export const HOMEWORK_MAX_TEXT = 20000;
 /** Havolalar soni amalda cheklanmaydi: bu faqat suiiste'molga qarshi yuqori chegara */
 export const HOMEWORK_MAX_LINKS = 50;

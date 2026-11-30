@@ -1,3 +1,4 @@
+import { DEFAULT_HOMEWORK_COINS } from "@/lib/homework-status";
 import { z } from "zod";
 
 export const materialSchema = z.object({
@@ -19,7 +20,7 @@ export const homeworkSchema = z.object({
   instructions: z.string().trim().max(10000, "Topshiriq matni juda uzun").default(""),
   attachments: z.array(materialSchema).max(10, "Ko'pi bilan 10 ta fayl biriktiriladi").default([]),
   dueAt: z.string().nullable().optional(),
-  coinsReward: z.coerce.number().int().min(0).max(1000).default(20),
+  coinsReward: z.coerce.number().int().min(0).max(1000).default(DEFAULT_HOMEWORK_COINS),
 });
 
 export const lessonSchema = z.object({

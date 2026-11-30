@@ -71,6 +71,8 @@ export interface IHomeworkSubmissionData {
   score?: number | null;
   feedback?: string;
   coinsAwarded: number;
+  /** Shu javob uchun berilgan XP (coinning yarmi); yo'q bo'lsa — eski qoida: coin bilan teng */
+  xpAwarded?: number | null;
   gradedAt?: Date | string | null;
   gradedBy?: string | mongoose.Types.ObjectId | null;
   integrity?: IHomeworkIntegrity | null;
@@ -149,6 +151,7 @@ const HomeworkSubmissionSchema = new Schema<IHomeworkSubmission>(
     score: { type: Number, default: null, min: 0, max: 100 },
     feedback: { type: String, default: "", trim: true },
     coinsAwarded: { type: Number, default: 0 },
+    xpAwarded: { type: Number, default: null },
     gradedAt: { type: Date, default: null },
     gradedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
     integrity: { type: IntegritySchema, default: null },

@@ -6,7 +6,7 @@ import { CoinLedger } from "@/lib/db/models/coin-ledger.model";
 import { AuditLog } from "@/lib/db/models/audit-log.model";
 import { syncLevel } from "@/lib/gamification/award";
 import { notify } from "@/lib/notifications/notify";
-import { DEFAULT_HOMEWORK_COINS } from "@/lib/homework-status";
+import { DEFAULT_HOMEWORK_COINS, homeworkXpFor } from "@/lib/homework-status";
 
 // Uyga vazifaga baho qo'yish — mentor ham, AI avtomatik bahosi ham shu yerdan o'tadi:
 // baho saqlanadi, coin farqi (qayta baholashda faqat farq) daftarga yoziladi, o'quvchiga xabar boradi.
@@ -36,6 +36,9 @@ export async function applyHomeworkGrade(p: {
   // Qayta baholashda faqat farq yoziladi — coin ikki marta berilmaydi.
   // Shart bilan yangilash: bir vaqtda ikki marta bosilganda farq bir marta hisoblanadi.
   const previousCoins = submission.coinsAwarded ?? 0;
+  // XP — coinning yarmi; avval eski qoida (XP = coin) bilan berilgan bo'lsa, farq aynan shundan hisoblanadi
+  const previousXp = submission.xpAwarded ?? previousCoins;
+  const xp = homeworkXpFor(p.coins);
   const updated = await HomeworkSubmission.findOneAndUpdate(
     { _id: submission._id, coinsAwarded: previousCoins, ...(p.onlyIf ? { status: p.onlyIf } : {}) },
     {
@@ -44,6 +47,7 @@ export async function applyHomeworkGrade(p: {
         score: p.score,
         feedback: p.feedback,
         coinsAwarded: p.coins,
+        xpAwarded: xp,
         gradedAt: new Date(),
         gradedBy: p.gradedBy,
         autoGraded: auto,
@@ -56,11 +60,12 @@ export async function applyHomeworkGrade(p: {
   }
 
   const delta = p.coins - previousCoins;
-  if (delta !== 0) {
+  const xpDelta = xp - previousXp;
+  if (delta !== 0 || xpDelta !== 0) {
     const student = await User.findByIdAndUpdate(
       submission.studentId,
       // XP ham coin bilan birga o'zgaradi: qayta baholashda kamaygan mukofot XP dan ham qaytariladi
-      { $inc: { totalCoins: delta, spendableBalance: delta, xp: delta } },
+      { $inc: { totalCoins: delta, spendableBalance: delta, xp: xpDelta } },
       { returnDocument: "after" }
     );
     const title = lesson?.title ?? "dars";
@@ -68,7 +73,7 @@ export async function applyHomeworkGrade(p: {
       studentId: submission.studentId,
       amount: delta,
       type: "homework",
-      xp: delta,
+      xp: xpDelta,
       referenceId: submission._id,
       description:
         delta > 0
@@ -76,7 +81,7 @@ export async function applyHomeworkGrade(p: {
           : `Uyga vazifa bahosi o'zgartirildi: ${title} (${p.score} ball)`,
       balanceAfter: student?.totalCoins ?? 0,
     });
-    if (delta > 0) await syncLevel(submission.studentId);
+    if (xpDelta > 0) await syncLevel(submission.studentId);
   }
 
   if (p.gradedBy) {

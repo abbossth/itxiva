@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HOMEWORK_PENALTY, PENALTY_LADDER_LABEL, penaltyAmount } from "@/lib/penalty-ladder";
 import { ATTENDANCE_COINS, coinRuleLabel } from "@/lib/attendance-status";
+import { DEFAULT_HOMEWORK_COINS, homeworkXpFor } from "@/lib/homework-status";
 
 describe("coin qoidalari (2026-11-30)", () => {
   it("darsga kelgan +20, kechikkan +10", () => {
@@ -13,5 +14,9 @@ describe("coin qoidalari (2026-11-30)", () => {
   });
   it("uyga vazifa muddatida topshirilmasa −45", () => {
     expect(HOMEWORK_PENALTY).toBe(45);
+  });
+  it("uyga vazifa: sukut bo'yicha +40 coin, XP — yarmi", () => {
+    expect(DEFAULT_HOMEWORK_COINS).toBe(40);
+    expect([40, 17, 0].map(homeworkXpFor)).toEqual([20, 9, 0]);
   });
 });

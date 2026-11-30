@@ -75,6 +75,12 @@ export const NEWS: NewsItem[] = [
         title: "Uyga vazifa — muddatida",
         text: "Uyga vazifani muddatida topshirmasangiz −45 coin (avval −20). Vazifaga tegishli bo'lmagan javob (masalan, «..») topshirilgan hisoblanmaydi.",
       },
+      {
+        art: "emoji",
+        emoji: "⭐",
+        title: "Vazifa uchun ko'proq coin",
+        text: "Yangi vazifalarda 100 ball uchun +40 coin (avval +20). XP esa berilgan coinning yarmi: masalan, 40 coin olsangiz — 20 XP.",
+      },
     ],
   },
   {
@@ -88,7 +94,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "🪙",
         title: "Davomat va vazifa coinlari",
-        text: "Yangi ochilgan darslardan: kelgan +20, kechikkan +10, sababli 0, sababsiz kelmagan — oy ichida 1-marta −50, keyingilari −100. Uyga vazifa muddatida topshirilmasa −45 coin. Oldingi darslar o'z qoidasida qoladi. Balans 0 dan pastga tushmaydi.",
+        text: "Yangi ochilgan darslardan: kelgan +20, kechikkan +10, sababli 0, sababsiz kelmagan — oy ichida 1-marta −50, keyingilari −100. Uyga vazifa muddatida topshirilmasa −45 coin. Yangi vazifalarning sukut mukofoti 100 ball uchun +40 coin (oldin yaratilgan vazifalar o'z qiymatida qoladi — darsni tahrirlab o'zgartirsa bo'ladi); vazifa XP si — berilgan coinning yarmi. Oldingi darslar o'z qoidasida qoladi. Balans 0 dan pastga tushmaydi.",
       },
       {
         art: "emoji",
