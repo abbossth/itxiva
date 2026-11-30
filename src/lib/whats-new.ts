@@ -29,6 +29,43 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-birthdays-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Yangi",
+    title: "Tug'ilgan kuningizni birga nishonlaymiz! 🎂",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎂",
+        title: "Sizning kuningiz — sizning platformangiz",
+        text: "Tug'ilgan kuningizda platforma siz uchun bezatiladi: sharlar, bayram lentasi va tabrik oynasi. Sovg'a sifatida +10 coin beriladi, guruh chatida esa butun guruh sizni tabriklaydi. Buning uchun profilingizda tug'ilgan sanangiz to'g'ri yozilgan bo'lsin.",
+      },
+      {
+        art: "emoji",
+        emoji: "🎉",
+        title: "Guruhdoshingizni tabriklang",
+        text: "Guruhdoshingizning tug'ilgan kuni bo'lsa, ekraningizda tabrik oynasi chiqadi (dars bo'lsa — dars paytida). «Tabriklash» tugmasi guruh chatiga sizning nomingizdan tabrik yuboradi.",
+      },
+    ],
+    cta: { label: "Profilim", href: "/profile" },
+  },
+  {
+    id: "mentor-birthdays-2026-11-30",
+    date: "2026-11-30",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "O'quvchilarning tug'ilgan kunlari",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎂",
+        title: "Tabrik ekrani va +10 coin",
+        text: "O'quvchining tug'ilgan kuni (profilidagi sana bo'yicha) bo'lsa, sizning ekraningizda ham e'lon chiqadi va «Tabriklash» tugmasi bor. Guruhda o'sha kuni dars bo'lsa — tabrik dars boshlanganda, bo'lmasa — ertalabdan. Tug'ilgan kun egasiga +10 coin beriladi, guruh chatiga e'lon tushadi, uning ekrani kun bo'yi bayramona bezatiladi.",
+      },
+    ],
+  },
+  {
     id: "student-daily-big-game-2026-11-30",
     date: "2026-11-30",
     audience: "student",

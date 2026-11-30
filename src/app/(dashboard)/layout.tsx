@@ -27,6 +27,8 @@ import { toDateKey } from "@/lib/schedule";
 import { LevelBackdrop } from "@/components/layout/level-ambience";
 import { AnnouncementModal } from "@/components/announcements/announcement-modal";
 import { ChatDock } from "@/components/chat/chat-dock";
+import { BirthdayCelebration, type BirthdayInfo } from "@/components/birthday/birthday-celebration";
+import { BIRTHDAY_COINS, todaysBirthdays } from "@/lib/birthdays";
 
 export default async function DashboardLayout({
   children,
@@ -67,6 +69,17 @@ export default async function DashboardLayout({
   const gamification = settings.gamification.enabled;
   const promos = session.role === "mentor" ? await Promo.countDocuments({ status: "pending" }).catch(() => 0) : 0;
   const badges = { orders, homework, quests, chat, promos };
+  // Tug'ilgan kun: egasining ekrani kun bo'yi bezatiladi; guruhdoshlar va ustozga — tabrik (dars bo'lsa — dars paytidan)
+  const birthdays = await todaysBirthdays().catch(() => []);
+  const myBirthday = session.role === "student" ? birthdays.find((p) => p.id === session.userId) : undefined;
+  const birthday: BirthdayInfo = {
+    dateKey: toDateKey(),
+    me: myBirthday ? { name: myBirthday.name } : null,
+    mates: birthdays
+      .filter((p) => p.open && p.id !== session.userId && (session.role === "mentor" || (p.groupId !== null && p.groupId === session.groupId)))
+      .map((p) => ({ id: p.id, name: p.name, groupName: session.role === "mentor" ? p.groupName : "" })),
+    coins: BIRTHDAY_COINS,
+  };
   // Bezaklar: o'quvchi profilida effektlarni o'chirgan bo'lsa — ko'rsatilmaydi
   const effectsOn = session.role !== "student" || me?.celebrationsEnabled !== false;
   const ambience = effectsOn ? resolveAmbience(settings.ambience, toDateKey()) : null;
@@ -84,6 +97,8 @@ export default async function DashboardLayout({
           LOKAL TEST BAZASI — bu yerdagi o&apos;zgarishlar itxiva.uz saytiga ta&apos;sir qilmaydi
         </div>
       )}
+
+      {(birthday.me || birthday.mates.length > 0) && <BirthdayCelebration info={birthday} />}
 
       {/* Sticky Top Header */}
       <Header user={session} balance={balance} ambience={ambience ?? undefined} level={studentLevel} />

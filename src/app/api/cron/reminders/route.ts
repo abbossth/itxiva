@@ -7,6 +7,7 @@ import { finishStaleLiveGames } from "@/lib/live-game/finish";
 import { expireStudentLobbies } from "@/lib/live-game/student-games";
 import { applyGamificationFixes } from "@/lib/gamification-fixes";
 import { openDailyGame } from "@/lib/live-game/daily";
+import { celebrateBirthdays } from "@/lib/birthdays";
 import { connectToDatabase } from "@/lib/db/connect";
 import { applyLessonDateFixes } from "@/lib/lesson-plan-fixes";
 import { autoPublishTodayLessons } from "@/lib/auto-publish";
@@ -45,6 +46,11 @@ export async function GET(req: NextRequest) {
       console.error("Daily live game error:", error);
       return null;
     });
+    // Tug'ilgan kunlar: +10 coin va guruh chatiga e'lon (dars bo'lsa — dars boshlanganda), yiliga bir marta
+    const birthdays = await celebrateBirthdays().catch((error) => {
+      console.error("Birthday cron error:", error);
+      return null;
+    });
     // Bir martalik: jarimada olingan XP qaytariladi, qaytarilgan jarimalar sanoqdan chiqadi
     const gamificationFixes = await applyGamificationFixes().catch((error) => {
       console.error("Gamification fix error:", error);
@@ -60,7 +66,7 @@ export async function GET(req: NextRequest) {
       console.error("Auto publish error:", error);
       return null;
     });
-    return NextResponse.json({ ok: true, lessons, closedSessions, homeworkPenalties, liveGames, studentLobbies, dailyGame, gamificationFixes, lessonDateFix, autoPublished });
+    return NextResponse.json({ ok: true, lessons, closedSessions, homeworkPenalties, liveGames, studentLobbies, dailyGame, birthdays, gamificationFixes, lessonDateFix, autoPublished });
   } catch (error) {
     console.error("Reminder cron error:", error);
     return NextResponse.json({ ok: false }, { status: 500 });
