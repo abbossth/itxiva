@@ -50,7 +50,7 @@ function ArenaVoteHost({ gameId, vote, final, actions }: { gameId: string; vote:
     if (busy) return;
     setBusy(true);
     try {
-      await resolveArenaVoteAction(gameId);
+      await resolveArenaVoteAction(gameId, vote.stage);
     } catch {
       // Keyingi yangilanishda proyektor o'zi qayta urinadi
     } finally {

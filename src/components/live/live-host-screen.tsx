@@ -180,20 +180,23 @@ export function LiveHostScreen({ initial }: { initial: LiveHostState }) {
   const arenaEndsAt = useRef<{ round: number; at: number } | null>(null);
   const arenaDecidedAt = useRef<{ round: number; at: number } | null>(null);
   // Xarita uchun ovoz: vaqt tugaganda yoki hamma ovoz berganda (1,5 s dan keyin) — xarita tanlanadi, jang boshlanadi
-  const voteResolving = useRef<number | null>(null);
+  // Ikki bosqich (to'plam, keyin xarita) — har biri alohida, faqat o'z bosqichini yopadi
+  const voteResolving = useRef<string | null>(null);
   useEffect(() => {
     const v = state.arena?.vote;
     const round = state.arena?.round;
-    if (state.status !== "arena" || !v || typeof round !== "number" || voteResolving.current === round) return;
+    if (state.status !== "arena" || !v || typeof round !== "number") return;
+    const key = `${round}:${v.stage}`;
+    if (voteResolving.current === key) return;
     const everyone = v.total > 0 && v.voted >= v.total;
     const wait = everyone ? 1500 : v.endsInMs + 300;
     const t = setTimeout(() => {
-      voteResolving.current = round;
-      void resolveArenaVoteAction(state.id).then(
+      voteResolving.current = key;
+      void resolveArenaVoteAction(state.id, v.stage).then(
         () => refresh(),
         () => {
           // Tarmoq xatosi: keyingi yangilanishda qayta urinadi
-          if (voteResolving.current === round) voteResolving.current = null;
+          if (voteResolving.current === key) voteResolving.current = null;
         }
       );
     }, wait);

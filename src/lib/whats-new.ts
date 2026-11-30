@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-arena-map-stage-fix-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Tuzatildi",
+    title: "Kiber arena: xarita tanlash endi o'tib ketmaydi 🗺️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🗺️",
+        title: "Ikkala tanlov ham ishlaydi",
+        text: "To'plam tanlangandan keyin xarita ba'zan o'zi tasodifiy tanlanib, jang darhol boshlanib ketardi. Endi to'plamdan keyin albatta xarita tanlash chiqadi: eng ko'p ovoz olgan to'plam ichidan xaritani o'zingiz tanlaysiz. Ikkala bosqich ustoz ekranida ham ko'rinadi.",
+      },
+    ],
+  },
+  {
     id: "student-live-lighter-big-games-2026-11-30",
     date: "2026-11-30",
     audience: "student",

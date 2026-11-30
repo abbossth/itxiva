@@ -364,6 +364,32 @@ describe("xarita uchun ovoz berish", () => {
   });
 });
 
+describe("ikki bosqichli ovoz: to'plam yopilgach xarita ovozi o'tib ketmaydi", () => {
+  it("to'plamni bir vaqtda bir necha tomon yopsa ham xarita bosqichi ochiq qoladi", async () => {
+    const { mentor, ali, vali, id } = await seed();
+    as(mentor);
+    await live.startLiveQuestionAction(id);
+    // Proyektor taymeri, o'quvchi so'rovi va qayta bosish — hammasi "to'plam" bosqichini yopmoqchi
+    tick((PACK_VOTE_S + 1) * 1000);
+    expect((await live.resolveArenaVoteAction(id, "pack")).success).toBe(true);
+    expect((await live.resolveArenaVoteAction(id, "pack")).success).toBe(true);
+    for (const u of [ali, vali]) {
+      as(u);
+      await live.getLivePlayerStateAction(id);
+    }
+    const g = (await LiveGame.findById(id).lean())!;
+    expect(g.arena?.pack).toBeTruthy();
+    expect(g.arena?.map ?? null).toBe(null);
+    as(ali);
+    const st = await live.getLivePlayerStateAction(id);
+    expect(st.success && st.data.arena?.vote).toMatchObject({ stage: "map" });
+    // Proyektor ham ikkinchi bosqichni ko'radi
+    as(mentor);
+    const h = await live.getLiveHostStateAction(id);
+    expect(h.success && h.data.arena?.vote).toMatchObject({ stage: "map", pack: g.arena?.pack });
+  });
+});
+
 describe("ovoz proyektorsiz ham hal bo'ladi (qotib qolmaydi)", () => {
   it("vaqt tugagach o'quvchining navbatdagi so'rovi jangni boshlaydi", async () => {
     const { mentor, ali, id } = await seed();

@@ -687,11 +687,34 @@ async function startArena(gameId: mongoose.Types.ObjectId, round: number, second
  * Ovoz bosqichi tugadi (yoki hamma ovoz berdi). 1-bosqich: to'plam tanlanadi va xarita uchun ovoz boshlanadi.
  * 2-bosqich: shu to'plamdan xarita tanlanadi, o'yinchilar joylashtiriladi, jang boshlanadi.
  */
-async function resolveArenaVote(gameId: mongoose.Types.ObjectId | string): Promise<boolean> {
+type VoteStage = "pack" | "map";
+const voteStageOf = (a: { pack?: string | null } | null | undefined): VoteStage => (isPackId(a?.pack) ? "map" : "pack");
+
+/**
+ * `stage` — chaqiruvchi qaysi bosqichni yopmoqchi (u ko'rgan holat bo'yicha). Bazadagi bosqich boshqa bo'lsa
+ * (kimdir allaqachon to'plamni yopib, xarita ovozi boshlangan) — hech narsa qilinmaydi: aks holda bir vaqtda kelgan
+ * ikkinchi chaqiruv xarita ovozini ovozsiz yopib, xaritani tasodifiy tanlab yuborardi. `force` — ustoz tugmasi
+ * (vaqtni kutmaydi); aks holda bosqich vaqti tugagan yoki hamma ovoz bergan bo'lishi shart (bazadan qayta tekshiriladi).
+ */
+const voteTries = new Map<string, number>();
+async function resolveArenaVote(gameId: mongoose.Types.ObjectId | string, stage: VoteStage, force = false): Promise<boolean> {
+  // Ko'p o'quvchi bir vaqtda "vaqt tugadi" deb ko'rsa — bazaga bittasi boradi (bu server nusxasida)
+  const key = `${gameId}:${stage}`;
+  const last = voteTries.get(key) ?? 0;
+  if (!force && Date.now() - last < 700) return false;
+  voteTries.set(key, Date.now());
+  if (voteTries.size > 500) voteTries.clear();
   const game = await LiveGame.findById(gameId).select("status arena").lean();
   const a = game?.arena;
   if (!game || game.status !== "arena" || !a || !a.voteEndsAt || a.map || typeof a.round !== "number") return false;
+  if (voteStageOf(a) !== stage) return false;
   const votes = await LiveGamePlayer.find({ gameId: game._id, "arenaVote.round": a.round }).select("arenaVote").lean();
+  if (!force && Date.now() < new Date(a.voteEndsAt).getTime()) {
+    const total = await LiveGamePlayer.countDocuments({ gameId: game._id });
+    const packNow = packById(a.pack);
+    const done = votes.filter((v) => (packNow ? isMapId(v.arenaVote?.map) && packNow.maps.includes(v.arenaVote.map) : isPackId(v.arenaVote?.pack))).length;
+    if (total === 0 || done < total) return false;
+  }
   if (!isPackId(a.pack)) {
     const pack = pickPack(votes.map((v) => v.arenaVote?.pack));
     const res = await LiveGame.updateOne(
@@ -712,7 +735,7 @@ async function resolveArenaVote(gameId: mongoose.Types.ObjectId | string): Promi
   const endsAt = new Date(startedAt.getTime() + (a.seconds || PVP_SECONDS) * 1000);
   // Bir marta: parallel chaqiruvlardan faqat bittasi
   const res = await LiveGame.updateOne(
-    { _id: game._id, status: "arena", "arena.round": a.round, "arena.voteEndsAt": { $ne: null } },
+    { _id: game._id, status: "arena", "arena.round": a.round, "arena.voteEndsAt": { $ne: null }, "arena.pack": a.pack },
     { $set: { "arena.map": map, "arena.voteEndsAt": null, "arena.startedAt": startedAt, "arena.endsAt": endsAt } }
   );
   if (res.modifiedCount === 0) return false;
@@ -743,12 +766,16 @@ function voteDue(game: Pick<ILiveGame, "status" | "arena">, players: { arenaVote
 }
 
 /** Proyektor: ovoz vaqti tugaganda yoki hamma ovoz berganda (yoki ustoz "Hozir boshlash" bosganda) */
-export async function resolveArenaVoteAction(gameId: string): Promise<Result<{ resolved: boolean }>> {
+export async function resolveArenaVoteAction(gameId: string, stage?: VoteStage): Promise<Result<{ resolved: boolean }>> {
   try {
     await requireMentor();
     if (!mongoose.isValidObjectId(gameId)) return fail("O'yin topilmadi");
     await connectDB();
-    return { success: true, data: { resolved: await resolveArenaVote(gameId) } };
+    // Bosqich aytilmasa (eski ekran) — bazadagi joriy bosqich
+    let st: VoteStage | undefined = stage === "pack" || stage === "map" ? stage : undefined;
+    if (!st) st = voteStageOf((await LiveGame.findById(gameId).select("arena.pack").lean())?.arena);
+    invalidateLiveSnapshot(gameId);
+    return { success: true, data: { resolved: await resolveArenaVote(gameId, st, true) } };
   } catch (err) {
     return errorOf(err, "Xaritani tanlab bo'lmadi");
   }
@@ -1481,7 +1508,7 @@ export async function getLiveHostStateAction(gameId: string): Promise<Result<Liv
       Group.findById(game.groupId).select("name").lean(),
     ]);
     let players = firstPlayers;
-    if (voteDue(game, players) && (await resolveArenaVote(game._id))) {
+    if (voteDue(game, players) && (await resolveArenaVote(game._id, voteStageOf(game.arena)))) {
       invalidateLiveSnapshot(gameId);
       game = (await LiveGame.findById(gameId).lean()) ?? game;
       players = await LiveGamePlayer.find({ gameId: game._id }).lean<(ILiveGamePlayer & { _id: mongoose.Types.ObjectId })[]>();
@@ -2078,7 +2105,7 @@ export async function getLivePlayerStateAction(gameId: string): Promise<Result<L
     if (!snap || !(await mayPlay(snap.game, user.groupId))) return fail("O'yin topilmadi");
     // Xarita uchun ovoz vaqti tugagan (yoki hamma ovoz bergan) — jang shu so'rovda boshlanadi
     if (voteDue(snap.game, snap.players)) {
-      await resolveArenaVote(gameId);
+      await resolveArenaVote(gameId, voteStageOf(snap.game.arena));
       invalidateLiveSnapshot(gameId);
       snap = (await liveSnapshot(gameId)) ?? snap;
     }
@@ -2729,7 +2756,7 @@ export async function driveLiveGamesAction(key: string): Promise<number> {
       const snap = await liveSnapshot(String(g._id));
       if (!snap) continue;
       if (voteDue(snap.game, snap.players)) {
-        if (await resolveArenaVote(g._id)) invalidateLiveSnapshot(String(g._id));
+        if (await resolveArenaVote(g._id, voteStageOf(snap.game.arena))) invalidateLiveSnapshot(String(g._id));
         continue;
       }
       await autopilot(snap);
