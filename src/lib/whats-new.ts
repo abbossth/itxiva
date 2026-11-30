@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-lobby-throw-natural-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Yangilandi",
+    title: "Kutish zalida ko'tarib otish endi tabiiyroq 💪",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "💪",
+        title: "Haqiqiy kuch bilan",
+        text: "Endi qo'shningiz yoniga yurib boradi, cho'kkalab sizni boshi uzra ko'taradi, og'irlikdan qaltiraydi, orqaga siltanib ekranga otadi. Siz oynaga urilib yassilanasiz, sirpanib yerga tushasiz, bir sakrab o'zingizni o'nglaysiz. Ikkalangiz bir-biringizga bog'langan holda harakatlanasiz.",
+      },
+    ],
+  },
+  {
     id: "student-live-faster-2026-11-30",
     date: "2026-11-30",
     audience: "student",

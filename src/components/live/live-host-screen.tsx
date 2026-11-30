@@ -32,6 +32,7 @@ import { liveMusic } from "@/lib/live-game/music";
 import { LiveLeaderboard } from "./live-leaderboard";
 import { LivePodium } from "./live-podium";
 import { PushCrack } from "./push-crack";
+import { playThrow } from "./push-throw";
 import { BackgroundTrack, MUSIC_TRACKS, setMusicChoice, setMusicVolume, useMusicChoice, useMusicVolume, type MusicChoice } from "./live-track";
 import { MinigameHost } from "./live-minigame";
 import { ArenaHost } from "./arena/arena-screens";
@@ -673,8 +674,9 @@ function LobbyCrowd({ state }: { state: LiveHostState }) {
       style={{ width: size * 1.15, animationDelay: `${Math.min(i, 10) * 40}ms`, zIndex: p.pushedBy ? 60 : p.push ? 40 : undefined, ["--hit-s" as string]: 1.35 }}
     >
       {/* Itarish hazili: itaruvchi tashlanadi, itarilgan uchib gandiraklaydi */}
-      <div
+      <PushActor
         key={`p${p.push?.at ?? 0}-${p.pushedBy?.at ?? 0}`}
+        p={p}
         className={cn(
           "relative z-[1]",
           p.pushedBy ? (p.pushedBy.dir === "left" ? "pushed-l" : "pushed-r") : p.push ? (p.push.dir === "left" ? "push-l" : "push-r") : undefined
@@ -687,7 +689,7 @@ function LobbyCrowd({ state }: { state: LiveHostState }) {
             <span className="push-dust" />
           </>
         )}
-      </div>
+      </PushActor>
       <span className="-mt-1 max-w-full truncate rounded-xl bg-white px-2 py-0.5 text-xs font-black text-slate-900 shadow-lg sm:text-sm">{p.name.split(" ")[0]}</span>
     </div>
   );
@@ -1213,6 +1215,35 @@ function SoundMenu({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Kutish zali: ko'tarib otishda itaruvchi va otilgan personaj haqiqiy masofa bo'yicha birga harakatlanadi */
+function PushActor({ p, className, children }: { p: LiveHostState["players"][number]; className?: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const run = p.push ? `p${p.push.at}` : p.pushedBy ? `v${p.pushedBy.at}` : "";
+  useEffect(() => {
+    const el = ref.current;
+    if (!run || !el) return;
+    if (p.push) {
+      const victim = document.querySelector<HTMLElement>(`[data-pid="${CSS.escape(p.push.to)}"]`);
+      return playThrow(el, victim, p.push.dir);
+    }
+    // Otuvchi ko'rinmasa (boshqa jamoa qatori va h.k.) — otilgan o'zi harakatlanadi
+    let stop: (() => void) | null = null;
+    const id = requestAnimationFrame(() => {
+      if (!el.classList.contains("pt-js") && p.pushedBy) stop = playThrow(null, el, p.pushedBy.dir === "left" ? "left" : "right");
+    });
+    return () => {
+      cancelAnimationFrame(id);
+      stop?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run]);
+  return (
+    <div ref={ref} data-pid={p.id} className={className}>
+      {children}
     </div>
   );
 }
