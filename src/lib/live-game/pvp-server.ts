@@ -39,6 +39,10 @@ import {
   SPAWN_SHIELD_MS,
   TEAM_WIN_BONUS,
   freeSpot,
+  livingTeams,
+  teamPickupWave,
+  teamStartPickups,
+  TEAM_PICKUP_EVERY_MS,
   pvpBonus,
   pvpLoadout,
   pvpStandings,
@@ -171,14 +175,16 @@ export async function setupPvp(gameId: Id, startedAt: Date, teams = false, mapId
       })
     );
   }
-  // Boshida uchta sovg'a: markazda va yon tomonlarda
+  // Boshida: individualda — markazda va yon tomonlarda uchta sovg'a; jamoaviyda — har jamoa uyiga qalqon va jon
   const [c, l, r] = map.pickups;
-  const pickups: ILiveArenaPickup[] = [
-    { id: 1, kind: "triple", x: c.x, y: c.y },
-    { id: 2, kind: "shield", x: l.x, y: l.y },
-    { id: 3, kind: "speed", x: r.x, y: r.y },
-  ];
-  await LiveGame.updateOne({ _id: gameId }, { $set: { "arena.pickups": pickups, "arena.seq": pickups.length, "arena.nextPickupAt": start + PICKUP_EVERY_MS, "arena.feed": [] } });
+  const pickups: ILiveArenaPickup[] = teams
+    ? teamStartPickups([...teamIndex.keys()].sort((a, b) => a - b), map).map((p, i) => ({ id: i + 1, ...p }))
+    : [
+        { id: 1, kind: "triple", x: c.x, y: c.y },
+        { id: 2, kind: "shield", x: l.x, y: l.y },
+        { id: 3, kind: "speed", x: r.x, y: r.y },
+      ];
+  await LiveGame.updateOne({ _id: gameId }, { $set: { "arena.pickups": pickups, "arena.seq": pickups.length, "arena.nextPickupAt": start + (teams ? TEAM_PICKUP_EVERY_MS : PICKUP_EVERY_MS), "arena.feed": [] } });
   invalidatePvp(gameId);
 }
 
@@ -567,7 +573,19 @@ export async function pvpTick(game: CachedGame, studentId: Id, input: PvpTickInp
 
     // ---- Yangi sovg'a ----
     const pickups = a.pickups ?? [];
-    if (now >= (a.nextPickupAt ?? 0) && pickups.length < MAX_PICKUPS) {
+    const teamsAlive = livingTeams(players.map((p) => ({ team: p.arena?.team, out: p.arena?.out })));
+    if (teamsAlive.length >= 2 && now >= (a.nextPickupAt ?? 0)) {
+      // Jamoaviy: har jamoa uyiga bir xil sovg'a
+      const wave = teamPickupWave(pickups, teamsAlive, Math.random, map);
+      await LiveGame.updateOne(
+        { _id: game._id, "arena.nextPickupAt": a.nextPickupAt ?? 0, "arena.endedAt": null },
+        {
+          $set: { "arena.nextPickupAt": now + TEAM_PICKUP_EVERY_MS },
+          $inc: { "arena.seq": wave.length },
+          $push: { "arena.pickups": { $each: wave.map((w, i) => ({ id: (a.seq ?? 0) + 1 + i, ...w })) } },
+        }
+      );
+    } else if (teamsAlive.length < 2 && now >= (a.nextPickupAt ?? 0) && pickups.length < MAX_PICKUPS) {
       const spot = freeSpot(pickups, Math.random, map);
       if (spot) {
         await LiveGame.updateOne(

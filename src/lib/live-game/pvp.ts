@@ -346,6 +346,63 @@ export function freeSpot(taken: { x: number; y: number }[], rng: () => number = 
   return free[Math.floor(rng() * free.length)];
 }
 
+// ---- Jamoaviy arenada teng imkoniyat: har jamoa bazasi yonida bir xil joylashgan "uy" sovg'alari ----
+// Har to'lqinda bitta tur tanlanadi va HAR jamoaning uyiga bittadan qo'yiladi — hech bir jamoa ustunlik olmaydi.
+
+/** Jamoa uyidagi sovg'a joylari (baza burchagidan markaz tomon, barcha burchaklarda ko'zgu kabi bir xil) */
+export function teamHomeSpots(team: number, map: ArenaMap = DEFAULT_MAP): { x: number; y: number }[] {
+  const b = map.bases[team % map.bases.length];
+  const dx = b.x < map.w / 2 ? 1 : -1;
+  const dy = b.y < map.h / 2 ? 1 : -1;
+  return [
+    [250, 90],
+    [90, 250],
+    [300, 300],
+  ].map(([ox, oy]) => {
+    const p = resolve(b.x + dx * ox, b.y + dy * oy, PICKUP_R + 18, map);
+    return { x: Math.round(p.x), y: Math.round(p.y) };
+  });
+}
+
+const near = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) < 5 && Math.abs(a.y - b.y) < 5;
+
+/** Jang boshida har jamoa uyiga: qalqon va jon (markazda — umumiy uchtalik o'q) */
+export function teamStartPickups(teams: number[], map: ArenaMap = DEFAULT_MAP): { kind: PowerKind; x: number; y: number }[] {
+  const c = map.pickups[0] ?? { x: map.w / 2, y: map.h / 2 };
+  const out: { kind: PowerKind; x: number; y: number }[] = [{ kind: "triple", x: c.x, y: c.y }];
+  for (const t of teams) {
+    const [a, b] = teamHomeSpots(t, map);
+    out.push({ kind: "shield", ...a }, { kind: "heart", ...b });
+  }
+  return out;
+}
+
+/** Keyingi to'lqin: bitta tur, har jamoa uyidagi bo'sh joyga bittadan (uyi to'la jamoaga — yo'q) */
+export function teamPickupWave(
+  taken: { x: number; y: number }[],
+  teams: number[],
+  rng: () => number = Math.random,
+  map: ArenaMap = DEFAULT_MAP
+): { kind: PowerKind; x: number; y: number }[] {
+  const kind = rollPower(rng);
+  const out: { kind: PowerKind; x: number; y: number }[] = [];
+  for (const t of teams) {
+    const spot = teamHomeSpots(t, map).find((s) => !taken.some((q) => near(q, s)));
+    if (spot) out.push({ kind, ...spot });
+  }
+  return out;
+}
+
+/** Jamoaviy jangda to'lqinlar orasidagi vaqt (har jamoaga ~8 s da bitta) */
+export const TEAM_PICKUP_EVERY_MS = PICKUP_EVERY_MS * 2;
+
+/** Hali tirik a'zosi bor jamoalar (tartiblangan) */
+export function livingTeams(players: Iterable<{ team?: number | null; out?: boolean }>): number[] {
+  const set = new Set<number>();
+  for (const p of players) if (typeof p.team === "number" && p.team >= 0 && !p.out) set.add(p.team);
+  return [...set].sort((a, b) => a - b);
+}
+
 /** Arenadagi o'rinlar: tirik qolganlar (ko'proq jon) birinchi, keyin kechroq chiqqanlar; teng bo'lsa — ko'p yiqitgan */
 export function pvpStandings<T extends { lives: number; out: boolean; outAt?: number | null; kills: number }>(rows: T[]): T[] {
   return [...rows].sort(

@@ -29,6 +29,51 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-live-mic-required-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Muhim",
+    title: "Jonli o'yinga kirish uchun mikrofon va ovozga ruxsat kerak 🎙️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎙️",
+        title: "Bir marta ruxsat bering",
+        text: "Endi jonli o'yinga kirishdan oldin «Ruxsat berish» tugmasini bosib, mikrofon va ovozga ruxsat berasiz. Bir marta ruxsat bersangiz, keyingi o'yinlarda qayta so'ralmaydi. Mikrofonni ovozli suhbatda baribir o'zingiz yoqasiz.",
+      },
+    ],
+  },
+  {
+    id: "student-arena-fair-pickups-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Yangi",
+    title: "Kiber arenada hamma jamoaga teng imkoniyat 🛡❤",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🛡",
+        title: "Har jamoa uyiga bir xil sovg'a",
+        text: "Jamoaviy jangda har jamoaning bazasi yonida boshidanoq qalqon va jon turadi. Keyin har 8 soniyada hamma jamoaning uyiga bir xil sovg'a chiqadi. Markazdagi uchtalik o'q esa umumiy: kim birinchi yetsa, o'sha oladi.",
+      },
+    ],
+  },
+  {
+    id: "mentor-live-mic-required-2026-11-30",
+    date: "2026-11-30",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "O'quvchilar jonli o'yinga mikrofon ruxsati bilan kiradi 🎙️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎙️",
+        title: "Majburiy ruxsat va teng arena",
+        text: "Jonli o'yinga kirishdan oldin o'quvchi mikrofon va ovozga ruxsat berishi shart, rad etsa yoqish yo'riqnomasi chiqadi. Qurilmasida mikrofon umuman bo'lmasa, faqat ovoz tekshiriladi. Jamoaviy Kiber arenada esa sovg'alar har jamoa bazasi yoniga bir xil chiqadi.",
+      },
+    ],
+  },
+  {
     id: "mentor-arena-revive-view-2026-11-30",
     date: "2026-11-30",
     audience: "mentor",

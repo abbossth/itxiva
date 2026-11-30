@@ -3,7 +3,7 @@
 // Qoidalar `pvp-server.ts` (HTTP yo'li) bilan bir xil: o'q tekkanini otgan aniqlaydi, jonni xona ayiradi.
 // Xabarlar ixcham (massivlar): 25 kishilik sinfda ham Wi-Fi'ni og'irlashtirmaydi.
 
-import { BULLET_RANGE, EMOTES, EMOTE_MS, BLEED_MS, DOWN_HP, regenStep, REGEN_CAP, REVIVE_DEAD_HP, REVIVE_DEAD_MS, revivableDead, HEART_HP, HIT_GRACE_MS, MAX_HP, MAX_REVIVES, REVIVE_GRACE_MS, REVIVE_HP, REVIVE_MS, REVIVE_R, ZONE_DAMAGE, hitDamage, MAX_PICKUPS, PICKUP_EVERY_MS, PICKUP_R, PLAYER_R, POWERS, ZONE_KILLER, freeSpot, mapOf, outsideZone, rollPower, sameTeam, zoneAt, zoneStep, type ArenaMap, type MapId, type PowerKind, type ZoneState } from "./pvp";
+import { BULLET_RANGE, EMOTES, EMOTE_MS, BLEED_MS, DOWN_HP, regenStep, REGEN_CAP, REVIVE_DEAD_HP, REVIVE_DEAD_MS, revivableDead, HEART_HP, HIT_GRACE_MS, MAX_HP, MAX_REVIVES, REVIVE_GRACE_MS, REVIVE_HP, REVIVE_MS, REVIVE_R, ZONE_DAMAGE, hitDamage, MAX_PICKUPS, PICKUP_EVERY_MS, PICKUP_R, PLAYER_R, POWERS, ZONE_KILLER, freeSpot, livingTeams, teamPickupWave, teamStartPickups, TEAM_PICKUP_EVERY_MS, mapOf, outsideZone, rollPower, sameTeam, zoneAt, zoneStep, type ArenaMap, type MapId, type PowerKind, type ZoneState } from "./pvp";
 import type { PvpFeedView, PvpMe, PvpPeer, PvpPickup, PvpTickInput, PvpWorld } from "./pvp-types";
 
 const POWER_LIST: PowerKind[] = ["heart", "shield", "speed", "rapid", "triple"];
@@ -108,6 +108,8 @@ export class PvpRoom {
   pickups: PvpPickup[];
   nextPickupAt: number;
   seq: number;
+  /** Jamoaviy jangda uy sovg'alari qo'yildi */
+  homeSeeded = false;
   feed: RoomFeed[] = [];
   /** Sovg'alar / lenta / ro'yxat o'zgarganda oshadi (faqat o'zgarganda yuboriladi) */
   pickupsVer = 1;
@@ -352,7 +354,18 @@ export class PvpRoom {
         if (p.lives <= 0) this.eliminate(p, now, null, null);
       }
     }
-    if (now >= this.nextPickupAt && this.pickups.length < MAX_PICKUPS) {
+    const teams = livingTeams(this.players.values());
+    if (teams.length >= 2 && !this.homeSeeded) {
+      // Jamoaviy jang: boshlang'ich sovg'alar o'rniga har jamoa uyiga qalqon va jon (markazda — umumiy)
+      this.homeSeeded = true;
+      this.pickups = teamStartPickups(teams, this.map).map((p) => ({ id: ++this.seq, ...p }));
+      this.pickupsVer++;
+      this.nextPickupAt = now + TEAM_PICKUP_EVERY_MS;
+    } else if (teams.length >= 2 && now >= this.nextPickupAt) {
+      for (const w of teamPickupWave(this.pickups, teams, this.rng, this.map)) this.pickups.push({ id: ++this.seq, ...w });
+      this.pickupsVer++;
+      this.nextPickupAt = now + TEAM_PICKUP_EVERY_MS;
+    } else if (teams.length < 2 && now >= this.nextPickupAt && this.pickups.length < MAX_PICKUPS) {
       const spot = freeSpot(this.pickups, this.rng, this.map);
       if (spot) {
         this.seq += 1;
