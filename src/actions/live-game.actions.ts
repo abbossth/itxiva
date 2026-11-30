@@ -1379,6 +1379,7 @@ export async function getLiveHostStateAction(gameId: string): Promise<Result<Liv
     await connectDB();
     let game = await LiveGame.findById(gameId).lean();
     if (!game) return fail("O'yin topilmadi");
+    if (!game.studentGame) markHostSeen(gameId);
     const [firstPlayers, group] = await Promise.all([
       LiveGamePlayer.find({ gameId: game._id }).lean<(ILiveGamePlayer & { _id: mongoose.Types.ObjectId })[]>(),
       Group.findById(game.groupId).select("name").lean(),
@@ -1979,7 +1980,8 @@ export async function getLivePlayerStateAction(gameId: string): Promise<Result<L
       snap = (await liveSnapshot(gameId)) ?? snap;
     }
     // O'quvchi o'yini: proyektor yo'q — o'yinchilar so'rovi o'yinni oldinga suradi
-    if (snap.game.studentGame && (await autopilot(snap))) snap = (await liveSnapshot(gameId)) ?? snap;
+    // Mentor o'yinida ham — agar ustoz ekrani yopilgan bo'lsa (o'yin to'xtab qolmasin)
+    if ((snap.game.studentGame || hostAway(snap.game)) && (await autopilot(snap))) snap = (await liveSnapshot(gameId)) ?? snap;
     const game = snap.game;
     const group = { name: snap.groupName };
     const players: ILiveGamePlayer[] = [...snap.players];
@@ -2489,9 +2491,34 @@ export async function getGameLooksAction(gameId: string): Promise<Result<Record<
 
 type AutoStep = "intro" | "advance" | "reveal" | "endMinigame" | "endGalaxy" | "endZone" | "endArena" | "expire";
 
+// Mentor o'yini: proyektor ekrani boshqaradi. Ekran yopilsa (ustoz chiqib ketsa, tab yashirilsa) — shuncha vaqtdan
+// keyin server o'yinni o'quvchilar so'rovlari orqali o'zi yuritadi; ustoz qaytsa, boshqaruv yana ekranga o'tadi.
+const HOST_AWAY_MS = 10_000;
+const HOST_MARK_MS = 4_000;
+const hostSeen = new Map<string, number>();
+const hostMarked = new Map<string, number>();
+
+/** Proyektor ekrani holat so'radi (xotirada darhol, bazada — 4 s da bir marta: bir necha server nusxasi uchun) */
+function markHostSeen(gameId: string) {
+  const now = Date.now();
+  hostSeen.set(gameId, now);
+  if (hostSeen.size > 500) for (const [k, v] of hostSeen) if (now - v > 60_000) hostSeen.delete(k);
+  if (now - (hostMarked.get(gameId) ?? 0) < HOST_MARK_MS) return;
+  hostMarked.set(gameId, now);
+  if (hostMarked.size > 500) hostMarked.clear();
+  void LiveGame.updateOne({ _id: gameId }, { $set: { hostSeenAt: new Date(now) } }).catch(() => {});
+}
+
+/** Mentor o'yinida proyektor ekrani yo'qmi (yopilgan yoki tab yashirin) */
+function hostAway(g: { _id: unknown; studentGame?: boolean; hostSeenAt?: Date | string | null; createdAt?: Date | string }, now = Date.now()): boolean {
+  if (g.studentGame) return false;
+  const seen = Math.max(hostSeen.get(String(g._id)) ?? 0, g.hostSeenAt ? new Date(g.hostSeenAt).getTime() : 0, g.createdAt ? new Date(g.createdAt).getTime() : 0);
+  return now - seen > HOST_AWAY_MS;
+}
+
 /** Avto-boshqaruv: hozir qanday qadam kerak (sof hisob; snapshotdan, bazaga murojaatsiz) */
 function autopilotDue(
-  g: Pick<ILiveGame, "status" | "introAt" | "fundedAt" | "price" | "needPlayers" | "autoStartMs" | "questionStartedAt" | "questions" | "index" | "mode" | "revealedAt" | "minigame" | "galaxy" | "zone" | "arena"> & { createdAt?: Date | string },
+  g: Pick<ILiveGame, "status" | "studentGame" | "introAt" | "fundedAt" | "price" | "needPlayers" | "autoStartMs" | "questionStartedAt" | "questions" | "index" | "mode" | "revealedAt" | "minigame" | "galaxy" | "zone" | "arena"> & { createdAt?: Date | string },
   players: (Pick<ILiveGamePlayer, "eliminated" | "answers" | "arena" | "team"> & { createdAt?: Date | string })[],
   now: number
 ): AutoStep | null {
@@ -2499,6 +2526,8 @@ function autopilotDue(
   switch (g.status) {
     case "lobby":
       if (g.introAt) return now >= t(g.introAt) + INTRO_MS ? "advance" : null;
+      // Mentor o'yinini faqat ustoz boshlaydi (u ketsa — o'yin boshlanmay kutadi)
+      if (!g.studentGame) return null;
       // Tayyor (coin yig'ilgan, kamida N o'yinchi): egasi yoki mentor boshlaydi; shuncha vaqt yangi o'yinchi
       // qo'shilmasa — o'zi boshlanadi. Tayyor bo'lmasa va lobby uzoq kutsa — bekor (coin qaytadi)
       if (studentGameReady(g, players.length)) {
@@ -2565,7 +2594,7 @@ const autopilotBusy = new Map<string, number>();
 /** O'quvchi o'yinini oldinga surish (holat so'rovlari ichidan). Qadam qilingan bo'lsa — true */
 async function autopilot(snap: { game: ILiveGame & { _id: mongoose.Types.ObjectId; createdAt?: Date | string }; players: ILiveGamePlayer[] }): Promise<boolean> {
   const g = snap.game;
-  if (!g.studentGame || g.status === "finished") return false;
+  if ((!g.studentGame && !hostAway(g)) || g.status === "finished") return false;
   const step = autopilotDue(g, snap.players, Date.now());
   if (!step) return false;
   const id = g._id.toString();

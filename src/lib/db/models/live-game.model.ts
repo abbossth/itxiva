@@ -122,6 +122,8 @@ export interface ILiveGameData {
   grade?: number | null;
   /** Barcha sinflar uchun o'yin: istalgan guruh o'quvchisi qo'shiladi, har biriga o'z sinfining savollari */
   allGrades?: boolean;
+  /** Mentor (proyektor) ekrani oxirgi marta qachon holat so'radi — ekran yopilsa o'yinni server o'zi yuritadi */
+  hostSeenAt?: Date | string | null;
   /** allGrades: sinf → savollar (game.questions bilan bir xil uzunlik va vaqt; sinfi yo'q bo'lsa — game.questions) */
   gradeQuestions?: { grade: number; questions: ILiveQuestion[] }[];
   /** O'yin narxi (coin) — qatnashchilar birgalikda yig'adi; paid — hozircha yig'ilgani */
@@ -279,6 +281,7 @@ const LiveGameSchema = new Schema<ILiveGame>(
     creatorName: { type: String, default: "" },
     grade: { type: Number, default: null },
     allGrades: { type: Boolean, default: false },
+    hostSeenAt: { type: Date, default: null },
     gradeQuestions: {
       type: [new Schema({ grade: { type: Number, required: true }, questions: { type: [LiveQuestionSchema], default: [] } }, { _id: false })],
       default: [],

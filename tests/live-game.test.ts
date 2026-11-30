@@ -332,3 +332,51 @@ describe("o'yin jarayoni", () => {
     expect((await LiveGame.findById(lobby).lean())?.status).toBe("lobby");
   });
 });
+
+describe("ustoz ekrani yopilsa", () => {
+  it("mentor o'yini to'xtab qolmaydi: ekran 10 s ko'rinmasa server o'zi natija ochadi, keyingi savolga o'tadi va yakunlaydi", async () => {
+    const { gid, mentor, ali, vali } = await seed();
+    as(mentor);
+    const res = await live.createLiveGameAction({ groupId: gid, mode: "classic", source: "all", count: 5, minigames: false });
+    if (!res.success) throw new Error(res.error);
+    const id = res.data.gameId;
+    for (const s of [ali, vali]) {
+      as(s);
+      await live.joinLiveGameAction(id);
+    }
+    const poll = async () => {
+      as(ali);
+      return (await live.getLivePlayerStateAction(id)) as { success: true; data: { status: string; index: number } };
+    };
+    as(mentor);
+    await live.startLiveQuestionAction(id);
+    await live.getLiveHostStateAction(id); // ekran ochiq
+
+    // ekran ochiq: vaqt tugasa ham o'yinni ekran boshqaradi (server aralashmaydi)
+    tick(8000);
+    expect((await poll()).data).toMatchObject({ status: "question", index: 0 });
+    as(mentor);
+    await live.getLiveHostStateAction(id);
+    tick(5000);
+    expect((await poll()).data.status).toBe("question");
+
+    // ustoz chiqib ketdi — 10 s dan keyin server o'zi yuritadi
+    tick(11_000);
+    expect((await poll()).data.status).toBe("reveal");
+    tick(11_000);
+    expect((await poll()).data).toMatchObject({ status: "question", index: 1 });
+    for (let i = 0; i < 30 && (await poll()).data.status !== "finished"; i++) tick(15_000);
+    expect((await poll()).data.status).toBe("finished");
+  });
+
+  it("boshlanmagan mentor o'yini ustozsiz o'zi boshlanmaydi", async () => {
+    const { gid, mentor, ali } = await seed();
+    const id = await create(gid, mentor, "classic");
+    as(ali);
+    await live.joinLiveGameAction(id);
+    tick(10 * 60_000);
+    as(ali);
+    const st = (await live.getLivePlayerStateAction(id)) as { success: true; data: { status: string } };
+    expect(st.data.status).toBe("lobby");
+  });
+});

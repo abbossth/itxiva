@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-live-continues-2026-11-30",
+    date: "2026-11-30",
+    audience: "mentor",
+    badge: "Yangilandi",
+    title: "Jonli o'yin ustozsiz ham davom etadi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🛰️",
+        title: "Ekranni yopsangiz ham o'yin to'xtamaydi",
+        text: "Boshlangan jonli o'yindan chiqib ketsangiz (sahifani yopsangiz yoki boshqa tabga o'tsangiz), 10 soniyadan keyin server o'yinni o'zi yuritadi: vaqt tugasa natija ochiladi, keyingi savol, mini o'yin va jang o'tadi, oxirida g'oliblarga sovrin beriladi. Qaytsangiz, boshqaruv yana sizda. Boshlanmagan o'yin esa siz «Boshlash»ni bosmaguningizcha kutadi. O'quvchilar ochgan o'yinlar avvalgidek o'zi yuradi.",
+      },
+    ],
+  },
+  {
     id: "student-all-grades-game-2026-11-30",
     date: "2026-11-30",
     audience: "student",
