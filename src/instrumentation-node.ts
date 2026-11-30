@@ -5,7 +5,12 @@ import { randomUUID } from "node:crypto";
 // Kalit — shu jarayonning ichida: server action'ni brauzerdan chaqirib bo'lmaydi.
 
 const TICK_MS = 2000;
-const g = globalThis as { __itxivaLiveDriverKey?: string; __itxivaLiveDriver?: ReturnType<typeof setInterval> };
+const g = globalThis as {
+  __itxivaLiveDriverKey?: string;
+  __itxivaLiveDriver?: ReturnType<typeof setInterval>;
+  /** Sog'liq sahifasi uchun: oxirgi tekshiruv vaqti, davomiyligi va faol o'yinlar soni */
+  __itxivaLiveDriverStat?: { at: number; ms: number; active: number };
+};
 
 // Faqat production serverda (mahalliy `next dev` ham production bazasiga ulanadi — u yerdagi o'yinlarga aralashmasin)
 const enabled = process.env.NODE_ENV === "production" && process.env.LIVE_DRIVER !== "off" && !process.env.VITEST;
@@ -23,8 +28,10 @@ if (enabled && !g.__itxivaLiveDriver) {
     }
     running = true;
     try {
+      const t0 = Date.now();
       const { driveLiveGamesAction } = await import("@/actions/live-game.actions");
       const active = await driveLiveGamesAction(g.__itxivaLiveDriverKey!);
+      g.__itxivaLiveDriverStat = { at: Date.now(), ms: Date.now() - t0, active };
       if (active === 0) idle = 4;
     } catch (error) {
       console.error("Live driver tick error:", error);

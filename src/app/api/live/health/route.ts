@@ -1,0 +1,31 @@
+import os from "node:os";
+import { NextResponse } from "next/server";
+import { requestStats } from "@/lib/live-game/diag";
+import { snapshotStats } from "@/lib/live-game/live-cache";
+
+// Ochiq sog'liq ko'rsatkichlari (faqat raqamlar, hech qanday foydalanuvchi ma'lumoti yo'q): qaysi server nusxasi,
+// band-bo'shligi, xotira, o'yin yurituvchisi ishlayaptimi. Jonli o'yin qotishini tashqaridan tekshirish uchun.
+export const dynamic = "force-dynamic";
+
+export function GET() {
+  const g = globalThis as { __itxivaLiveDriverStat?: { at: number; ms: number; active: number } };
+  const d = g.__itxivaLiveDriverStat;
+  const since = Date.now() - 60_000;
+  const snaps = snapshotStats().filter((s) => s.at >= since);
+  const ms = snaps.map((s) => s.ms).sort((a, b) => a - b);
+  return NextResponse.json(
+    {
+      instance: os.hostname().slice(-4),
+      build: (process.env.GIT_SHA ?? "dev").slice(0, 7),
+      uptimeMin: Math.round(process.uptime() / 60),
+      loadAvg: os.loadavg().map((x) => +x.toFixed(2)),
+      cpus: os.cpus().length,
+      memFreeMb: Math.round(os.freemem() / 1048576),
+      rssMb: Math.round(process.memoryUsage().rss / 1048576),
+      driver: d ? { lastTickAgoS: Math.round((Date.now() - d.at) / 1000), tickMs: d.ms, activeGames: d.active } : null,
+      snapshots: { loadsPerMin: ms.length, p50: ms[Math.floor(ms.length / 2)] ?? 0, max: ms[ms.length - 1] ?? 0, maxPlayers: Math.max(0, ...snaps.map((s) => s.players)) },
+      ...requestStats(),
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}
