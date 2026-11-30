@@ -338,5 +338,7 @@ LiveGameSchema.index({ mentorId: 1, createdAt: -1 });
 // O'quvchi o'yinlari: sinf bo'yicha faol o'yinlar va mentor kuzatuvi
 LiveGameSchema.index({ grade: 1, status: 1 }, { partialFilterExpression: { studentGame: true } });
 LiveGameSchema.index({ studentGame: 1, createdAt: -1 });
+// Fondagi yurituvchi (har 2–10 s) va faol o'yinni qidirish: tugamagan, yaqinda ochilgan o'yinlar
+LiveGameSchema.index({ status: 1, createdAt: -1 });
 
 export const LiveGame: Model<ILiveGame> = mongoose.models.LiveGame || mongoose.model<ILiveGame>("LiveGame", LiveGameSchema);

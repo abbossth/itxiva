@@ -49,6 +49,8 @@ const securityHeaders = [
 const buildId = process.env.GIT_SHA ?? process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.VERCEL_DEPLOYMENT_ID ?? "dev";
 
 const nextConfig: NextConfig = {
+  // "x-powered-by: Next.js" sarlavhasi yuborilmaydi (texnologiyani oshkor qilmaslik)
+  poweredByHeader: false,
   // Docker image uchun: faqat kerakli fayllar bilan mustaqil server (.next/standalone)
   output: "standalone",
   env: { NEXT_PUBLIC_BUILD_ID: buildId },

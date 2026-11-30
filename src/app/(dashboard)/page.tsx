@@ -10,6 +10,7 @@ import { PromoBoard } from "@/components/promo/promo-board";
 import { DailyGameCard } from "@/components/live/daily-game-card";
 import { todaysDailyGame } from "@/lib/live-game/daily";
 import { BirthdaysCard } from "@/components/birthday/birthdays-card";
+import { InstallAppCard } from "@/components/pwa/install-app-card";
 import { monthBirthdays, todaysBirthdays } from "@/lib/birthdays";
 import { MonthBirthdaysCard } from "@/components/birthday/month-birthdays-card";
 import { toDateKey } from "@/lib/schedule";
@@ -58,6 +59,7 @@ export default async function DashboardPage() {
       promos={
         <>
           <BirthdaysCard people={birthdayPeople} />
+          <InstallAppCard />
           <DailyGameCard game={dailyInfo} />
           <PromoBoard promos={promos} role="student" />
         </>

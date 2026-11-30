@@ -29,6 +29,28 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-install-app-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Yangi",
+    title: "ITXiva'ni telefoningizga ilova qilib o'rnating 📱",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📲",
+        title: "Bosh ekranda — ilovadek",
+        text: "Android (Chrome): yuqoridagi ⋮ menyu → «Ilovani o'rnatish» (yoki bosh sahifadagi «Ilovani o'rnatish» tugmasi). iPhone (Safari): pastdagi «Ulashish» ⬆️ → «Bosh ekranga qo'shish». Shundan so'ng ITXiva telefoningizda alohida ilova bo'lib, to'liq ekranda ochiladi va bildirishnomalar keladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🎤",
+        title: "Mikrofon va ovozga ruxsat bering",
+        text: "Bosh sahifadagi «Mikrofon va ovozni tekshirish» tugmasini bir marta bosing va «Ruxsat berish»ni tanlang — jonli o'yindagi ovozli suhbat darhol ishlaydi. Qisqa ovoz eshitilmasa, telefon ovozini oshiring. Tasodifan taqiqlab qo'ysangiz: 🔒 belgisi → «Mikrofon» → «Ruxsat berish».",
+      },
+    ],
+    cta: { label: "Bosh sahifa", href: "/" },
+  },
+  {
     id: "student-live-own-screen-2026-11-30",
     date: "2026-11-30",
     audience: "student",
