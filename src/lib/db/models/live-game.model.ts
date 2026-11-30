@@ -120,6 +120,10 @@ export interface ILiveGameData {
   creatorName?: string;
   /** Butun sinf uchun o'yin (masalan, 8): shu sinfdagi barcha guruhlar qo'shila oladi; null — faqat guruh */
   grade?: number | null;
+  /** Barcha sinflar uchun o'yin: istalgan guruh o'quvchisi qo'shiladi, har biriga o'z sinfining savollari */
+  allGrades?: boolean;
+  /** allGrades: sinf → savollar (game.questions bilan bir xil uzunlik va vaqt; sinfi yo'q bo'lsa — game.questions) */
+  gradeQuestions?: { grade: number; questions: ILiveQuestion[] }[];
   /** O'yin narxi (coin) — qatnashchilar birgalikda yig'adi; paid — hozircha yig'ilgani */
   price?: number;
   paid?: number;
@@ -274,6 +278,11 @@ const LiveGameSchema = new Schema<ILiveGame>(
     creatorId: { type: Schema.Types.ObjectId, ref: "User", default: null },
     creatorName: { type: String, default: "" },
     grade: { type: Number, default: null },
+    allGrades: { type: Boolean, default: false },
+    gradeQuestions: {
+      type: [new Schema({ grade: { type: Number, required: true }, questions: { type: [LiveQuestionSchema], default: [] } }, { _id: false })],
+      default: [],
+    },
     price: { type: Number, default: 0 },
     paid: { type: Number, default: 0 },
     contributions: {

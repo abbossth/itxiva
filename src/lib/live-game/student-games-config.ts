@@ -123,7 +123,11 @@ const isoOrNull = (v: unknown): string | null => {
   return Number.isFinite(t) ? new Date(t).toISOString() : null;
 };
 
-export type StudentGameAudience = "group" | "grade";
+export type StudentGameAudience = "group" | "grade" | "all";
+
+/** Barcha sinflar o'yini: narx biroz qimmatroq, sovrin 2 barobar */
+export const ALL_GRADES_PRICE_FACTOR = 1.3;
+export const ALL_GRADES_PRIZE_FACTOR = 2;
 
 /** Hozir bepul davrmi */
 export function isFreeNow(s: StudentGamesSettings, now: number = Date.now()): boolean {
@@ -144,9 +148,9 @@ export function studentGameCost(
 ): { full: number; price: number; free: boolean } | null {
   const base = s.prices[mode];
   if (!base) return null;
-  if (audience === "grade" && !s.allowGrade) return null;
-  // Butun sinf uchun o'yin guruhnikidek narxda
-  const full = base;
+  if ((audience === "grade" || audience === "all") && !s.allowGrade) return null;
+  // Butun sinf uchun o'yin guruhnikidek narxda; barcha sinflar uchun — biroz qimmatroq
+  const full = audience === "all" ? Math.ceil(base * ALL_GRADES_PRICE_FACTOR) : base;
   if (isFreeNow(s, now)) return { full, price: 0, free: true };
   return { full, price: Math.max(MIN_DISCOUNTED_PRICE, full - s.discount), free: false };
 }
@@ -157,8 +161,9 @@ export function studentGamePrice(s: StudentGamesSettings, mode: LiveGameMode, au
 }
 
 /** O'yin hujjatiga yoziladigan sovrinlar: jamoaviyda faqat birinchisi (g'olib jamoa a'zolariga) */
-export function studentGamePrizes(s: StudentGamesSettings, mode: LiveGameMode): number[] {
-  return mode === "team" ? [s.teamPrize, 0, 0] : [...s.prizes];
+export function studentGamePrizes(s: StudentGamesSettings, mode: LiveGameMode, audience: StudentGameAudience = "group"): number[] {
+  const k = audience === "all" ? ALL_GRADES_PRIZE_FACTOR : 1;
+  return (mode === "team" ? [s.teamPrize, 0, 0] : [...s.prizes]).map((p) => p * k);
 }
 
 /** Savollar soni tanlovi */

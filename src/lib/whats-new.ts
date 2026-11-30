@@ -29,6 +29,28 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-all-grades-game-2026-11-30",
+    date: "2026-11-30",
+    audience: "student",
+    badge: "Yangi",
+    title: "Barcha sinflar uchun bitta o'yin!",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🌍",
+        title: "8, 9, 10-sinflar — bitta o'yinda",
+        text: "«Jonli o'yinlar»da o'yin ochayotganda «Kimlar uchun» bo'limida endi uchta tanlov bor: butun sinfingiz (sukut bo'yicha), guruhingiz yoki «Barcha sinflar». Barcha sinflar o'yinida hamma birga o'ynaydi, lekin har kimga o'z sinfining savollari tushadi — hech kim noqulay ahvolda qolmaydi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🏆",
+        title: "Sovrin 2 barobar",
+        text: "Barcha sinflar o'yini biroz qimmatroq, lekin g'oliblar sovrini 2 barobar ko'p! Coinni hamma birgalikda yig'adi — do'stlaringizni boshqa sinflardan ham chaqiring.",
+      },
+    ],
+    cta: { label: "O'yin ochish", href: "/live" },
+  },
+  {
     id: "student-coin-rules-2026-11-30",
     date: "2026-11-30",
     audience: "student",
@@ -85,6 +107,12 @@ export const NEWS: NewsItem[] = [
         emoji: "🖼️",
         title: "AI skrinshotlarni endi ko'radi",
         text: "Kod skrinshotlarini ikki bepul model parallel o'qiydi (tez va aniq), shuning uchun AI endi «skrinshot yo'q» deb adashmaydi. Rasm baribir o'qilmasa, AI baho qo'ymaydi — mentorga qoldiradi. Eski noto'g'ri izohni yangilash uchun «AI bilan tekshirish»ni qayta bosing.",
+      },
+      {
+        art: "emoji",
+        emoji: "🌍",
+        title: "O'quvchilar barcha sinflar uchun o'yin ocha oladi",
+        text: "O'quvchi o'yin ochishda «Butun N-sinf» (sukut), «Guruhim» yoki «Barcha sinflar»ni tanlaydi. Barcha sinflar o'yinida har o'quvchiga o'z sinfi darslaridagi savollar tushadi (vaqti bir xil), narxi ×1.3, sovrin ×2. «Butun sinf uchun ruxsat» o'chirilsa — bu ham yopiladi.",
       },
     ],
   },

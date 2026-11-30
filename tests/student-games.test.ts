@@ -344,3 +344,52 @@ describe("o'quvchilar o'yini: Telegram e'loni", () => {
     expect(spy.mock.calls[0][2]).toMatchObject({ student: { audience: "Guruh: 8-A" } });
   });
 });
+
+describe("barcha sinflar uchun o'yin", () => {
+  it("hamma bitta o'yinda, har kimga o'z sinfining savoli; narx biroz qimmat, sovrin 2 barobar", async () => {
+    const { ali, olim, g9 } = await seed();
+    const l9 = await Lesson.create({ groupId: g9._id, quarter: 1, order: 1, title: "D9", isPublished: true, date: NOW });
+    await Quiz.create({
+      lessonId: l9._id,
+      title: "T9",
+      isPublished: true,
+      questions: Array.from({ length: 3 }, (_, i) => ({ type: "single_choice", prompt: `9-sinf ${i}?`, options: ["bor", "yo'q"], correctAnswers: ["bor"], points: 1, timeLimit: 30 })),
+    });
+    as(ali);
+    const setup = await live.getStudentGameSetupAction();
+    expect(setup.success && setup.data.allPrices.classic).toBe(15); // 15 × 1.3 = 20, skidka −5
+    expect(setup.success && setup.data.prices.classic).toBe(10);
+    const res = await live.createStudentGameAction({ mode: "classic", audience: "all", count: 5, first: 15, nonce: nonce() });
+    if (!res.success) throw new Error(res.error);
+    const id = res.data.gameId;
+    const g = (await LiveGame.findById(id).lean())!;
+    expect(g).toMatchObject({ allGrades: true, grade: null, price: 15, prizes: [60, 40, 20] });
+    const nine = g.gradeQuestions!.find((x) => x.grade === 9)!;
+    expect(nine.questions).toHaveLength(g.questions.length);
+    expect(nine.questions.every((q, i) => q.prompt.startsWith("9-sinf") && q.timeLimit === g.questions[i].timeLimit)).toBe(true);
+
+    // 9-sinf o'quvchisi ham ko'radi va qo'shiladi
+    as(olim);
+    const list = await live.getPlayableGamesAction();
+    expect(list.success && list.data.map((x) => x.id)).toContain(id);
+    expect((await live.joinLiveGameAction(id)).success).toBe(true);
+
+    await LiveGame.updateOne({ _id: id }, { $set: { needPlayers: 2 } });
+    as(ali);
+    expect((await live.startStudentGameAction(id)).success).toBe(true);
+    tick(5000);
+    as(olim);
+    const st = (await live.getLivePlayerStateAction(id)) as { success: true; data: { status: string; question: { prompt: string } | null } };
+    expect(st.data.status).toBe("question");
+    expect(st.data.question?.prompt).toMatch(/^9-sinf/);
+    as(ali);
+    const mine = (await live.getLivePlayerStateAction(id)) as { success: true; data: { question: { prompt: string } | null } };
+    expect(mine.data.question?.prompt).not.toMatch(/^9-sinf/);
+    // javob o'z savoliga qarab tekshiriladi
+    as(olim);
+    expect((await live.answerLiveQuestionAction(id, 0, "bor")).success).toBe(true);
+    const p = await LiveGamePlayer.findOne({ gameId: id, studentId: olim._id }).lean();
+    expect(p).toMatchObject({ grade: 9 });
+    expect(p!.answers[0].isCorrect).toBe(true);
+  });
+});

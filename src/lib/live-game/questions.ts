@@ -68,3 +68,44 @@ export async function pickQuestions(
   }
   return shuffle(pool).slice(0, Math.max(1, count));
 }
+
+/**
+ * Barcha sinflar o'yini: har bir boshqa faol sinf uchun o'z savollari (shu sinfning eng ko'p savolli guruhi
+ * darslaridan). Asosiy to'plam bilan tekislanadi: uzunligi va har savol vaqti bir xil — o'yin bitta ritmda boradi.
+ * Savoli yo'q sinf o'quvchilari asosiy to'plamni oladi.
+ */
+export async function pickGradeQuestionSets(
+  base: ILiveQuestion[],
+  baseGrade: number | null,
+  count: number,
+  now = new Date()
+): Promise<{ grade: number; questions: ILiveQuestion[] }[]> {
+  const { Group } = await import("@/lib/db/models/group.model");
+  const groups = await Group.find({ isActive: { $ne: false }, grade: { $ne: null } }).select("_id grade").lean();
+  const byGrade = new Map<number, mongoose.Types.ObjectId[]>();
+  for (const g of groups) {
+    if (typeof g.grade !== "number" || g.grade === baseGrade) continue;
+    byGrade.set(g.grade, [...(byGrade.get(g.grade) ?? []), g._id]);
+  }
+  const sets = await Promise.all(
+    [...byGrade].map(async ([grade, ids]) => {
+      const counts = await Promise.all(ids.map((id) => countLiveQuestions(id, "all", now)));
+      const best = counts.indexOf(Math.max(...counts));
+      if (best < 0 || counts[best] === 0) return null;
+      const qs = await pickQuestions(ids[best], "all", count, now);
+      if (qs.length === 0) return null;
+      return { grade, questions: base.map((b, i) => ({ ...qs[i % qs.length], timeLimit: b.timeLimit })) };
+    })
+  );
+  return sets.filter((x): x is { grade: number; questions: ILiveQuestion[] } => x !== null).sort((a, b) => a.grade - b.grade);
+}
+
+/** O'yinchining savoli: barcha sinflar o'yinida — o'z sinfiniki, aks holda umumiy */
+export function questionForGrade(
+  game: { questions: ILiveQuestion[]; gradeQuestions?: { grade: number; questions: ILiveQuestion[] }[] | null },
+  grade: number | null | undefined,
+  index: number
+): ILiveQuestion | undefined {
+  const set = typeof grade === "number" ? game.gradeQuestions?.find((s) => s.grade === grade) : undefined;
+  return set?.questions[index] ?? game.questions[index];
+}

@@ -11,7 +11,7 @@ import { Group } from "@/lib/db/models/group.model";
 import { User } from "@/lib/db/models/user.model";
 import { getCurrentUser, requireMentor, requireStudent } from "@/lib/auth/guards";
 import { autoGradeQuiz } from "@/lib/grading";
-import { countLiveQuestions, pickQuestions } from "@/lib/live-game/questions";
+import { countLiveQuestions, pickGradeQuestionSets, pickQuestions, questionForGrade } from "@/lib/live-game/questions";
 import { dateFromKey, isLessonNow, isValidSchedule, pickNearestLessonGroup, toDateKey } from "@/lib/schedule";
 import { AttendanceSession } from "@/lib/db/models/attendance-session.model";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -26,6 +26,7 @@ import {
   isFreeNow,
   studentGameCost,
   studentGamePrizes,
+  ALL_GRADES_PRIZE_FACTOR,
   type StudentGameAudience,
 } from "@/lib/live-game/student-games-config";
 import { absenceBanMessage, absenceBanUntil, gradeOfGroup, refundStudentGame } from "@/lib/live-game/student-games";
@@ -170,7 +171,10 @@ function activeGameOfGroup(groupId: string, grade: number | null = null): Promis
   const c = activeByGroup.get(groupId);
   if (c && isFresh(c.at, ACTIVE_TTL_MS, now)) return c.p;
   // Guruh o'yini yoki butun sinf uchun ochilgan o'quvchi o'yini; mentor o'yini birinchi
-  const p = LiveGame.findOne({ ...activeFilter(), $or: [{ groupId }, ...(grade !== null ? [{ studentGame: true, grade }] : [])] })
+  const p = LiveGame.findOne({
+    ...activeFilter(),
+    $or: [{ groupId }, ...(grade !== null ? [{ studentGame: true, grade }] : []), { studentGame: true, allGrades: true }],
+  })
     .select("mode status")
     .sort({ studentGame: 1, createdAt: -1 })
     .lean<ActiveGame>()
@@ -672,7 +676,7 @@ export async function voteArenaMapAction(gameId: string, round: number, map: str
     const user = await requireStudent();
     if (typeof gameId !== "string" || !mongoose.isValidObjectId(gameId) || !Number.isInteger(round) || !isMapId(map)) return fail("Ovoz berib bo'lmaydi");
     await connectDB();
-    const game = await LiveGame.findById(gameId).select("groupId grade status arena.round arena.voteEndsAt arena.map").lean();
+    const game = await LiveGame.findById(gameId).select("groupId grade allGrades status arena.round arena.voteEndsAt arena.map").lean();
     const a = game?.arena;
     if (!game || !(await mayPlay(game, user.groupId))) return fail("O'yin topilmadi");
     if (game.status !== "arena" || !a?.voteEndsAt || a.map || a.round !== round) return fail("Ovoz berish tugadi");
@@ -1340,7 +1344,7 @@ export async function getLiveHostStateAction(gameId: string): Promise<Result<Liv
     const revealed = game.status === "reveal" || game.status === "finished";
     const answersNow = players.map((p) => p.answers.find((a) => a.index === game.index)).filter(Boolean);
     const distribution =
-      q && revealed && q.type !== "short_answer"
+      q && revealed && q.type !== "short_answer" && !game.allGrades
         ? q.options.map((option) => ({
             option,
             count: answersNow.filter((a) => (Array.isArray(a!.value) ? a!.value.includes(option) : a!.value === option)).length,
@@ -1359,7 +1363,7 @@ export async function getLiveHostStateAction(gameId: string): Promise<Result<Liv
         teams: game.teams,
         prizes: game.prizes,
         // Butun sinf o'yini — barcha guruhlar qo'shiladi: sarlavhada sinf ko'rsatiladi
-        groupName: typeof game.grade === "number" ? `Butun ${game.grade}-sinf` : group?.name ?? "",
+        groupName: game.allGrades ? "Barcha sinflar" : typeof game.grade === "number" ? `Butun ${game.grade}-sinf` : group?.name ?? "",
         remainingMs: remainingOf(game),
         question: q ? { prompt: q.prompt, type: q.type, options: q.options, timeLimit: q.timeLimit } : null,
         correctAnswers: q && revealed ? q.correctAnswers : [],
@@ -1397,7 +1401,7 @@ export async function getLiveHostStateAction(gameId: string): Promise<Result<Liv
         slots: slotsOf(players),
         planks: bridgePlanks(game),
         waiting:
-          game.status === "lobby"
+          game.status === "lobby" && !game.allGrades
             ? (await (typeof game.grade === "number" ? gradeRoster(game.grade) : groupRoster(game.groupId.toString()))).filter((s) => !players.some((p) => p.studentId.toString() === s.id)).map((s) => s.name)
             : [],
       },
@@ -1544,6 +1548,7 @@ export async function joinLiveGameAction(gameId: string): Promise<Result<{ joine
         name: me?.fullName ?? user.fullName,
         look: { ...look },
         team,
+        grade: await gradeOfGroup(user.groupId),
         // Omon qolishda kech qo'shilgan bitta jon bilan kiradi
         lives: game.mode === "survival" && game.index >= 0 ? 1 : SURVIVAL_LIVES,
       });
@@ -1572,17 +1577,22 @@ export async function answerLiveQuestionAction(gameId: string, index: number, va
     // 100 o'quvchi bir vaqtda javob beradi: butun o'yin emas, faqat tekshiruv uchun kerakli maydonlar va shu savol
     const [game, player] = await Promise.all([
       LiveGame.findById(gameId)
-        .select({ groupId: 1, grade: 1, status: 1, index: 1, questionStartedAt: 1, mode: 1, bonusIndex: 1, voice: 1, questions: { $slice: [index, 1] } })
-        .lean<Pick<ILiveGame, "groupId" | "grade" | "status" | "index" | "questionStartedAt" | "mode" | "bonusIndex" | "questions" | "voice"> & { _id: mongoose.Types.ObjectId }>(),
+        .select({ groupId: 1, grade: 1, allGrades: 1, status: 1, index: 1, questionStartedAt: 1, mode: 1, bonusIndex: 1, voice: 1, questions: { $slice: [index, 1] } })
+        .lean<Pick<ILiveGame, "groupId" | "grade" | "allGrades" | "status" | "index" | "questionStartedAt" | "mode" | "bonusIndex" | "questions" | "voice"> & { _id: mongoose.Types.ObjectId }>(),
       LiveGamePlayer.findOne({ gameId, studentId: user.userId }).select("-minigames -arena").lean<ILiveGamePlayer & { _id: mongoose.Types.ObjectId }>(),
     ]);
     if (!game || !(await mayPlay(game, user.groupId))) return fail("Bu savolga hozir javob berib bo'lmaydi");
     if (game.status !== "question" || game.index !== index || !game.questionStartedAt || !game.questions[0]) return fail("Bu savolga hozir javob berib bo'lmaydi");
-    const q = game.questions[0];
+    let q = game.questions[0];
     const elapsed = Date.now() - new Date(game.questionStartedAt).getTime();
     if (elapsed > q.timeLimit * 1000 + LIVE_GRACE_MS) return fail("Vaqt tugadi");
 
     if (!player) return fail("Avval o'yinga qo'shiling");
+    // Barcha sinflar o'yini: o'yinchiga o'z sinfining savoli berilgan — javob shunga qarab tekshiriladi
+    if (game.allGrades && typeof player.grade === "number") {
+      const g = await LiveGame.findById(gameId).select("gradeQuestions").lean();
+      q = g?.gradeQuestions?.find((x) => x.grade === player.grade)?.questions[index] ?? q;
+    }
     if (player.eliminated) return fail("Siz o'yindan chiqqansiz");
     if (player.answers.some((a) => a.index === index)) return fail("Bu savolga javob berdingiz");
 
@@ -1927,7 +1937,8 @@ export async function getLivePlayerStateAction(gameId: string): Promise<Result<L
         mine = fresh;
       }
     }
-    const q = game.index >= 0 ? game.questions[game.index] : null;
+    // Barcha sinflar o'yinida har kimga o'z sinfining savoli
+    const q = game.index >= 0 ? questionForGrade(game, mine?.grade, game.index) ?? null : null;
     const revealed = game.status === "reveal" || game.status === "finished";
     const ans = mine?.answers.find((a) => a.index === game.index);
     // Savol davomida javob natijasi yashirin: ochko, o'rin, seriya, jon va sandiq javobgacha bo'lgan holatda ko'rsatiladi
@@ -1971,7 +1982,7 @@ export async function getLivePlayerStateAction(gameId: string): Promise<Result<L
           ? {
               creator: String(game.creatorId ?? "") === user.userId,
               creatorName: game.creatorName || "O'quvchi",
-              audience: typeof game.grade === "number" ? `${game.grade}-sinflar` : group.name,
+              audience: game.allGrades ? "Barcha sinflar" : typeof game.grade === "number" ? `${game.grade}-sinflar` : group.name,
               started: game.status !== "lobby" || Boolean(game.introAt),
               price: game.price ?? 0,
               paid: game.paid ?? 0,
@@ -2365,9 +2376,9 @@ export async function applyLiveBoosterAction(gameId: string, index: number, id: 
     await connectDB();
     const game = await loadGameForStudent(gameId, user.groupId);
     if (!game || game.status !== "question" || game.index !== index) return fail("Kuchaytirgich savol paytida ishlatiladi");
-    const q = game.questions[index];
+    const player = await LiveGamePlayer.findOne({ gameId: game._id, studentId: user.userId }).select("answers boostersUsed eliminated grade").lean();
+    const q = questionForGrade(game, player?.grade, index);
     if (!q || !boosterWorks(b.id, game.mode, q)) return fail(b.id === "fifty" ? "Bu savolda 50/50 ishlamaydi" : "Bu o'yinda bu kuchaytirgich ishlamaydi");
-    const player = await LiveGamePlayer.findOne({ gameId: game._id, studentId: user.userId }).select("answers boostersUsed eliminated").lean();
     if (!player || player.eliminated) return fail("Avval o'yinga qo'shiling");
     if (player.answers.some((a) => a.index === index)) return fail("Javob berib bo'lgansiz");
     const used = player.boostersUsed ?? [];
@@ -2404,7 +2415,7 @@ export async function getGameLooksAction(gameId: string): Promise<Result<Record<
     const me = await getCurrentUser();
     if (!me || !mongoose.isValidObjectId(gameId)) return fail("O'yin topilmadi");
     await connectDB();
-    const game = await LiveGame.findById(gameId).select("groupId grade mentorId").lean();
+    const game = await LiveGame.findById(gameId).select("groupId grade allGrades mentorId").lean();
     if (!game) return fail("O'yin topilmadi");
     if (me.role === "student" && !(await mayPlay(game, me.groupId))) return fail("O'yin topilmadi");
     const players = await LiveGamePlayer.find({ gameId: game._id }).select("look").lean();
@@ -2567,6 +2578,10 @@ export interface StudentGameSetup {
   prices: Record<LiveGameMode, number | null>;
   /** Skidkasiz to'liq narx (ustidan chizib ko'rsatiladi) va skidka miqdori */
   fullPrices: Record<LiveGameMode, number | null>;
+  /** Barcha sinflar uchun o'yin narxi (biroz qimmatroq) va sovrin ko'paytmasi */
+  allPrices: Record<LiveGameMode, number | null>;
+  allFullPrices: Record<LiveGameMode, number | null>;
+  allPrizeFactor: number;
   discount: number;
   /** Bepul davr: qachongacha (ISO); null — bepul emas */
   freeUntil: string | null;
@@ -2590,8 +2605,11 @@ async function studentGameBlock(user: { userId: string; groupId?: string | null 
   if (banned) return absenceBanMessage(banned);
   const grade = await gradeOfGroup(user.groupId);
   if (audience === "grade" && (!settings.allowGrade || grade === null)) return "Butun sinf uchun o'yin yopiq";
+  if (audience === "all" && !settings.allowGrade) return "Barcha sinflar uchun o'yin yopiq";
   const targets =
-    audience === "grade" && grade !== null
+    audience === "all"
+      ? await Group.find({ isActive: { $ne: false } }).select("_id schedule").lean()
+      : audience === "grade" && grade !== null
       ? await Group.find({ grade, isActive: { $ne: false } }).select("_id schedule").lean()
       : await Group.find({ _id: user.groupId }).select("_id schedule").lean();
   const ids = targets.map((g) => g._id);
@@ -2602,13 +2620,16 @@ async function studentGameBlock(user: { userId: string; groupId?: string | null 
   const [mentorGame, mine, sameTarget, today] = await Promise.all([
     LiveGame.exists({ ...activeFilter(), groupId: { $in: ids }, studentGame: { $ne: true } }),
     LiveGame.exists({ ...activeFilter(), studentGame: true, creatorId: user.userId }),
-    audience === "grade"
+    audience === "all"
+      ? LiveGame.exists({ ...activeFilter(), studentGame: true, allGrades: true })
+      : audience === "grade"
       ? LiveGame.exists({ ...activeFilter(), studentGame: true, grade })
       : LiveGame.exists({ ...activeFilter(), studentGame: true, groupId: user.groupId, grade: null }),
     LiveGame.countDocuments({ studentGame: true, creatorId: user.userId, createdAt: { $gte: todayStart() } }),
   ]);
   if (mentorGame) return "Hozir mentor o'yini ketyapti — unga qo'shiling";
   if (mine) return "Sizning o'yiningiz hali tugamagan";
+  if (sameTarget && audience === "all") return "Barcha sinflar uchun boshqa o'quvchi o'yini ketyapti — unga qo'shiling";
   if (sameTarget) return audience === "grade" ? "Bu sinf uchun boshqa o'quvchi o'yini ketyapti — unga qo'shiling" : "Guruhingizda boshqa o'quvchi o'yini ketyapti — unga qo'shiling";
   if (today >= settings.dailyLimit) return `Bugun ${settings.dailyLimit} ta o'yin yaratdingiz — ertaga yana mumkin`;
   return null;
@@ -2630,10 +2651,15 @@ export async function getStudentGameSetupAction(): Promise<Result<StudentGameSet
     ]);
     const prices = {} as Record<LiveGameMode, number | null>;
     const fullPrices = {} as Record<LiveGameMode, number | null>;
+    const allPrices = {} as Record<LiveGameMode, number | null>;
+    const allFullPrices = {} as Record<LiveGameMode, number | null>;
     for (const m of MODES) {
       const c = studentGameCost(settings, m, "group");
       prices[m] = c?.price ?? null;
       fullPrices[m] = c?.full ?? null;
+      const a = studentGameCost(settings, m, "all");
+      allPrices[m] = a?.price ?? null;
+      allFullPrices[m] = a?.full ?? null;
     }
     const free = isFreeNow(settings);
     return {
@@ -2650,6 +2676,9 @@ export async function getStudentGameSetupAction(): Promise<Result<StudentGameSet
         createdToday,
         prices,
         fullPrices,
+        allPrices,
+        allFullPrices,
+        allPrizeFactor: ALL_GRADES_PRIZE_FACTOR,
         discount: free ? 0 : settings.discount,
         freeUntil: free ? settings.freeUntil : null,
         freePrizes: settings.freePrizes,
@@ -2730,7 +2759,7 @@ export async function createStudentGameAction(input: {
 }): Promise<Result<{ gameId: string }>> {
   try {
     const user = await requireStudent();
-    if (!input || !MODES.includes(input.mode) || (input.audience !== "group" && input.audience !== "grade") || !validNonce(input.nonce)) {
+    if (!input || !MODES.includes(input.mode) || !["group", "grade", "all"].includes(input.audience) || !validNonce(input.nonce)) {
       return fail("Ma'lumotlar noto'g'ri");
     }
     const count = (STUDENT_GAME_COUNTS as readonly number[]).includes(Number(input.count)) ? Number(input.count) : 10;
@@ -2752,8 +2781,10 @@ export async function createStudentGameAction(input: {
     const groupId = new mongoose.Types.ObjectId(user.groupId!);
     const questions = await pickQuestions(groupId, "all", count);
     if (questions.length === 0) return fail("Guruhingiz darslarida test savollari yo'q");
+    // Barcha sinflar: har sinfga o'z darslaridan savol (uzunligi va vaqti bir xil)
+    const gradeQuestions = input.audience === "all" ? await pickGradeQuestionSets(questions, grade, count) : [];
 
-    const title = `${LIVE_MODES[input.mode].title}${input.audience === "grade" ? ` (${grade}-sinflar)` : ""}`;
+    const title = `${LIVE_MODES[input.mode].title}${input.audience === "grade" ? ` (${grade}-sinflar)` : input.audience === "all" ? " (barcha sinflar)" : ""}`;
     const game = await LiveGame.create({
       mentorId: user.userId,
       groupId,
@@ -2761,7 +2792,7 @@ export async function createStudentGameAction(input: {
       source: "all",
       teams: 2,
       // Bepul o'yinda sovrin faqat mentor ruxsat bersa
-      prizes: cost.free && !settings.freePrizes ? [0, 0, 0] : studentGamePrizes(settings, input.mode),
+      prizes: cost.free && !settings.freePrizes ? [0, 0, 0] : studentGamePrizes(settings, input.mode, input.audience),
       needPlayers: settings.minPlayersToStart,
       autoStartMs: settings.autoStartMin * 60_000,
       minPlayers: settings.minPlayersForPrizes,
@@ -2778,6 +2809,9 @@ export async function createStudentGameAction(input: {
       creatorId: user.userId,
       creatorName: me.fullName,
       grade: input.audience === "grade" ? grade : null,
+      allGrades: input.audience === "all",
+      // Sinfi yo'q o'yinchilar asosiy to'plamni oladi — yaratuvchining sinfi ham shu
+      gradeQuestions: grade !== null && input.audience === "all" ? [{ grade, questions }, ...gradeQuestions] : gradeQuestions,
       price,
       paid: 0,
     });
@@ -2791,7 +2825,7 @@ export async function createStudentGameAction(input: {
     activeByGroup.clear();
     await joinLiveGameAction(game._id.toString());
     // E'lon yuborilmasa ham o'yin ochiladi
-    await announceStudentGame(game, { name: me.fullName, id: user.userId }, input.audience === "grade" ? grade : null).catch((e) => console.error("Student game announce:", e));
+    await announceStudentGame(game, { name: me.fullName, id: user.userId }, input.audience === "grade" ? grade : null, input.audience === "all").catch((e) => console.error("Student game announce:", e));
     return { success: true, data: { gameId: game._id.toString() } };
   } catch (err) {
     return errorOf(err, "O'yinni yaratib bo'lmadi");
@@ -2799,9 +2833,10 @@ export async function createStudentGameAction(input: {
 }
 
 /** O'quvchi o'yini ochilganda guruh (yoki butun sinf) o'quvchilariga Telegram: sovrinlar va "O'yinga qo'shilish" tugmasi; mentorlarga — qisqa xabar */
-async function announceStudentGame(game: ILiveGame & { _id: mongoose.Types.ObjectId }, creator: { name: string; id: string }, grade: number | null) {
-  const groups =
-    grade !== null
+async function announceStudentGame(game: ILiveGame & { _id: mongoose.Types.ObjectId }, creator: { name: string; id: string }, grade: number | null, all = false) {
+  const groups = all
+    ? await Group.find({ isActive: { $ne: false } }).select("_id name").lean()
+    : grade !== null
       ? await Group.find({ grade, isActive: { $ne: false } }).select("_id name").lean()
       : await Group.find({ _id: game.groupId }).select("_id name").lean();
   const audienceFilter = { role: "student" as const, groupId: { $in: groups.map((g) => g._id) }, _id: { $ne: creator.id } };
@@ -2810,9 +2845,9 @@ async function announceStudentGame(game: ILiveGame & { _id: mongoose.Types.Objec
     User.countDocuments(audienceFilter),
   ]);
   const fresh = await LiveGame.findById(game._id).select("paid").lean();
-  const audience = grade !== null ? `${grade}-sinflar uchun umumiy o'yin` : `Guruh: ${groups[0]?.name ?? ""}`;
+  const audience = all ? "Barcha sinflar uchun umumiy o'yin (savollar har sinfga o'ziniki)" : grade !== null ? `${grade}-sinflar uchun umumiy o'yin` : `Guruh: ${groups[0]?.name ?? ""}`;
   // Mentorlarga: kim, qaysi tur va kimlar uchun ochgani
-  const own = grade !== null ? await Group.findById(game.groupId).select("name").lean() : groups[0];
+  const own = grade !== null || all ? await Group.findById(game.groupId).select("name").lean() : groups[0];
   notifyMentors("student_game_new", {
     gameId: game._id.toString(),
     creatorName: creator.name,
@@ -2945,8 +2980,11 @@ export async function getPlayableGamesAction(): Promise<Result<PlayableGame[]>> 
     if (!user.groupId) return { success: true, data: [] };
     await connectDB();
     const grade = await gradeOfGroup(user.groupId);
-    const games = await LiveGame.find({ ...activeFilter(), $or: [{ groupId: user.groupId }, ...(grade !== null ? [{ studentGame: true, grade }] : [])] })
-      .select("mode status studentGame creatorId creatorName grade groupId")
+    const games = await LiveGame.find({
+      ...activeFilter(),
+      $or: [{ groupId: user.groupId }, ...(grade !== null ? [{ studentGame: true, grade }] : []), { studentGame: true, allGrades: true }],
+    })
+      .select("mode status studentGame creatorId creatorName grade allGrades groupId")
       .sort({ createdAt: -1 })
       .limit(10)
       .lean();
@@ -2965,7 +3003,7 @@ export async function getPlayableGamesAction(): Promise<Result<PlayableGame[]>> 
         status: g.status,
         studentGame: Boolean(g.studentGame),
         creatorName: g.studentGame ? g.creatorName || "O'quvchi" : null,
-        audience: typeof g.grade === "number" ? `${g.grade}-sinflar` : "Guruh",
+        audience: g.allGrades ? "Barcha sinflar" : typeof g.grade === "number" ? `${g.grade}-sinflar` : "Guruh",
         players: n.get(g._id.toString()) ?? 0,
         joined: joined.has(g._id.toString()),
         mine: String(g.creatorId ?? "") === user.userId,
@@ -3012,7 +3050,7 @@ export async function getStudentGamesForMentorAction(): Promise<Result<StudentGa
       if (snap) await autopilot(snap).catch(() => false);
     }
     const games = await LiveGame.find({ studentGame: true })
-      .select("mode status creatorName creatorId grade groupId index questions.timeLimit price paid contributions refundedAt createdAt finishedAt fundedAt introAt needPlayers")
+      .select("mode status creatorName creatorId grade allGrades groupId index questions.timeLimit price paid contributions refundedAt createdAt finishedAt fundedAt introAt needPlayers")
       .sort({ createdAt: -1 })
       .limit(30)
       .lean();
@@ -3036,7 +3074,7 @@ export async function getStudentGamesForMentorAction(): Promise<Result<StudentGa
         status: g.status,
         creatorName: g.creatorName || "O'quvchi",
         creatorId: String(g.creatorId ?? ""),
-        audience: typeof g.grade === "number" ? `Butun ${g.grade}-sinf` : "Guruh",
+        audience: g.allGrades ? "Barcha sinflar" : typeof g.grade === "number" ? `Butun ${g.grade}-sinf` : "Guruh",
         groupName: groupName.get(String(g.groupId)) ?? "—",
         index: g.index,
         total: g.questions.length,

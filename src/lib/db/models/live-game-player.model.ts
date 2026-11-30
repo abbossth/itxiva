@@ -20,6 +20,8 @@ export interface ILiveGamePlayerData {
   name: string;
   /** Jamoaviy jangda jamoa raqami (0 dan) */
   team: number;
+  /** O'yinchining sinfi (barcha sinflar o'yinida savollar shunga qarab beriladi) */
+  grade?: number | null;
   score: number;
   streak: number;
   lives: number;
@@ -203,6 +205,7 @@ const LiveGamePlayerSchema = new Schema<ILiveGamePlayer>(
     push: { type: new Schema({ to: String, dir: { type: String, enum: ["left", "right"] }, at: Number }, { _id: false }), default: null },
     boostersUsed: { type: [new Schema({ id: String, index: Number }, { _id: false })], default: [] },
     team: { type: Number, default: 0 },
+    grade: { type: Number, default: null },
     score: { type: Number, default: 0 },
     streak: { type: Number, default: 0 },
     lives: { type: Number, default: 3 },

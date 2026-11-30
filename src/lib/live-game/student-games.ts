@@ -26,11 +26,11 @@ export async function gradeOfGroup(groupId: string | null | undefined): Promise<
 
 /** O'quvchi shu o'yinda qatnasha oladimi */
 export async function mayPlay(
-  game: { groupId: unknown; grade?: number | null } | null | undefined,
+  game: { groupId: unknown; grade?: number | null; allGrades?: boolean } | null | undefined,
   groupId: string | null | undefined
 ): Promise<boolean> {
   if (!game || !groupId) return false;
-  if (String(game.groupId) === String(groupId)) return true;
+  if (String(game.groupId) === String(groupId) || game.allGrades) return true;
   if (typeof game.grade !== "number") return false;
   return (await gradeOfGroup(groupId)) === game.grade;
 }
