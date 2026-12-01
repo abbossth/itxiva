@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-copy-limit-2026-12-01",
+    date: "2026-12-01",
+    audience: "student",
+    badge: "Qoida",
+    title: "Uzun matnni nusxalab bo'lmaydi 📋",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📋",
+        title: "100 belgigacha",
+        text: "Saytda 100 belgidan uzun matnni nusxalab ham, yozish maydoniga qo'yib ham bo'lmaydi. Qisqa narsalar (havola, ism, kichik so'z) — bemalol. Javoblarni o'zingiz yozing ✍️",
+      },
+    ],
+  },
+  {
     id: "student-homework-honest-2026-12-01",
     date: "2026-12-01",
     audience: "student",

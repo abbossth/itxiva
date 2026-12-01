@@ -62,6 +62,7 @@ import {
 } from "@/actions/chat.actions";
 import type { ChatMessageItem, ChatReader, ChatRoomItem } from "@/lib/chat/core";
 import { STICKER_PACKS } from "@/lib/chat/stickers";
+import { PASTE_MAX } from "@/components/anti-cheat/paste-limit";
 import { GIFS, PREMIUM_STICKERS, isGif, isPremiumSticker, searchEmoji } from "@/lib/chat/media-catalog";
 import { bubbleOf } from "@/lib/premium";
 import { AnimatedEmoji, AnimatedSticker } from "./animated-sticker";
@@ -735,7 +736,9 @@ export function RoomView({
       });
     if (mine && canEdit && m.text && !m.voice && !m.image && !m.sticker && !m.gif && !m.system && !m.news)
       items.push({ label: "Tahrirlash", icon: PencilLine, run: () => startEdit(m) });
-    if (m.text) items.push({ label: "Nusxa olish", icon: Copy, run: () => void navigator.clipboard?.writeText(m.text).then(() => toast.success("Nusxa olindi")) });
+    // O'quvchi 100 belgidan uzun matnni nusxalay olmaydi (saytdagi umumiy qoida)
+    if (m.text && (role !== "student" || m.text.length <= PASTE_MAX))
+      items.push({ label: "Nusxa olish", icon: Copy, run: () => void navigator.clipboard?.writeText(m.text).then(() => toast.success("Nusxa olindi")) });
     items.push({ label: `Kim o'qidi (${readersOf(m, readers).length})`, icon: Eye, run: () => setWhoRead(m) });
     if (mine || role === "mentor") items.push({ label: "O'chirish", icon: Trash2, danger: true, run: () => void remove(m) });
     if (!mine && role === "student") items.push({ label: "Ustozga shikoyat", icon: Flag, danger: true, run: () => setReport(m) });

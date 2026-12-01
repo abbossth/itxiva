@@ -3,8 +3,9 @@
 import { useEffect } from "react";
 import { useToast } from "@/components/ui/toast";
 
-// O'quvchi: saytdagi har qanday yozish maydoniga (chat, uy vazifasi javobi, test javobi…) uzun matnni nusxalab
-// qo'yib bo'lmaydi — javob o'zi yozilsin. Rasm qo'yish (chatda) va qisqa matn (ism, havola) — mumkin.
+// O'quvchi: saytda 100 belgidan uzun matnni nusxalab (copy/cut) bo'lmaydi va yozish maydonlariga (chat, uy vazifasi
+// javobi, test javobi…) qo'yib (paste) bo'lmaydi — javob o'zi yozilsin. Rasm qo'yish (chatda) va qisqa matn
+// (ism, havola) — mumkin.
 export const PASTE_MAX = 100;
 
 const editable = (el: EventTarget | null) =>
@@ -30,9 +31,32 @@ export function PasteLimit() {
         toast.error(`Nusxalab ${PASTE_MAX} belgidan ko'p matn qo'yib bo'lmaydi — o'zingiz yozing ✍️`);
       }
     };
+    // Nusxalash: belgilangan matn (sahifada yoki yozish maydoni ichida) 100 belgidan uzun bo'lsa — to'xtatiladi
+    const onCopy = (e: ClipboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      let picked = "";
+      if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) {
+        picked = el.value.slice(el.selectionStart ?? 0, el.selectionEnd ?? 0);
+      } else {
+        picked = window.getSelection()?.toString() ?? "";
+      }
+      if (picked.length <= PASTE_MAX) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (Date.now() - lastToast > 1500) {
+        lastToast = Date.now();
+        toast.error(`${PASTE_MAX} belgidan ko'p matnni nusxalab bo'lmaydi`);
+      }
+    };
     // capture: muharrirlar o'z ishlovchisidan oldin to'xtatiladi
     document.addEventListener("paste", onPaste, true);
-    return () => document.removeEventListener("paste", onPaste, true);
+    document.addEventListener("copy", onCopy, true);
+    document.addEventListener("cut", onCopy, true);
+    return () => {
+      document.removeEventListener("paste", onPaste, true);
+      document.removeEventListener("copy", onCopy, true);
+      document.removeEventListener("cut", onCopy, true);
+    };
   }, [toast]);
   return null;
 }

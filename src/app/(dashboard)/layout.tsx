@@ -130,7 +130,7 @@ export default async function DashboardLayout({
       {/* Jarima (sababsiz qoldirish, topshirilmagan vazifa): qancha coin olingani va sababi — tabrikdan oldin */}
       {/* Guruhda jonli o'yin ochilganda: ekran o'rtasida "Qo'shilish" (header tugmasi ham shu holatdan) */}
       {session.role === "student" && <LiveGameNotice />}
-      {/* O'quvchi: yozish maydonlariga 100 belgidan uzun matnni nusxalab qo'yib bo'lmaydi */}
+      {/* O'quvchi: 100 belgidan uzun matnni nusxalab ham, yozish maydonlariga qo'yib ham bo'lmaydi */}
       {session.role === "student" && <PasteLimit />}
       <ChatDock me={session.userId} role={session.role} />
       {session.role === "student" && <PenaltyNotice waitForLevelUp={Boolean(levelState?.levelUp)} />}
