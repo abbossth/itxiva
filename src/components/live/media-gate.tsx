@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Mic, Volume2 } from "lucide-react";
+import { Mic } from "lucide-react";
 
-// Jonli o'yinga kirishdan oldin majburiy: mikrofonga ruxsat (ovozli suhbat) va karnay (o'yin ovozi) tekshiruvi.
+// Jonli o'yin: mikrofonga ruxsat so'raladi (ovozli suhbat uchun), lekin majburiy emas — rad etsa ham o'ynaydi.
 // Ruxsat oldin berilgan bo'lsa — darhol o'tadi. Qurilmada mikrofon umuman bo'lmasa (NotFoundError) — faqat karnay
 // tekshiriladi, chunki so'raydigan narsa yo'q.
 
@@ -136,67 +136,55 @@ function PromptMock() {
   );
 }
 
-export function MediaGateView({ gate }: { gate: ReturnType<typeof useMediaGate> }) {
-  if (gate.status === "checking") {
-    return <div className="flex flex-col items-center gap-3 py-14 text-center text-sm text-slate-300">Mikrofon tekshirilmoqda…</div>;
-  }
+/**
+ * Mikrofon so'rovi — o'yinni TO'SMAYDI: brauzer «Ruxsat berasizmi?» deb so'raydi, ekranda qaysi tugmani bosish
+ * ko'rsatiladi. Ruxsat bersa — yo'qoladi; rad etsa yoki «Keyinroq» bossa — o'yin davom etadi (faqat ovozli suhbatsiz).
+ */
+export function MediaPrompt({ gate }: { gate: ReturnType<typeof useMediaGate> }) {
+  const [closed, setClosed] = useState(false);
+  if (closed || gate.status === "ok" || gate.status === "checking" || gate.status === "unsupported") return null;
   return (
-    <div className="flex flex-col items-center gap-4 py-6 text-center">
-      <div className="flex items-center gap-3" aria-hidden>
-        <Mic className="h-10 w-10 text-emerald-300" />
-        <Volume2 className="h-10 w-10 text-sky-300" />
-      </div>
-      <h2 className="text-2xl font-black">O&apos;yinga kirish uchun mikrofonga ruxsat bering</h2>
+    <div className="relative mb-3 rounded-2xl bg-white/10 p-3 text-left text-sm ring-1 ring-white/15">
+      <button type="button" onClick={() => setClosed(true)} className="absolute right-2 top-2 cursor-pointer rounded-lg px-2 py-1 text-xs font-bold text-slate-300 hover:bg-white/10">
+        Keyinroq
+      </button>
+      <p className="flex items-center gap-2 pr-16 font-black">
+        <Mic className="h-4 w-4 shrink-0 text-emerald-300" /> Ovozli suhbat uchun mikrofonga ruxsat bering
+      </p>
       {gate.status === "denied" ? (
-        <div className="max-w-sm space-y-2 rounded-2xl bg-rose-500/15 p-4 text-left text-sm text-rose-100 ring-1 ring-rose-400/30">
-          <p className="font-black">Mikrofon oldin taqiqlangan, shuning uchun brauzer endi so&apos;ramaydi. Uni qo&apos;lda yoqing:</p>
-          <p>
-            1. Yuqoridagi manzil satrida <b>🔒</b> (yoki <b>ⓘ</b>) belgisini bosing.
-          </p>
-          <p>
-            2. <b>«Ruxsatlar»</b> → <b>«Mikrofon»</b> → <b>«Ruxsat berish»</b> ni tanlang.
-          </p>
-          <p>3. Sahifani yangilang (pastga torting yoki ⟳).</p>
-          <p className="text-xs text-rose-200/80">
-            iPhone (Safari): manzil satridagi <b>«aA»</b> → «Sayt sozlamalari» → «Mikrofon» → «Ruxsat berish». O&apos;rnatilgan ilova: telefon sozlamalari → Ilovalar → Chrome → Ruxsatlar → Mikrofon.
-          </p>
-        </div>
-      ) : gate.status === "unsupported" ? (
-        <p className="max-w-sm rounded-2xl bg-amber-500/15 p-4 text-sm font-semibold text-amber-100 ring-1 ring-amber-400/30">
-          Bu brauzer mikrofonni qo&apos;llamaydi. Saytni Chrome yoki Safari&apos;da oching.
+        <p className="mt-1 text-xs text-slate-300">
+          Mikrofon oldin taqiqlangan. Yoqish uchun: manzil satridagi <b>🔒</b> → «Ruxsatlar» → «Mikrofon» → «Ruxsat berish», keyin sahifani yangilang. O&apos;yinda bemalol qatnashaverasiz.
         </p>
       ) : (
         <>
-          <p className="max-w-sm text-sm text-slate-200">
+          <p className="mt-1 text-xs text-slate-300">
             {gate.status === "asking" ? (
               <>
-                Hozir ekranda brauzer <b>«Mikrofonga ruxsat berasizmi?»</b> deb so&apos;raydi. U yerda <b className="text-amber-200">«Ruxsat berish»</b> (yoki <b className="text-amber-200">«Allow»</b>, «Разрешить») tugmasini bosing:
-              </>
-            ) : gate.status === "dismissed" ? (
-              <>
-                Oyna yopilib qoldi. Pastdagi tugmani bosing — brauzer yana so&apos;raydi, bu safar <b className="text-amber-200">«Ruxsat berish»</b> ni bosing:
+                Brauzer hozir so&apos;rayapti — <b className="text-amber-200">«Ruxsat berish»</b> (Allow) ni bosing:
               </>
             ) : (
               <>
-                Pastdagi tugmani bosing. Brauzer <b>«Mikrofonga ruxsat berasizmi?»</b> deb so&apos;raydi — <b className="text-amber-200">«Ruxsat berish»</b> ni bosing:
+                Tugmani bosing, brauzer so&apos;raganda <b className="text-amber-200">«Ruxsat berish»</b> ni tanlang. Ruxsatsiz ham o&apos;ynayverasiz.
               </>
             )}
           </p>
-          <PromptMock />
-          <p className="max-w-sm pt-4 text-xs text-slate-400">Oyna ekranning tepasida yoki pastida chiqadi. Bu faqat jonli o&apos;yindagi ovozli suhbat uchun.</p>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            {gate.status === "asking" ? (
+              <div className="origin-left scale-90">
+                <PromptMock />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void gate.request()}
+                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-black text-slate-900"
+              >
+                <Mic className="h-4 w-4" /> Mikrofonga ruxsat berish
+              </button>
+            )}
+          </div>
         </>
       )}
-      {gate.status !== "unsupported" && (
-        <button
-          type="button"
-          onClick={() => void gate.request()}
-          disabled={gate.status === "asking"}
-          className="quiz-pulse inline-flex min-h-[60px] w-full max-w-xs cursor-pointer items-center justify-center gap-2 rounded-2xl bg-white text-lg font-black text-slate-900 disabled:opacity-60"
-        >
-          <Mic className="h-6 w-6" /> {gate.status === "asking" ? "Brauzer oynasiga qarang…" : gate.status === "denied" ? "Yoqdim, qayta tekshirish" : "Mikrofonga ruxsat berish"}
-        </button>
-      )}
-      <p className="text-[11px] text-slate-400">Bir marta ruxsat bersangiz, keyingi o&apos;yinlarda qayta so&apos;ralmaydi. Mikrofonni o&apos;yin ichida o&apos;zingiz yoqasiz yoki o&apos;chirasiz.</p>
     </div>
   );
 }

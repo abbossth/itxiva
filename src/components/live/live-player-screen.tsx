@@ -30,7 +30,7 @@ import { AdventureMine } from "./adventure-boards";
 import { LobbyGuide, TAB_HINTS } from "./lobby-guide";
 import { EmotePad, EmoteShop, EmoteStrip } from "./emote-pad";
 import { VoiceChat } from "./voice/voice-chat";
-import { MediaGateView, useMediaGate } from "./media-gate";
+import { MediaPrompt, useMediaGate } from "./media-gate";
 import { BoosterBar, BoosterShop } from "./boosters";
 import { StudentFundPanel } from "./student-fund";
 import { PODIUM_REVEAL_MS } from "@/lib/live-game/podium";
@@ -47,7 +47,7 @@ export function LivePlayerScreen({ initial }: { initial: LivePlayerState }) {
   const [state, setState] = useState(initial);
   // Mikrofon va karnayga ruxsat — o'yinga kirish sharti
   const media = useMediaGate();
-  const gated = !media.ok && state.status !== "finished";
+  // Mikrofon majburiy emas: brauzer ruxsat so'raydi, lekin rad etsa ham o'yinga qo'shilaveradi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [chest, setChest] = useState<{ kind: string; text: string; key: number } | null>(null);
@@ -267,7 +267,8 @@ export function LivePlayerScreen({ initial }: { initial: LivePlayerState }) {
         )}
 
         {/* Ovozli suhbat: o'yinga qo'shilganlar uchun (savol paytida — faqat javob berganlar bilan; g'oliblar e'lonida ham) */}
-        {state.joined && !gated && !state.studentGame?.cancelled && <VoiceChat gameId={state.id} />}
+        {state.status !== "finished" && <MediaPrompt gate={media} />}
+        {state.joined && !state.studentGame?.cancelled && <VoiceChat gameId={state.id} />}
 
         {weak && (
           <p role="status" className="mb-3 flex items-center justify-center gap-2 rounded-xl bg-amber-500/15 px-3 py-2 text-center text-xs font-semibold text-amber-200">
@@ -277,9 +278,7 @@ export function LivePlayerScreen({ initial }: { initial: LivePlayerState }) {
         {error && <p className="mb-3 rounded-xl bg-rose-500/20 px-3 py-2 text-center text-sm font-semibold text-rose-200">{error}</p>}
 
         {state.studentGame && state.status === "lobby" && !state.studentGame.started && <StudentFundPanel state={state} onChange={() => void refresh()} />}
-        {gated ? (
-          <MediaGateView gate={media} />
-        ) : !state.joined && state.status !== "finished" ? (
+        {!state.joined && state.status !== "finished" ? (
           <JoinView state={state} busy={busy} onJoin={join} />
         ) : state.status === "lobby" ? (
           <LobbyView state={state} onRefresh={() => void refresh()} />

@@ -29,6 +29,36 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-live-mic-optional-2026-12-01",
+    date: "2026-12-01",
+    audience: "student",
+    badge: "Yangilandi",
+    title: "Jonli o'yinga mikrofonsiz ham qo'shilasiz 🎙️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎙️",
+        title: "Ruxsat — ixtiyoriy",
+        text: "O'yinni ochganda brauzer mikrofonga ruxsat so'raydi: ovozli suhbat uchun «Ruxsat berish» ni bosing. Rad etsangiz yoki «Keyinroq» desangiz ham o'yinga bemalol qo'shilib o'ynaysiz, faqat ovozli suhbatda gapira olmaysiz.",
+      },
+    ],
+  },
+  {
+    id: "mentor-live-mic-optional-2026-12-01",
+    date: "2026-12-01",
+    audience: "mentor",
+    badge: "Yangilandi",
+    title: "Mikrofon endi jonli o'yinga kirishni to'smaydi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎙️",
+        title: "So'raladi, lekin majburiy emas",
+        text: "O'quvchidan mikrofonga ruxsat so'raladi va qaysi tugmani bosish ko'rsatiladi. Rad etgan o'quvchi ham o'yinga qo'shilib o'ynayveradi, faqat ovozli suhbatda gapira olmaydi.",
+      },
+    ],
+  },
+  {
     id: "student-arena-map-stage-fix-2026-11-30",
     date: "2026-11-30",
     audience: "student",
