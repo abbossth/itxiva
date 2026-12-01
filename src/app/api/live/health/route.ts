@@ -23,6 +23,8 @@ export function GET() {
       memFreeMb: Math.round(os.freemem() / 1048576),
       rssMb: Math.round(process.memoryUsage().rss / 1048576),
       driver: d ? { lastTickAgoS: Math.round((Date.now() - d.at) / 1000), tickMs: d.ms, activeGames: d.active } : null,
+      // So'nggi 2 daqiqada o'quvchilar holat so'ragan o'yinlar soni — avtomatik deploy shu 0 bo'lguncha kutadi
+      liveNow: new Set(snapshotStats().filter((x) => x.at >= Date.now() - 120_000).map((x) => x.gameId)).size,
       snapshots: { loadsPerMin: ms.length, p50: ms[Math.floor(ms.length / 2)] ?? 0, max: ms[ms.length - 1] ?? 0, maxPlayers: Math.max(0, ...snaps.map((s) => s.players)) },
       ...requestStats(),
     },

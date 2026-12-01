@@ -166,7 +166,6 @@ const activeFilter = () => ({ status: { $ne: "finished" as LiveGameStatus }, cre
 // Guruhning faol o'yini: har bir o'quvchi tabi 20 s da bir so'raydi — guruh bo'yicha 3 s keshlanadi
 // (200 ta ochiq tab bazaga sekundiga 10 ta emas, guruhga 3 s da bitta so'rov). O'yin ochilganda/yakunlanganda tozalanadi.
 type ActiveGameDoc = { _id: mongoose.Types.ObjectId; mode: LiveGameMode; status: LiveGameStatus };
-type ActiveGame = ActiveGameDoc | null;
 const ACTIVE_TTL_MS = process.env.VITEST ? 0 : 3000;
 const activeByGroup = new Map<string, { at: number; p: Promise<ActiveGameDoc[]> }>();
 /** Guruhga ochiq faol o'yinlar (mentor o'yini birinchi) — 3 s keshlanadi */
@@ -190,9 +189,6 @@ function activeGamesOfGroup(groupId: string, grade: number | null = null): Promi
   return p;
 }
 
-async function activeGameOfGroup(groupId: string, grade: number | null = null): Promise<ActiveGame> {
-  return (await activeGamesOfGroup(groupId, grade))[0] ?? null;
-}
 
 // ---------------- Mentor ----------------
 
@@ -1506,28 +1502,32 @@ const toRows = (players: ILiveGamePlayer[], mode: LiveGameMode, index: number, p
     };
   });
 
+// Proyektor har soniyada so'raydi: unga kerak bo'lmagan og'ir maydonlar (har sinf savollari, jang o'qlari) tortilmaydi
+const HOST_GAME_FIELDS = "-gradeQuestions";
+const HOST_PLAYER_FIELDS = "-arena.shots -arena.used";
+
 export async function getLiveHostStateAction(gameId: string): Promise<Result<LiveHostState>> {
   try {
     await requireMentor();
     if (!mongoose.isValidObjectId(gameId)) return fail("O'yin topilmadi");
     await connectDB();
-    let game = await LiveGame.findById(gameId).lean();
+    let game = await LiveGame.findById(gameId).select(HOST_GAME_FIELDS).lean();
     if (!game) return fail("O'yin topilmadi");
     if (!game.studentGame) markHostSeen(gameId);
     const [firstPlayers, group] = await Promise.all([
-      LiveGamePlayer.find({ gameId: game._id }).lean<(ILiveGamePlayer & { _id: mongoose.Types.ObjectId })[]>(),
+      LiveGamePlayer.find({ gameId: game._id }).select(HOST_PLAYER_FIELDS).lean<(ILiveGamePlayer & { _id: mongoose.Types.ObjectId })[]>(),
       Group.findById(game.groupId).select("name").lean(),
     ]);
     let players = firstPlayers;
     if (voteDue(game, players) && (await resolveArenaVote(game._id, voteStageOf(game.arena)))) {
       invalidateLiveSnapshot(gameId);
-      game = (await LiveGame.findById(gameId).lean()) ?? game;
-      players = await LiveGamePlayer.find({ gameId: game._id }).lean<(ILiveGamePlayer & { _id: mongoose.Types.ObjectId })[]>();
+      game = (await LiveGame.findById(gameId).select(HOST_GAME_FIELDS).lean()) ?? game;
+      players = await LiveGamePlayer.find({ gameId: game._id }).select(HOST_PLAYER_FIELDS).lean<(ILiveGamePlayer & { _id: mongoose.Types.ObjectId })[]>();
     }
     // Mentor o'quvchi o'yinini kuzatayotganda ham o'yin o'zi yuraveradi
     if ((game.studentGame || game.status === "lobby") && (await autopilot({ game, players }))) {
-      game = (await LiveGame.findById(gameId).lean()) ?? game;
-      players = await LiveGamePlayer.find({ gameId: game._id }).lean<(ILiveGamePlayer & { _id: mongoose.Types.ObjectId })[]>();
+      game = (await LiveGame.findById(gameId).select(HOST_GAME_FIELDS).lean()) ?? game;
+      players = await LiveGamePlayer.find({ gameId: game._id }).select(HOST_PLAYER_FIELDS).lean<(ILiveGamePlayer & { _id: mongoose.Types.ObjectId })[]>();
     }
     const q = game.index >= 0 ? game.questions[game.index] : null;
     const revealed = game.status === "reveal" || game.status === "finished";

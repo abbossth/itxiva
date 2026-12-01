@@ -41,22 +41,36 @@ export function dmKeyOf(a: Id, b: Id): string {
   return [String(a), String(b)].sort().join(":");
 }
 
-export async function ensureGeneralRoom(): Promise<IChatRoom> {
-  await connectToDatabase();
-  return (await ChatRoom.findOneAndUpdate(
-    { kind: "general", groupId: null },
-    { $setOnInsert: { kind: "general", groupId: null, members: [] } },
-    { upsert: true, returnDocument: "after" }
-  ).lean())!;
+// Umumiy va guruh xonalari: har 20 s da har o'quvchi so'raydi — upsert (yozish) har safar emas, xona bor bo'lsa
+// oddiy o'qish; oxirgi xabar ma'lumoti eskirmasin deb kesh qisqa (3 s), bir vaqtdagi so'rovlar bitta o'qishni kutadi
+const ROOM_TTL_MS = process.env.VITEST ? 0 : 3000;
+const roomCache = new Map<string, { at: number; p: Promise<IChatRoom> }>();
+function cachedRoom(key: string, load: () => Promise<IChatRoom>): Promise<IChatRoom> {
+  const now = Date.now();
+  const c = roomCache.get(key);
+  if (c && now - c.at < ROOM_TTL_MS) return c.p;
+  const p = load().catch((err) => {
+    roomCache.delete(key);
+    throw err;
+  });
+  if (roomCache.size > 1000) roomCache.clear();
+  roomCache.set(key, { at: now, p });
+  return p;
 }
 
-export async function ensureGroupRoom(groupId: Id): Promise<IChatRoom> {
+async function findOrCreateRoom(filter: Record<string, unknown>): Promise<IChatRoom> {
   await connectToDatabase();
-  return (await ChatRoom.findOneAndUpdate(
-    { kind: "group", groupId: oid(groupId) },
-    { $setOnInsert: { kind: "group", groupId: oid(groupId), members: [] } },
-    { upsert: true, returnDocument: "after" }
-  ).lean())!;
+  const have = await ChatRoom.findOne(filter).lean();
+  if (have) return have;
+  return (await ChatRoom.findOneAndUpdate(filter, { $setOnInsert: { ...filter, members: [] } }, { upsert: true, returnDocument: "after" }).lean())!;
+}
+
+export function ensureGeneralRoom(): Promise<IChatRoom> {
+  return cachedRoom("general", () => findOrCreateRoom({ kind: "general", groupId: null }));
+}
+
+export function ensureGroupRoom(groupId: Id): Promise<IChatRoom> {
+  return cachedRoom(`g:${groupId}`, () => findOrCreateRoom({ kind: "group", groupId: oid(groupId) }));
 }
 
 const isMember = (room: Pick<IChatRoom, "members">, userId: string) => room.members.some((m) => String(m) === userId);
@@ -107,22 +121,28 @@ async function unreadCounts(rooms: IChatRoom[], userId: string, mutedOut?: Set<s
   for (const r of reads) if (r.muted) mutedOut?.add(String(r.roomId));
   const fresh = objectIdAt(new Date(Date.now() - FRESH_DAYS * 86_400_000));
   const out = new Map<string, number>();
-  await Promise.all(
-    rooms.map(async (r) => {
-      if (!r.lastMessageAt || Date.now() - new Date(r.lastMessageAt).getTime() > CHAT_MESSAGE_TTL_DAYS * 86_400_000) return out.set(String(r._id), 0);
-      const after = readOf.get(String(r._id)) ?? fresh;
-      const n = await ChatMessage.countDocuments(
-        { roomId: r._id, _id: { $gt: after }, senderId: { $ne: oid(userId) }, deletedAt: null },
-        { limit: UNREAD_CAP }
-      );
-      out.set(String(r._id), n);
-    })
-  );
+  // Bazaga faqat o'qilgan joydan keyin yangi xabar bo'lgan xonalar uchun boriladi (oxirgi xabar vaqti va o'qilgan
+  // xabar id'sidagi vaqt solishtiriladi) — va hammasi BITTA so'rov bilan sanaladi (har xona uchun alohida emas)
+  const ask: { roomId: mongoose.Types.ObjectId; after: mongoose.Types.ObjectId }[] = [];
+  for (const r of rooms) {
+    out.set(String(r._id), 0);
+    if (!r.lastMessageAt || Date.now() - new Date(r.lastMessageAt).getTime() > CHAT_MESSAGE_TTL_DAYS * 86_400_000) continue;
+    const after = (readOf.get(String(r._id)) as mongoose.Types.ObjectId | undefined) ?? fresh;
+    // lastReadId o'sha soniyadagi xabar bo'lishi mumkin — 1 s zaxira bilan
+    if (after.getTimestamp().getTime() >= new Date(r.lastMessageAt).getTime() + 1000) continue;
+    ask.push({ roomId: r._id as mongoose.Types.ObjectId, after: new mongoose.Types.ObjectId(String(after)) });
+  }
+  if (ask.length === 0) return out;
+  const counts = await ChatMessage.aggregate<{ _id: mongoose.Types.ObjectId; n: number }>([
+    { $match: { $or: ask.map((a) => ({ roomId: a.roomId, _id: { $gt: a.after } })), senderId: { $ne: oid(userId) }, deletedAt: null } },
+    { $group: { _id: "$roomId", n: { $sum: 1 } } },
+  ]);
+  for (const c of counts) out.set(String(c._id), Math.min(UNREAD_CAP, c.n));
   return out;
 }
 
 /** Foydalanuvchining xonalari (mentor uchun `watch` — a'zo bo'lmagan o'quvchilar guruhlari va shaxsiy xabarlar) */
-export async function listRooms(v: ChatViewer, opts: { watch?: boolean } = {}): Promise<ChatRoomItem[]> {
+export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?: boolean } = {}): Promise<ChatRoomItem[]> {
   await connectToDatabase();
   // Yangi deploydan keyin birinchi so'rovda: chiqmagan yangiliklar umumiy chatga post qilinadi (jarayonda bir marta)
   await syncNewsToChat().catch(() => {});
@@ -158,7 +178,7 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean } = {}): 
   const muted = new Set<string>();
   const unread = opts.watch ? new Map<string, number>() : await unreadCounts(rooms, v.userId, muted);
   // "yozmoqda…" — bitta so'rov bilan hamma xonalar uchun
-  const typers = opts.watch
+  const typers = opts.watch || !opts.typing
     ? []
     : await ChatTyping.find({ roomId: { $in: rooms.map((r) => r._id) }, userId: { $ne: oid(v.userId) }, at: { $gt: new Date(Date.now() - TYPING_FRESH_MS) } })
         .select("roomId name")

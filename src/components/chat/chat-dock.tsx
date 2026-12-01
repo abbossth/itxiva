@@ -89,6 +89,11 @@ export function ChatDock({ me, role }: { me: string; role: "mentor" | "student" 
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
+      // Jonli o'yin paytida chat so'ralmaydi: 50+ telefonning chat so'rovlari o'yin bilan bir bazani band qilmasin
+      if (/^\/(mentor\/)?live\/[^/]+/.test(window.location.pathname)) {
+        timer = setTimeout(() => void tick(), UNREAD_POLL_MS);
+        return;
+      }
       const d = await getJson<UnreadRes>("/api/chat/unread");
       if (!alive) return;
       if (d) {

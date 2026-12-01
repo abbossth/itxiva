@@ -45,10 +45,30 @@ const stats: SnapStat[] = [];
 export const snapshotStats = () => stats.slice();
 const sizes = new Map<string, number>();
 
+// Savollar o'yin yaratilganda yoziladi va o'zgarmaydi: ular (ayniqsa "barcha sinflar" o'yinida har sinf savollari)
+// har 0,5–1 s da bazadan qayta tortilmaydi — faqat birinchi marta, keyin xotiradan qo'shiladi
+type Statics = Pick<LeanGame, "questions" | "gradeQuestions">;
+const STATIC_TTL_MS = process.env.VITEST ? 0 : 10 * 60_000;
+const statics = new Map<string, { at: number; v: Statics }>();
+
+async function loadGame(gameId: string): Promise<LeanGame | null> {
+  const c = statics.get(gameId);
+  if (c && isFresh(c.at, STATIC_TTL_MS, Date.now())) {
+    const g = await LiveGame.findById(gameId).select("-questions -gradeQuestions").lean<LeanGame>();
+    return g ? ({ ...g, questions: c.v.questions, gradeQuestions: c.v.gradeQuestions } as LeanGame) : null;
+  }
+  const g = await LiveGame.findById(gameId).lean<LeanGame>();
+  if (g && STATIC_TTL_MS) {
+    if (statics.size > 300) statics.clear();
+    statics.set(gameId, { at: Date.now(), v: { questions: g.questions, gradeQuestions: g.gradeQuestions } });
+  }
+  return g;
+}
+
 async function load(gameId: string): Promise<LiveSnapshot | null> {
   const t0 = Date.now();
   const [game, players] = await Promise.all([
-    LiveGame.findById(gameId).lean<LeanGame>(),
+    loadGame(gameId),
     // Holat ekranlariga kerak bo'lmagan og'ir maydonlar (HTTP jangidagi o'q ro'yxatlari) yuklanmaydi
     LiveGamePlayer.find({ gameId }).select("-arena.shots -arena.used").lean<LeanPlayer[]>(),
   ]);

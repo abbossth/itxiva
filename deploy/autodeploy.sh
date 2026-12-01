@@ -16,6 +16,25 @@ remote="$(git ls-remote "$REPO" refs/heads/main | cut -f1)"
 [ "$remote" = "$(cat "$DIR/current" 2>/dev/null || true)" ] && exit 0
 [ "$remote" = "$(cat "$DIR/failed" 2>/dev/null || true)" ] && exit 0
 
+# Jonli o'yin ketayotganda build qilinmaydi: Next.js build 2 yadroli serverni to'liq band qiladi (o'yin va sayt
+# qotadi), deploydan keyin esa hamma telefon sahifani qayta yuklaydi. O'yinlar tugaguncha (ko'pi bilan 45 daqiqa) kutiladi.
+live_now() {
+  local n=0 x
+  for port in 3000 3001; do
+    x="$(curl -fsS --max-time 3 "http://127.0.0.1:$port/api/live/health" 2>/dev/null | sed -n 's/.*"liveNow":\([0-9]*\).*/\1/p' || true)"
+    [ -n "$x" ] && n=$((n + x))
+  done
+  echo "$n"
+}
+PENDING="$DIR/pending"
+if [ "$(cut -d' ' -f1 "$PENDING" 2>/dev/null || true)" != "$remote" ]; then echo "$remote $(date +%s)" > "$PENDING"; fi
+since="$(cut -d' ' -f2 "$PENDING" 2>/dev/null || echo 0)"
+games="$(live_now)"
+if [ "${games:-0}" -gt 0 ] && [ $(( $(date +%s) - since )) -lt 2700 ]; then
+  echo "Jonli o'yin ketyapti ($games ta) — deploy keyinroq: $remote"
+  exit 0
+fi
+
 echo "Yangi commit: $remote"
 [ -d "$SRC/.git" ] || git clone -q --filter=blob:none "$REPO" "$SRC"
 git -C "$SRC" fetch -q origin main
@@ -49,7 +68,13 @@ fi
 ls -1t "$DIR"/logs/build-*.log 2>/dev/null | tail -n +21 | xargs -r rm -f
 
 if "$DIR/deploy.sh" "$remote"; then
-  rm -f "$DIR/failed"
+  rm -f "$DIR/failed" "$PENDING"
+  # Deploy skriptlarining o'zi ham repo'dagi versiyaga yangilanadi (keyingi ishga tushishda kuchga kiradi)
+  for f in autodeploy.sh deploy.sh rollback.sh; do
+    if [ -f "$SRC/deploy/$f" ] && ! cmp -s "$SRC/deploy/$f" "$DIR/$f"; then
+      install -m 755 "$SRC/deploy/$f" "$DIR/$f.new" && mv -f "$DIR/$f.new" "$DIR/$f"
+    fi
+  done
 else
   echo "$remote" > "$DIR/failed"; exit 1
 fi

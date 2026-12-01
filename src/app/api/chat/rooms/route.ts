@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   if (!user || user.mustChangePassword) return NextResponse.json({ success: false, error: "Qayta kiring" }, { status: 401, headers: NO_STORE });
   try {
     const watch = req.nextUrl.searchParams.get("watch") === "1" && user.role === "mentor";
-    const rooms = await listRooms({ userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName }, { watch });
+    const rooms = await listRooms({ userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName }, { watch, typing: true });
     return NextResponse.json({ success: true, data: { rooms, me: user.userId, role: user.role } }, { headers: NO_STORE });
   } catch (err) {
     console.error("Chat rooms error:", err);

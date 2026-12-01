@@ -12,20 +12,36 @@ itxiva.uz {
 	redir https://www.itxiva.uz{uri} 308
 }
 
+(app_proxy) {
+	# Nusxa qayta ishga tushayotganda so'rov ikkinchisiga yoki biroz kutib qayta yuboriladi
+	health_uri /api/version
+	health_interval 5s
+	health_timeout 3s
+	# Ilova login cheklovi x-forwarded-for'ning birinchi qiymatini o'qiydi — u doim haqiqiy mijoz IP'si bo'lsin
+	header_up X-Forwarded-For {client_ip}
+	header_up X-Real-IP {client_ip}
+	lb_try_duration 20s
+	lb_try_interval 250ms
+}
+
 www.itxiva.uz {
 	encode zstd gzip
-	# Ikki nusxa (deploy paytida biri yangilanayotganda ikkinchisi javob beradi)
-	reverse_proxy 127.0.0.1:3000 127.0.0.1:3001 {
-		lb_policy least_conn
-		health_uri /api/version
-		health_interval 5s
-		health_timeout 3s
-		# Ilova login cheklovi x-forwarded-for'ning birinchi qiymatini o'qiydi — u doim haqiqiy mijoz IP'si bo'lsin
-		header_up X-Forwarded-For {client_ip}
-		header_up X-Real-IP {client_ip}
-		# Nusxa qayta ishga tushayotganda so'rov ikkinchisiga yoki biroz kutib qayta yuboriladi
-		lb_try_duration 20s
-		lb_try_interval 250ms
+	# Jonli o'yin holati: bitta o'yinning hamma so'rovlari (o'quvchilar va proyektor) BITTA nusxaga boradi
+	# (gameId bo'yicha). O'yin holati keshi bitta bo'ladi — bazaga yuklash ikki baravar kam, kesh ham doim mos.
+	# 2–3 o'yin bir vaqtda bo'lsa, ular ikki nusxa (ikki yadro) o'rtasida taqsimlanadi.
+	@live path /api/live/state /api/live/host /api/live/galaxy* /api/live/zone* /api/live/pvp*
+	handle @live {
+		reverse_proxy 127.0.0.1:3000 127.0.0.1:3001 {
+			lb_policy query gameId
+			import app_proxy
+		}
+	}
+	# Qolgan hammasi: kamroq band nusxaga
+	handle {
+		reverse_proxy 127.0.0.1:3000 127.0.0.1:3001 {
+			lb_policy least_conn
+			import app_proxy
+		}
 	}
 	log {
 		output file /var/log/caddy/itxiva.log {

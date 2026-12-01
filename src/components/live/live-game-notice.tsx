@@ -76,7 +76,8 @@ export function LiveGameNotice() {
   }, [pathname, check]);
 
   useEffect(() => {
-    const id = setInterval(() => document.visibilityState === "visible" && void check(), POLL_MS);
+    // O'yin ekranining o'zida tekshirish shart emas (bazaga ortiqcha so'rov)
+    const id = setInterval(() => document.visibilityState === "visible" && !/^\/live\/[^/]+/.test(window.location.pathname) && void check(), POLL_MS);
     const onVisible = () => document.visibilityState === "visible" && void check();
     // iOS Safari/Chrome sahifani orqaga qaytishda keshdan (bfcache) tiklaydi — shunda ham darhol tekshiriladi
     const onPageShow = (e: PageTransitionEvent) => e.persisted && void check();

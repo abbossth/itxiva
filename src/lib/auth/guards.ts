@@ -13,10 +13,12 @@ import { isFresh } from "@/lib/utils";
  * bazadan olinadi — aks holda u eski guruhining darslarini ko'rib qolardi.
  * `cache` bitta so'rov davomida bazaga faqat bir marta murojaat qilinishini ta'minlaydi.
  */
-// Foydalanuvchi holati server nusxasida 5 soniya saqlanadi: jonli o'yinda 100 o'quvchi har 1,5 s so'raganda
-// har so'rovga alohida baza murojaati ketmasin. Parol/rol/guruh o'zgarishi ko'pi bilan 5 soniyada kuchga kiradi.
+// Foydalanuvchi holati server nusxasida 15 soniya saqlanadi: jonli o'yinda 100 o'quvchi har 1,5 s so'raganda
+// har so'rovga alohida baza murojaati ketmasin. Rol/guruh o'zgarishi ko'pi bilan 15 soniyada kuchga kiradi.
 type UserFacts = { groupId?: { toString(): string } | null; role: string; mustChangePassword?: boolean; sessionVersion?: number } | null;
-const USER_TTL_MS = process.env.VITEST ? 0 : 5000;
+// 15 s: 150 o'yinchi har 1,5 s so'raganda bazaga 30 emas ~10 so'rov/s (bepul Atlas ~100 op/s bilan cheklangan).
+// Parol almashtirilganda sessionVersion farq qiladi va kesh baribir darhol yangilanadi (pastda)
+const USER_TTL_MS = process.env.VITEST ? 0 : 15_000;
 const userFacts = new Map<string, { at: number; p: Promise<UserFacts> }>();
 
 function loadUserFacts(userId: string, fresh = false): Promise<UserFacts> {

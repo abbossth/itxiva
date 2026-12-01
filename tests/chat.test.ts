@@ -441,9 +441,11 @@ describe("chat: tahrirlash va 'yozmoqda'", () => {
     await core.setTyping(dm.data.roomId, v(ali), true);
     expect(await core.typingIn(dm.data.roomId, String(vali._id))).toEqual(["Ali"]);
     expect(await core.typingIn(dm.data.roomId, String(ali._id))).toEqual([]);
-    const rooms = await core.listRooms(v(vali));
+    const rooms = await core.listRooms(v(vali), { typing: true });
     expect(rooms.find((r) => r.id === dm.data.roomId)?.typing).toEqual(["Ali"]);
-    await core.setTyping(dm.data.roomId, v(ali), false);
+    // bildirishnoma so'rovida (unread) "yozmoqda" so'ralmaydi
     expect((await core.listRooms(v(vali))).find((r) => r.id === dm.data.roomId)?.typing).toEqual([]);
+    await core.setTyping(dm.data.roomId, v(ali), false);
+    expect((await core.listRooms(v(vali), { typing: true })).find((r) => r.id === dm.data.roomId)?.typing).toEqual([]);
   });
 });

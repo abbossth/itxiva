@@ -29,6 +29,27 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-live-speed-2026-12-01",
+    date: "2026-12-01",
+    audience: "mentor",
+    badge: "Tezlik",
+    title: "Bir vaqtda bir nechta jonli o'yin — qotmasdan ⚡",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚡",
+        title: "Server yuki kamaytirildi",
+        text: "Jonli o'yin paytida o'quvchilar telefonidagi chat va bildirishnoma so'rovlari to'xtaydi. Chat ro'yxati bazaga bir necha baravar kam murojaat qiladi. O'yin savollari xotirada saqlanadi. Natijada 2–3 o'yin bir vaqtda, 50+ o'quvchi bilan ham sayt sekinlashmaydi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🛠️",
+        title: "Yangilanishlar o'yin paytida o'rnatilmaydi",
+        text: "Sayt yangilanishi (build) o'yin ketayotganda boshlanmaydi: o'yinlar tugaguncha kutadi, ko'pi bilan 45 daqiqa. Ilgari aynan shu paytda server to'liq band bo'lib, o'yin qotib qolardi.",
+      },
+    ],
+  },
+  {
     id: "student-live-many-games-2026-12-01",
     date: "2026-12-01",
     audience: "student",
