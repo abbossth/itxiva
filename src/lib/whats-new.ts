@@ -29,6 +29,42 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-homework-honest-2026-12-01",
+    date: "2026-12-01",
+    audience: "student",
+    badge: "Uy vazifasi",
+    title: "Uy vazifasini o'zingiz bajaring ✍️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "✍️",
+        title: "Nusxalash cheklandi",
+        text: "Yozish maydonlariga (uy vazifasi javobi, chat) 100 belgidan uzun tayyor matnni qo'yib bo'lmaydi, vazifa matnini esa nusxalab bo'lmaydi. Javobni o'zingiz yozing: shunda bilim ham, coin ham sizniki.",
+      },
+      {
+        art: "emoji",
+        emoji: "🕵️",
+        title: "Halollik tekshiruvi",
+        text: "Javob sinfdoshlar javoblari bilan solishtiriladi va AI yozganmi-yo'qmi tekshiriladi. Ko'chirilgan yoki AI yozgan javobni ustoz alohida ko'rib chiqadi.",
+      },
+    ],
+  },
+  {
+    id: "mentor-homework-honest-2026-12-01",
+    date: "2026-12-01",
+    audience: "mentor",
+    badge: "Uy vazifasi",
+    title: "AI va ko'chirishga qarshi yangi nazorat",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🕵️",
+        title: "Ko'proq dalil — sizning qaroringiz",
+        text: "O'quvchi yozish maydoniga 100 belgidan uzun matn qo'ya olmaydi va topshiriq matnini nusxalay olmaydi. Tekshiruv hisobotida endi quyidagilar ham chiqadi: javob yozilayotganda necha marta boshqa oyna yoki ilovaga o'tilgani va qancha vaqt, tayyor matnni qo'yishga urinishlar soni. AI ehtimoli 60% va undan yuqori bo'lgan javobga AI avtomatik baho qo'ymaydi — u sizga qoldiriladi.",
+      },
+    ],
+  },
+  {
     id: "mentor-live-speed-2026-12-01",
     date: "2026-12-01",
     audience: "mentor",

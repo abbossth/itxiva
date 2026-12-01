@@ -17,6 +17,11 @@ export interface Authoring {
   pastes: number;
   /** Maydonda faol yozish vaqti, ms */
   ms: number;
+  /** Yozish davomida boshqa oyna/ilovaga o'tishlar va u yerdagi vaqt (ms) */
+  leaves?: number;
+  awayMs?: number;
+  /** Cheklov to'xtatgan uzun matn qo'yish urinishlari */
+  blocked?: number;
 }
 
 export interface HeuristicResult {
@@ -115,6 +120,15 @@ export function heuristicAiSignals(text: string, previous: string[] = [], author
         signals.push(`Matn qo'lda yozilgan (~${authoring.typed} belgi, ~${minutes} daqiqa) — o'quvchi o'zi yozganiga ishora`);
         score -= 10;
       }
+    }
+    // Tayyor matnni qo'yishga urinish (100 belgidan uzun qo'yish cheklovi to'xtatgan)
+    const blocked = authoring.blocked ?? 0;
+    if (blocked >= 1) add(blocked >= 3 ? 25 : 15, `${blocked} marta tayyor uzun matnni qo'yishga urindi (cheklov to'xtatdi)`);
+    // Yozish orasida boshqa oyna/ilovaga tez-tez o'tish — boshqa joydan (AI, do'stining javobi) ko'chirib yozish belgisi
+    const leaves = authoring.leaves ?? 0;
+    const awayMin = Math.round((authoring.awayMs ?? 0) / 60_000);
+    if (leaves >= 4 && authoring.typed >= MIN_HEURISTIC_CHARS) {
+      add(leaves >= 10 ? 25 : 12, `Javob yozilayotganda ${leaves} marta boshqa oyna/ilovaga o'tildi${awayMin > 0 ? ` (~${awayMin} daqiqa)` : ""} — boshqa joydan qarab yozgan bo'lishi mumkin`);
     }
   }
 

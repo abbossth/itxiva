@@ -21,11 +21,16 @@ const SIMILARITY_LIMIT = 60;
 export type AutoGradeOutcome = "graded" | "left" | "failed" | "skipped";
 
 /** Nega mentorga qoldirildi (bo'sh — avtomatik baholash mumkin) */
+/** Plagiat/AI tekshiruvi AI ehtimolini shundan yuqori bergan javob avtomatik baholanmaydi — ustoz ko'radi */
+const AI_SCORE_LIMIT = 60;
+
 export function autoGradeBlockers(
   review: Pick<HomeworkReview, "confidence" | "originality" | "checks"> & { unreadImages?: string[] },
-  similarity: number
+  similarity: number,
+  aiScore: number | null = null
 ): string[] {
   const reasons: string[] = [];
+  if (aiScore !== null && aiScore >= AI_SCORE_LIMIT) reasons.push(`AI bilan yozilgan bo'lishi ehtimoli ${aiScore}%`);
   if ((review.unreadImages?.length ?? 0) > 0) reasons.push("rasmlarni o'qiy olmadi");
   if (review.confidence === "low") reasons.push("AI ishonchi past");
   if (review.originality.aiLikelihood === "high") reasons.push("AI yordamida yozilgan bo'lishi mumkin");
@@ -63,7 +68,7 @@ export async function autoGradeHomework(submissionId: string): Promise<AutoGrade
     const r = await markSubmissionOffTopic(submissionId);
     if (r.ok) return "graded";
   }
-  const reasons = autoGradeBlockers(review, sub.integrity?.similarity ?? 0);
+  const reasons = autoGradeBlockers(review, sub.integrity?.similarity ?? 0, sub.integrity?.aiScore ?? null);
   if (reasons.length > 0) {
     await mark("done", `Mentorga qoldirildi: ${reasons.join(", ")}. AI taklifi: ${review.score} ball`);
     return "left";

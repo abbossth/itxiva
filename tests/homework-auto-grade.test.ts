@@ -156,6 +156,13 @@ describe("AI avtomatik baholash", () => {
     ).toEqual(["javobning ko'p qismini ko'ra olmadi"]);
   });
 
+  it("AI ehtimoli 60% va undan yuqori bo'lsa — ustozga qoldiriladi", () => {
+    const base = { confidence: good.confidence, originality: good.originality, checks: good.checks };
+    expect(autoGradeBlockers(base, 0, 59)).toEqual([]);
+    expect(autoGradeBlockers(base, 0, 72)).toEqual(["AI bilan yozilgan bo'lishi ehtimoli 72%"]);
+    expect(autoGradeBlockers(base, 0, null)).toEqual([]);
+  });
+
   it("AI ishlamay qolgan javob: mentor vazifani ochganda fonda qayta tekshiriladi; \"Hozir qayta urinish\" ham ishlaydi", async () => {
     const { student, mentor, lessonId } = await seed();
     next = new Error("AI xizmati hozir band");

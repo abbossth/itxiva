@@ -55,6 +55,8 @@ interface HomeworkPanelProps {
   readOnly?: boolean;
 }
 
+const blockCopy = (e: React.SyntheticEvent) => e.preventDefault();
+
 export function HomeworkPanel({ lessonId, task, submission, readOnly = false }: HomeworkPanelProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -69,7 +71,38 @@ export function HomeworkPanel({ lessonId, task, submission, readOnly = false }: 
   const [editing, setEditing] = useState(state === "missing" || state === "returned");
   const [text, setText] = useState(submission?.text ?? "");
   // Yozish jarayoni (plagiat/AI tekshiruvi uchun faqat sonlar): qo'lda yozilgan va joylashtirilgan belgilar, faol vaqt
-  const authoring = useRef({ typed: 0, pasted: 0, pastes: 0, ms: 0, last: 0, pasting: false });
+  const authoring = useRef({ typed: 0, pasted: 0, pastes: 0, ms: 0, last: 0, pasting: false, leaves: 0, awayMs: 0, awayAt: 0, blocked: 0 });
+  // Javob yozila boshlagandan keyin: boshqa oyna/ilovaga o'tishlar va cheklov to'xtatgan uzun matn qo'yishlar
+  // (AI yoki do'stining javobidan qarab yozishni ustoz ko'rishi uchun — faqat sonlar)
+  useEffect(() => {
+    if (!editing || readOnly) return;
+    const a = authoring.current;
+    const started = () => a.typed + a.pasted > 0;
+    const goAway = () => {
+      if (!started() || a.awayAt) return;
+      a.awayAt = Date.now();
+      a.leaves += 1;
+    };
+    const comeBack = () => {
+      if (!a.awayAt) return;
+      a.awayMs += Math.min(Date.now() - a.awayAt, 6 * 3600_000);
+      a.awayAt = 0;
+    };
+    const onVis = () => (document.visibilityState === "hidden" ? goAway() : comeBack());
+    const onBlocked = (e: Event) => {
+      if ((e.target as HTMLElement | null)?.id === "hw-text") a.blocked += 1;
+    };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("blur", goAway);
+    window.addEventListener("focus", comeBack);
+    document.addEventListener("itxiva:paste-blocked", onBlocked);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("blur", goAway);
+      window.removeEventListener("focus", comeBack);
+      document.removeEventListener("itxiva:paste-blocked", onBlocked);
+    };
+  }, [editing, readOnly]);
   const [links, setLinks] = useState<string[]>(submission?.links ?? []);
   const [files, setFiles] = useState<IHomeworkFile[]>(submission?.files ?? []);
   const [linkDraft, setLinkDraft] = useState("");
@@ -172,7 +205,7 @@ export function HomeworkPanel({ lessonId, task, submission, readOnly = false }: 
         text,
         links: linksToSend,
         files,
-        authoring: { typed: a.typed, pasted: a.pasted, pastes: a.pastes, ms: Math.round(a.ms) },
+        authoring: { typed: a.typed, pasted: a.pasted, pastes: a.pastes, ms: Math.round(a.ms), leaves: a.leaves, awayMs: Math.round(a.awayMs), blocked: a.blocked },
       });
       if (res.success) {
         toast.success(res.message || "Javob yuborildi");
@@ -208,7 +241,11 @@ export function HomeworkPanel({ lessonId, task, submission, readOnly = false }: 
       {!readOnly && <HomeworkSteps state={state} />}
 
       {/* Topshiriq */}
-      <div className="space-y-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 p-4 sm:p-5">
+      <div
+        className={`space-y-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 p-4 sm:p-5 ${readOnly ? "" : "select-none [-webkit-touch-callout:none]"}`}
+        // O'quvchi topshiriq matnini nusxalay olmaydi (AI'ga tashlab yechtirmasin) — o'qiydi va o'zi yozadi
+        {...(readOnly ? {} : { onCopy: blockCopy, onCut: blockCopy, onContextMenu: blockCopy, onDragStart: blockCopy })}
+      >
         {task.instructions && (
           <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed">
             {task.instructions}

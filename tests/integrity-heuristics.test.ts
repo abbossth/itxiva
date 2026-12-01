@@ -107,3 +107,17 @@ describe("fayl mazmuni bo'yicha plagiat", () => {
     void mongoose;
   });
 });
+
+describe("yozish jarayoni: oyna almashtirish va tayyor matn qo'yish urinishlari", () => {
+  const text = "Mening fikrimcha bu vazifada sikl ishlatish kerak edi chunki har bir elementni tekshirish lozim va natijani chiqarish kerak bo'ladi shuning uchun men for siklidan foydalandim";
+  it("tez-tez boshqa oynaga o'tish va bloklangan paste — AI ehtimolini oshiradi va sababi yoziladi", () => {
+    const clean = heuristicAiSignals(text, [], { typed: 400, pasted: 0, pastes: 0, ms: 300_000 });
+    const sus = heuristicAiSignals(text, [], { typed: 400, pasted: 0, pastes: 0, ms: 300_000, leaves: 12, awayMs: 8 * 60_000, blocked: 3 });
+    expect((sus.score ?? 0) - (clean.score ?? 0)).toBeGreaterThanOrEqual(40);
+    expect(sus.signals.join(" ")).toContain("12 marta boshqa oyna");
+    expect(sus.signals.join(" ")).toContain("3 marta tayyor uzun matnni");
+    // bir-ikki marta chiqish — normal
+    const few = heuristicAiSignals(text, [], { typed: 400, pasted: 0, pastes: 0, ms: 300_000, leaves: 2 });
+    expect(few.score).toBe(clean.score);
+  });
+});

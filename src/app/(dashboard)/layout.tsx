@@ -20,6 +20,7 @@ import { LevelUpModal } from "@/components/gamification/level-up-modal";
 import { WhatsNewModal } from "@/components/news/whats-new-modal";
 import { RewardCelebration } from "@/components/gamification/reward-celebration";
 import { LiveGameNotice } from "@/components/live/live-game-notice";
+import { PasteLimit } from "@/components/anti-cheat/paste-limit";
 import { PenaltyNotice } from "@/components/gamification/penalty-notice";
 import { accentCss } from "@/lib/theme-accents";
 import { resolveAmbience } from "@/lib/ambience";
@@ -129,6 +130,8 @@ export default async function DashboardLayout({
       {/* Jarima (sababsiz qoldirish, topshirilmagan vazifa): qancha coin olingani va sababi — tabrikdan oldin */}
       {/* Guruhda jonli o'yin ochilganda: ekran o'rtasida "Qo'shilish" (header tugmasi ham shu holatdan) */}
       {session.role === "student" && <LiveGameNotice />}
+      {/* O'quvchi: yozish maydonlariga 100 belgidan uzun matnni nusxalab qo'yib bo'lmaydi */}
+      {session.role === "student" && <PasteLimit />}
       <ChatDock me={session.userId} role={session.role} />
       {session.role === "student" && <PenaltyNotice waitForLevelUp={Boolean(levelState?.levelUp)} />}
       {session.role === "student" && <RewardCelebration waitForLevelUp={Boolean(levelState?.levelUp)} />}

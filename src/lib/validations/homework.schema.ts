@@ -45,6 +45,9 @@ export const homeworkSubmitSchema = z
         pasted: z.number().int().min(0).max(1_000_000),
         pastes: z.number().int().min(0).max(10_000),
         ms: z.number().int().min(0).max(86_400_000),
+        leaves: z.number().int().min(0).max(100_000).optional(),
+        awayMs: z.number().int().min(0).max(7 * 86_400_000).optional(),
+        blocked: z.number().int().min(0).max(100_000).optional(),
       })
       .nullish(),
   })

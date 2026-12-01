@@ -19,6 +19,11 @@ export interface IHomeworkAuthoring {
   pasted: number;
   pastes: number;
   ms: number;
+  /** Yozish davomida boshqa oyna/ilovaga o'tishlar soni va u yerda o'tgan vaqt (ms) */
+  leaves?: number;
+  awayMs?: number;
+  /** Cheklov to'xtatgan uzun matn qo'yish urinishlari */
+  blocked?: number;
 }
 
 export interface IIntegrityMatch {
@@ -173,7 +178,7 @@ const HomeworkSubmissionSchema = new Schema<IHomeworkSubmission>(
     appealCount: { type: Number, default: 0 },
     offTopic: { type: Boolean, default: false },
     authoring: {
-      type: new Schema<IHomeworkAuthoring>({ typed: Number, pasted: Number, pastes: Number, ms: Number }, { _id: false }),
+      type: new Schema<IHomeworkAuthoring>({ typed: Number, pasted: Number, pastes: Number, ms: Number, leaves: Number, awayMs: Number, blocked: Number }, { _id: false }),
       default: null,
     },
     aiGrade: {
