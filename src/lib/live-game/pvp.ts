@@ -138,14 +138,14 @@ export const DOWN_HP = 10;
 export const BLEED_MS = 1000;
 /** Yiqilganning tezligi (oddiy tezlikka nisbatan) */
 export const DOWNED_SPEED = 0.35;
-export const REVIVE_MS = 5000;
+export const REVIVE_MS = 3000;
 export const REVIVE_R = 90;
 export const REVIVE_HP = 50;
 /** Bitta o'yinchi ko'pi bilan necha marta qutqariladi (keyingi safar to'g'ridan-to'g'ri chiqadi) */
 export const MAX_REVIVES = 2;
 /** O'lgan (chiqqan) jamoadoshni ham tiriltirish mumkin: o'lganidan keyin shu vaqt ichida, sekinroq va kamroq HP bilan */
 export const REVIVE_DEAD_WINDOW_MS = 30_000;
-export const REVIVE_DEAD_MS = 5000;
+export const REVIVE_DEAD_MS = 3000;
 export const REVIVE_DEAD_HP = 30;
 /** O'lgan jamoadoshni hali tiriltirsa bo'ladimi */
 export function revivableDead(p: { out: boolean; outAt?: number | null; revives?: number; team?: number }, now: number): boolean {

@@ -29,6 +29,36 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-arena-revive-3s-2026-12-01",
+    date: "2026-12-01",
+    audience: "student",
+    badge: "Yangilandi",
+    title: "Kiber arena: jamoadoshni ko'tarish endi 3 soniya 🩹",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🩹",
+        title: "Tezroq qutqaring",
+        text: "Yiqilgan yoki o'lgan jamoadoshingizni tiriltirish uchun endi F (yoki 🩹) ni 5 emas, 3 soniya bosib turish kifoya. Yiqilgan 50 HP bilan, o'lgan (30 soniya ichida) 30 HP bilan turadi.",
+      },
+    ],
+  },
+  {
+    id: "mentor-arena-revive-3s-2026-12-01",
+    date: "2026-12-01",
+    audience: "mentor",
+    badge: "Yangilandi",
+    title: "Kiber arena: tiriltirish 3 soniyaga qisqardi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🩹",
+        title: "5 s → 3 s",
+        text: "Jamoaviy jangda yiqilgan yoki o'lgan jamoadoshni ko'tarish endi 3 soniya bosib turishni talab qiladi. Proyektorda ko'tarish halqasi ham shunga mos tezroq to'ladi.",
+      },
+    ],
+  },
+  {
     id: "student-live-mic-optional-2026-12-01",
     date: "2026-12-01",
     audience: "student",
