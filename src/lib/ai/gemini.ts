@@ -4,6 +4,7 @@ import { readModelCooldowns, writeModelCooldown } from "./cache";
 // Asosiy AI provayder: Gemini (bepul tarif). SDK o'rnatilmagan — REST API to'g'ridan-to'g'ri chaqiriladi.
 
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
+const INTERACTIONS = "https://generativelanguage.googleapis.com/v1beta/interactions";
 // Bepul tarifda ishlaydigan eng kuchli model birinchi; u band bo'lsa (503/429) yoki topilmasa, keyingisiga o'tiladi.
 // (Pro modellar bepul tarifda yo'q — 429 qaytaradi.)
 // Bepul tarifda kunlik limit har model uchun alohida (kuniga ~20 so'rov), shuning uchun ro'yxat uzun:
@@ -64,11 +65,17 @@ export function quotaRetryMs(data: GeminiResponse): number | null {
   return Math.min(ms, MAX_QUOTA_COOLDOWN_MS);
 }
 
-async function callModel(
-  model: string,
-  body: unknown,
-  signal: AbortSignal
-): Promise<{ status: number; data: GeminiResponse }> {
+type GcBody = {
+  systemInstruction: { parts: { text: string }[] };
+  contents: { role: string; parts: ({ text: string } | { inlineData: { mimeType: string; data: string } })[] }[];
+  generationConfig: { maxOutputTokens: number; responseJsonSchema?: unknown };
+};
+
+// Yangi kalitlar (masalan, "AQ." bilan boshlanadigan) uchun Google eski generateContent usulini yopgan (404) —
+// ular faqat Interactions API orqali ishlaydi. Qaysi model qaysi yo'l bilan ishlashi eslab qolinadi.
+const interactionsOnly = new Set<string>();
+
+async function callGenerateContent(model: string, body: GcBody, signal: AbortSignal): Promise<{ status: number; data: GeminiResponse }> {
   const res = await fetch(`${ENDPOINT}/${model}:generateContent`, {
     method: "POST",
     headers: {
@@ -81,6 +88,50 @@ async function callModel(
   });
   const data = (await res.json().catch(() => ({}))) as GeminiResponse;
   return { status: res.status, data };
+}
+
+/** Interactions API: xuddi shu so'rov yangi formatda; javob eski ko'rinishga keltiriladi (qolgan kod o'zgarmaydi) */
+async function callInteractions(model: string, body: GcBody, signal: AbortSignal): Promise<{ status: number; data: GeminiResponse }> {
+  const input = body.contents[0].parts.map((p) =>
+    "text" in p
+      ? { type: "text", text: p.text }
+      : { type: p.inlineData.mimeType === "application/pdf" ? "document" : "image", data: p.inlineData.data, mime_type: p.inlineData.mimeType }
+  );
+  const res = await fetch(`${INTERACTIONS}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-goog-api-key": process.env.GEMINI_API_KEY ?? "" },
+    body: JSON.stringify({
+      model,
+      system_instruction: body.systemInstruction.parts.map((p) => p.text).join("\n"),
+      input,
+      response_format: { type: "text", mime_type: "application/json", ...(body.generationConfig.responseJsonSchema ? { schema: body.generationConfig.responseJsonSchema } : {}) },
+      generation_config: { max_output_tokens: body.generationConfig.maxOutputTokens, thinking_level: "low" },
+      // O'quvchi javoblari Google'da saqlanmasin
+      store: false,
+    }),
+    signal: AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), signal]),
+    cache: "no-store",
+  });
+  const raw = (await res.json().catch(() => ({}))) as {
+    status?: string;
+    steps?: { type?: string; content?: { type?: string; text?: string }[] }[];
+    error?: { message?: string; code?: string | number };
+  };
+  if (!res.ok) return { status: res.status, data: { error: { message: raw.error?.message ?? "", status: String(raw.error?.code ?? "") } } };
+  const text = (raw.steps ?? [])
+    .filter((st) => st.type === "model_output")
+    .flatMap((st) => st.content ?? [])
+    .map((c) => (c.type === "text" ? c.text ?? "" : ""))
+    .join("");
+  return { status: 200, data: { candidates: [{ content: { parts: [{ text }] }, finishReason: raw.status === "incomplete" ? "MAX_TOKENS" : undefined }] } };
+}
+
+async function callModel(model: string, body: GcBody, signal: AbortSignal): Promise<{ status: number; data: GeminiResponse }> {
+  if (interactionsOnly.has(model)) return callInteractions(model, body, signal);
+  const r = await callGenerateContent(model, body, signal);
+  if (r.status !== 404) return r;
+  interactionsOnly.add(model);
+  return callInteractions(model, body, signal);
 }
 
 /**
