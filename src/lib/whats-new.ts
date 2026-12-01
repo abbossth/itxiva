@@ -38,8 +38,8 @@ export const NEWS: NewsItem[] = [
       {
         art: "emoji",
         emoji: "🎙️",
-        title: "Ruxsat — ixtiyoriy",
-        text: "O'yinni ochganda brauzer mikrofonga ruxsat so'raydi: ovozli suhbat uchun «Ruxsat berish» ni bosing. Rad etsangiz yoki «Keyinroq» desangiz ham o'yinga bemalol qo'shilib o'ynaysiz, faqat ovozli suhbatda gapira olmaysiz.",
+        title: "Mikrofon — faqat kerak bo'lsa",
+        text: "Jonli o'yinga hech qanday ruxsatsiz darhol qo'shilasiz. Ovozli suhbatda gapirmoqchi bo'lsangiz, mikrofon tugmasini bosing — brauzer ruxsat so'raydi, «Ruxsat berish» ni tanlang.",
       },
     ],
   },
@@ -53,8 +53,8 @@ export const NEWS: NewsItem[] = [
       {
         art: "emoji",
         emoji: "🎙️",
-        title: "So'raladi, lekin majburiy emas",
-        text: "O'quvchidan mikrofonga ruxsat so'raladi va qaysi tugmani bosish ko'rsatiladi. Rad etgan o'quvchi ham o'yinga qo'shilib o'ynayveradi, faqat ovozli suhbatda gapira olmaydi.",
+        title: "Faqat mikrofon tugmasi bosilganda",
+        text: "O'quvchi jonli o'yinga ruxsatsiz darhol qo'shiladi. Mikrofonga ruxsat faqat o'quvchi ovozli suhbatdagi mikrofon tugmasini bosganda so'raladi.",
       },
     ],
   },

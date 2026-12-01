@@ -30,7 +30,6 @@ import { AdventureMine } from "./adventure-boards";
 import { LobbyGuide, TAB_HINTS } from "./lobby-guide";
 import { EmotePad, EmoteShop, EmoteStrip } from "./emote-pad";
 import { VoiceChat } from "./voice/voice-chat";
-import { MediaPrompt, useMediaGate } from "./media-gate";
 import { BoosterBar, BoosterShop } from "./boosters";
 import { StudentFundPanel } from "./student-fund";
 import { PODIUM_REVEAL_MS } from "@/lib/live-game/podium";
@@ -46,8 +45,7 @@ const POLL_MS = 1500;
 export function LivePlayerScreen({ initial }: { initial: LivePlayerState }) {
   const [state, setState] = useState(initial);
   // Mikrofon va karnayga ruxsat — o'yinga kirish sharti
-  const media = useMediaGate();
-  // Mikrofon majburiy emas: brauzer ruxsat so'raydi, lekin rad etsa ham o'yinga qo'shilaveradi
+  // Mikrofon so'ralmaydi: o'quvchi ovozli suhbatdagi mikrofon tugmasini bosgandagina brauzer ruxsat so'raydi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [chest, setChest] = useState<{ kind: string; text: string; key: number } | null>(null);
@@ -267,7 +265,6 @@ export function LivePlayerScreen({ initial }: { initial: LivePlayerState }) {
         )}
 
         {/* Ovozli suhbat: o'yinga qo'shilganlar uchun (savol paytida — faqat javob berganlar bilan; g'oliblar e'lonida ham) */}
-        {state.status !== "finished" && <MediaPrompt gate={media} />}
         {state.joined && !state.studentGame?.cancelled && <VoiceChat gameId={state.id} />}
 
         {weak && (

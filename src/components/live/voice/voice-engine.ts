@@ -350,7 +350,7 @@ export class VoiceEngine {
     } catch (e) {
       this.stopMic();
       const denied = e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "SecurityError");
-      this.set({ mic: false, error: denied ? "Mikrofonga ruxsat berilmadi — brauzer sozlamasidan ruxsat bering" : "Mikrofonni yoqib bo'lmadi" });
+      this.set({ mic: false, error: denied ? "Mikrofonga ruxsat berilmadi. Yoqish: manzil satridagi 🔒 → «Ruxsatlar» → «Mikrofon» → «Ruxsat berish», keyin qayta bosing" : "Mikrofonni yoqib bo'lmadi" });
     }
   }
 
