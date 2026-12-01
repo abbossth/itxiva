@@ -165,26 +165,33 @@ const activeFilter = () => ({ status: { $ne: "finished" as LiveGameStatus }, cre
 
 // Guruhning faol o'yini: har bir o'quvchi tabi 20 s da bir so'raydi — guruh bo'yicha 3 s keshlanadi
 // (200 ta ochiq tab bazaga sekundiga 10 ta emas, guruhga 3 s da bitta so'rov). O'yin ochilganda/yakunlanganda tozalanadi.
-type ActiveGame = { _id: mongoose.Types.ObjectId; mode: LiveGameMode; status: LiveGameStatus } | null;
+type ActiveGameDoc = { _id: mongoose.Types.ObjectId; mode: LiveGameMode; status: LiveGameStatus };
+type ActiveGame = ActiveGameDoc | null;
 const ACTIVE_TTL_MS = process.env.VITEST ? 0 : 3000;
-const activeByGroup = new Map<string, { at: number; p: Promise<ActiveGame> }>();
-function activeGameOfGroup(groupId: string, grade: number | null = null): Promise<ActiveGame> {
+const activeByGroup = new Map<string, { at: number; p: Promise<ActiveGameDoc[]> }>();
+/** Guruhga ochiq faol o'yinlar (mentor o'yini birinchi) — 3 s keshlanadi */
+function activeGamesOfGroup(groupId: string, grade: number | null = null): Promise<ActiveGameDoc[]> {
   const now = Date.now();
   const c = activeByGroup.get(groupId);
   if (c && isFresh(c.at, ACTIVE_TTL_MS, now)) return c.p;
   // Guruh o'yini yoki butun sinf uchun ochilgan o'quvchi o'yini; mentor o'yini birinchi
-  const p = LiveGame.findOne({
+  const p = LiveGame.find({
     ...activeFilter(),
     $or: [{ groupId }, ...(grade !== null ? [{ grade }] : []), { allGrades: true }],
   })
     .select("mode status")
     .sort({ studentGame: 1, createdAt: -1 })
-    .lean<ActiveGame>()
+    .limit(10)
+    .lean<ActiveGameDoc[]>()
     .exec();
   if (activeByGroup.size > 2000) activeByGroup.clear();
   activeByGroup.set(groupId, { at: now, p });
   p.catch(() => activeByGroup.delete(groupId));
   return p;
+}
+
+async function activeGameOfGroup(groupId: string, grade: number | null = null): Promise<ActiveGame> {
+  return (await activeGamesOfGroup(groupId, grade))[0] ?? null;
 }
 
 // ---------------- Mentor ----------------
@@ -1688,14 +1695,16 @@ async function loadGameForStudent(gameId: unknown, groupId: string | null | unde
 }
 
 /** Header va xabar oynasi: o'z guruhida faol o'yin bormi */
-export async function getMyActiveLiveGameAction(): Promise<{ id: string; mode: LiveGameMode; status: LiveGameStatus; joined: boolean } | null> {
+export async function getMyActiveLiveGameAction(): Promise<{ id: string; mode: LiveGameMode; status: LiveGameStatus; joined: boolean; count: number } | null> {
   const user = await getCurrentUser();
   if (user?.role !== "student" || !user.groupId) return null;
   await connectDB();
-  const game = await activeGameOfGroup(user.groupId, await gradeOfGroup(user.groupId));
-  if (!game) return null;
-  const joined = Boolean(await LiveGamePlayer.exists({ gameId: game._id, studentId: user.userId }));
-  return { id: game._id.toString(), mode: game.mode, status: game.status, joined };
+  const games = await activeGamesOfGroup(user.groupId, await gradeOfGroup(user.groupId));
+  if (games.length === 0) return null;
+  // Qo'shilgan o'yini bo'lsa — o'sha (qaytish uchun), bo'lmasa — birinchisi (mentor o'yini)
+  const mine = await LiveGamePlayer.findOne({ gameId: { $in: games.map((g) => g._id) }, studentId: user.userId }).select("gameId").sort({ _id: -1 }).lean();
+  const game = (mine && games.find((g) => g._id.equals(mine.gameId))) || games[0];
+  return { id: game._id.toString(), mode: game.mode, status: game.status, joined: Boolean(mine && game._id.equals(mine.gameId)), count: games.length };
 }
 
 export async function joinLiveGameAction(gameId: string): Promise<Result<{ joined: boolean }>> {
@@ -1706,6 +1715,8 @@ export async function joinLiveGameAction(gameId: string): Promise<Result<{ joine
     if (!game || game.status === "finished") return fail("O'yin topilmadi yoki yakunlangan");
     const exists = await LiveGamePlayer.exists({ gameId: game._id, studentId: user.userId });
     if (exists) return { success: true, data: { joined: true } };
+    // Dars vaqtida boshqa o'quvchi ochgan o'yinga qo'shilib bo'lmaydi (mentor o'yini — mumkin)
+    if (game.studentGame && String(game.creatorId ?? "") !== user.userId && (await groupInLessonNow(user.groupId))) return fail(LESSON_LOCK_TEXT);
     // Darsni sababsiz qoldirgan — bir necha kun jonli o'yinga kira olmaydi (mentor sozlaydi)
     const rules = (await getAppSettings()).studentGames;
     if (game.studentGame || rules.absenceBanAllGames) {
@@ -2886,6 +2897,15 @@ export interface StudentGameSetup {
   myActive: string | null;
 }
 
+const LESSON_LOCK_TEXT = "Dars vaqtida o'quvchilar o'yiniga qo'shilib bo'lmaydi — darsdan keyin qo'shiling";
+
+/** O'quvchi guruhida hozir dars ketyaptimi (jadval bo'yicha yoki davomat ochiq) */
+async function groupInLessonNow(groupId: string | null | undefined): Promise<boolean> {
+  if (!groupId || !mongoose.isValidObjectId(groupId)) return false;
+  const [g, session] = await Promise.all([Group.findById(groupId).select("schedule").lean(), AttendanceSession.exists({ groupId, status: "active" })]);
+  return Boolean(session) || isLessonNow(g?.schedule);
+}
+
 /** Nima uchun hozir yaratib bo'lmaydi (null — mumkin) */
 async function studentGameBlock(user: { userId: string; groupId?: string | null }, audience: StudentGameAudience): Promise<string | null> {
   const settings = (await getAppSettings()).studentGames;
@@ -3266,6 +3286,8 @@ export interface PlayableGame {
   players: number;
   joined: boolean;
   mine: boolean;
+  /** Dars vaqti: boshqa o'quvchi o'yiniga qo'shilib bo'lmaydi */
+  lessonLock: boolean;
 }
 
 /** O'quvchi: hozir qo'shilish mumkin bo'lgan o'yinlar (mentor o'yini va guruh/sinf o'quvchilari o'yinlari) */
@@ -3290,6 +3312,7 @@ export async function getPlayableGamesAction(): Promise<Result<PlayableGame[]>> 
     ]);
     const n = new Map(counts.map((c) => [String(c._id), c.n]));
     const joined = new Set(mine.map((m) => String(m.gameId)));
+    const inLesson = games.some((g) => g.studentGame) ? await groupInLessonNow(user.groupId) : false;
     return {
       success: true,
       data: games.map((g) => ({
@@ -3302,6 +3325,7 @@ export async function getPlayableGamesAction(): Promise<Result<PlayableGame[]>> 
         players: n.get(g._id.toString()) ?? 0,
         joined: joined.has(g._id.toString()),
         mine: String(g.creatorId ?? "") === user.userId,
+        lessonLock: inLesson && Boolean(g.studentGame) && String(g.creatorId ?? "") !== user.userId && !joined.has(g._id.toString()),
       })),
     };
   } catch (err) {

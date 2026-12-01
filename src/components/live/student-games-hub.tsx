@@ -107,8 +107,8 @@ export function StudentGamesHub({ setup, games }: { setup: StudentGameSetup | nu
               <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-500">
                 <Users className="h-3.5 w-3.5" /> {g.players}
               </span>
-              <span className={cn("rounded-xl px-3 py-1.5 text-sm font-black", g.joined ? "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200" : "bg-violet-600 text-white")}>
-                {g.joined ? "Ochish" : "Qo'shilish"}
+              <span className={cn("rounded-xl px-3 py-1.5 text-sm font-black", g.joined || g.lessonLock ? "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200" : "bg-violet-600 text-white")}>
+                {g.joined ? "Ochish" : g.lessonLock ? "🔒 Darsdan keyin" : "Qo'shilish"}
               </span>
             </Link>
           );

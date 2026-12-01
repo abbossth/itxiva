@@ -6,7 +6,7 @@ import { ProtectedText } from "@/components/anti-cheat/protected-text";
 import { CharacterSvg } from "@/components/character/character-svg";
 import type { GameLook } from "@/lib/character/catalog";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Check, Crown, Gem, Hourglass, Shield, ShoppingBag, Sparkles, Users, Backpack, X, Zap } from "lucide-react";
+import { ArrowLeft, Check, Crown, Gem, Hourglass, Shield, ShoppingBag, Sparkles, Users, Backpack, X, Zap } from "lucide-react";
 import Link from "@/components/ui/link";
 import { useLivePoll, withRetry } from "./use-live-poll";
 import {
@@ -216,6 +216,10 @@ export function LivePlayerScreen({ initial }: { initial: LivePlayerState }) {
       <LiveShell className="min-h-[75vh]">
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
+            {/* Boshqa o'yinga o'tish: o'quvchi o'ziga ochiq istalgan o'yinni tanlaydi */}
+            <Link href="/live" aria-label="Boshqa o'yinlar" title="Boshqa o'yinlar" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20">
+              <ArrowLeft className="h-5 w-5" />
+            </Link>
             <span className={cn("flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br", MODE_COLORS[state.mode])}>
               <Icon className="h-5 w-5" />
             </span>

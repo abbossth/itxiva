@@ -14,7 +14,8 @@ import { cn } from "@/lib/utils";
 // O'quvchi guruhida jonli o'yin ochilganda: headerda tugma va (har o'yin uchun bir marta) ekran o'rtasida xabar.
 // Tekshiruvni bitta komponent qiladi (layout'da), header tugmasi shu yerdagi umumiy holatni o'qiydi.
 
-type ActiveGame = { id: string; mode: LiveGameMode; status: LiveGameStatus; joined: boolean } | null;
+/** count — guruhga ochiq o'yinlar soni (bir nechta bo'lsa header tugmasi o'yinlar ro'yxatiga olib boradi) */
+type ActiveGame = { id: string; mode: LiveGameMode; status: LiveGameStatus; joined: boolean; count?: number } | null;
 
 let current: ActiveGame = null;
 const listeners = new Set<() => void>();
@@ -149,9 +150,10 @@ export function LiveGameHeaderButton() {
   const game = useActiveGame();
   const pathname = usePathname();
   if (!game || pathname.startsWith("/live/")) return null;
+  const many = (game.count ?? 1) > 1;
   return (
     <Link
-      href={`/live/${game.id}`}
+      href={many ? "/live" : `/live/${game.id}`}
       title="Jonli o'yinga qo'shilish"
       className="relative inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 px-2.5 text-sm font-black text-white shadow-md shadow-fuchsia-600/30 transition-transform hover:scale-[1.03] sm:px-3"
     >
@@ -160,7 +162,7 @@ export function LiveGameHeaderButton() {
         <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" />
       </span>
       <Gamepad2 className="h-4 w-4" />
-      <span className="hidden md:inline">{game.joined ? "Jonli o'yinga qaytish" : "Jonli o'yinga qo'shilish"}</span>
+      <span className="hidden md:inline">{many ? `Jonli o'yinlar (${game.count})` : game.joined ? "Jonli o'yinga qaytish" : "Jonli o'yinga qo'shilish"}</span>
     </Link>
   );
 }

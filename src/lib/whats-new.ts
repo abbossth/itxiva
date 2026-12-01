@@ -29,6 +29,42 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-live-many-games-2026-12-01",
+    date: "2026-12-01",
+    audience: "student",
+    badge: "Jonli o'yin",
+    title: "Bir nechta o'yin ochiq bo'lsa — xohlaganingizni tanlang 🎮",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎮",
+        title: "Boshqa o'yinga o'tish",
+        text: "O'yin ekranining chap tepasidagi ← tugmasi «Jonli o'yinlar» sahifasini ochadi. U yerda sizga ochiq hamma o'yinlar bor: xohlaganingizga qo'shiling.",
+      },
+      {
+        art: "emoji",
+        emoji: "🔒",
+        title: "Dars vaqtida — faqat ustoz o'yini",
+        text: "Dars ketayotganda boshqa o'quvchilar ochgan o'yinlarga qo'shilib bo'lmaydi. Darsdan keyin qo'shilasiz. Ustoz boshlagan o'yinga esa doim kirish mumkin.",
+      },
+    ],
+  },
+  {
+    id: "mentor-live-many-games-2026-12-01",
+    date: "2026-12-01",
+    audience: "mentor",
+    badge: "Jonli o'yin",
+    title: "O'quvchilar o'yinlari: dars vaqtida qo'shilish yopiq",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🔒",
+        title: "Dars vaqtida taqiq",
+        text: "Guruhida dars ketayotgan o'quvchi (jadval bo'yicha yoki davomat ochiq bo'lsa) boshqa o'quvchilar ochgan o'yinga qo'shila olmaydi. Sizning jonli o'yiningizga esa doim qo'shila oladi. Bir nechta o'yin ochiq bo'lsa, o'quvchi ← tugmasi orqali ular orasida bemalol o'tadi.",
+      },
+    ],
+  },
+  {
     id: "student-chat-edit-typing-2026-12-01",
     date: "2026-12-01",
     audience: "student",
