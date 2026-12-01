@@ -29,6 +29,7 @@ import {
   UserMinus,
   UserPlus,
   X,
+  PencilLine,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ import {
   chatMentionCandidatesAction,
   deleteChatGroupAction,
   deleteChatMessageAction,
+  editChatMessageAction,
   getChatBlockedAction,
   getChatMembersAction,
   leaveChatGroupAction,
@@ -235,6 +237,8 @@ export function RoomView({
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [reply, setReply] = useState<ChatMessageItem | null>(null);
+  /** Tahrirlanayotgan o'z xabari (matn maydonida uning matni) */
+  const [editing, setEditing] = useState<ChatMessageItem | null>(null);
   const [hasMore, setHasMore] = useState(true);
   const [menu, setMenu] = useState<MenuState>(null);
   const [whoRead, setWhoRead] = useState<ChatMessageItem | null>(null);
@@ -295,7 +299,11 @@ export function RoomView({
         since.current = d.now;
         setMeta({ canWrite: d.canWrite, mutedUntil: d.mutedUntil, kind: d.kind, ownerId: d.ownerId });
         setReaders(d.readers);
-        setTypingList(d.typing);
+        setTypingList((prev) => {
+          // Pastda turgan bo'lsa — paydo bo'lgan "yozmoqda" pufakchasi ko'rinsin
+          if (d.typing.length > 0 && prev.length === 0 && stick.current) scrollDown();
+          return prev.length === d.typing.length && prev.every((x, i) => x === d.typing[i]) ? prev : d.typing;
+        });
         const first = lastId.current === null;
         if (first && d.messages.length < PAGE) setHasMore(false);
         if (d.messages.length || d.changed.length) {
@@ -396,9 +404,58 @@ export function RoomView({
     });
   };
 
+  const fitInput = () => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "";
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+  };
+
+  const startEdit = (m: ChatMessageItem) => {
+    setReply(null);
+    setEditing(m);
+    setText(m.text);
+    setMq(null);
+    setColon(null);
+  };
+  // Tahrirlash boshlanganda: kursor matn oxirida, maydon balandligi matnga mos
+  const editingId = editing?.id ?? null;
+  useEffect(() => {
+    if (!editingId) return;
+    const id = requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+      el.style.height = "";
+      el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+    });
+    return () => cancelAnimationFrame(id);
+  }, [editingId]);
+
+  const cancelEdit = () => {
+    setEditing(null);
+    setText("");
+    requestAnimationFrame(fitInput);
+  };
+
+  const saveEdit = async (m: ChatMessageItem, body: string) => {
+    setSending(true);
+    const r = await editChatMessageAction(m.id, body);
+    setSending(false);
+    if (!r.success) return toast.error(r.error);
+    setMessages((prev) => (prev ?? []).map((x) => (x.id === r.data.id ? r.data : x.replyTo?.id === r.data.id ? { ...x, replyTo: { ...x.replyTo, text: r.data.text.slice(0, 120) } } : x)));
+    setEditing(null);
+    setText("");
+    lastPing.current = 0;
+    requestAnimationFrame(fitInput);
+    onChanged();
+  };
+
   const send = async () => {
     const body = text.trim();
     if (!body || sending) return;
+    if (editing) return saveEdit(editing, body);
     setSending(true);
     const r = await sendChatMessageAction(
       room.id,
@@ -658,7 +715,9 @@ export function RoomView({
       } else if (a.t === "react") void react(a.m, a.emoji);
       else if (a.t === "jump") jump(a.id);
       else if (a.t === "reply") {
-        if (canEdit) setReply(a.m);
+        if (!canEdit) return;
+        if (editing) cancelEdit();
+        setReply(a.m);
       }
       else setLightbox(a.id);
     };
@@ -674,6 +733,8 @@ export function RoomView({
         icon: Reply,
         run: () => setReply(m),
       });
+    if (mine && canEdit && m.text && !m.voice && !m.image && !m.sticker && !m.gif && !m.system && !m.news)
+      items.push({ label: "Tahrirlash", icon: PencilLine, run: () => startEdit(m) });
     if (m.text) items.push({ label: "Nusxa olish", icon: Copy, run: () => void navigator.clipboard?.writeText(m.text).then(() => toast.success("Nusxa olindi")) });
     items.push({ label: `Kim o'qidi (${readersOf(m, readers).length})`, icon: Eye, run: () => setWhoRead(m) });
     if (mine || role === "mentor") items.push({ label: "O'chirish", icon: Trash2, danger: true, run: () => void remove(m) });
@@ -714,7 +775,7 @@ export function RoomView({
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold text-slate-800 dark:text-slate-100">{room.title}</p>
           <p className={cn("truncate text-xs", typing.length ? "font-semibold text-teal-600" : "text-slate-500")}>
-            {typing.length ? `${typing.join(", ")} yozmoqda…` : room.watching ? "Kuzatuv rejimi — siz a'zo emassiz" : room.subtitle}
+            {typing.length ? (room.kind === "dm" ? <TypingText /> : <>{typing.join(", ")} <TypingText /></>) : room.watching ? "Kuzatuv rejimi — siz a'zo emassiz" : room.subtitle}
           </p>
         </div>
         {!room.watching && (
@@ -803,13 +864,13 @@ export function RoomView({
           );
         })}
         {typing.length > 0 && (
-          <div className="flex items-center gap-2 pl-1 pt-2 text-xs text-slate-500">
-            <span className="flex gap-0.5 rounded-2xl bg-white px-3 py-2 shadow-sm dark:bg-slate-800">
+          <div className="live-pop flex items-center gap-2 pl-1 pt-2 text-xs text-slate-500" aria-live="polite">
+            <span className="flex items-center gap-1 rounded-[20px] rounded-bl-md bg-white px-3.5 py-2.5 shadow-sm dark:bg-slate-800" aria-label="yozmoqda">
               {[0, 1, 2].map((d) => (
-                <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400" style={{ animationDelay: `${d * 0.15}s` }} />
+                <span key={d} className="h-2 w-2 animate-bounce rounded-full bg-slate-400" style={{ animationDelay: `${d * 0.15}s` }} />
               ))}
             </span>
-            {typing.join(", ")} yozmoqda
+            {room.kind !== "dm" && <span>{typing.join(", ")} yozmoqda</span>}
           </div>
         )}
       </div>
@@ -825,6 +886,18 @@ export function RoomView({
           </p>
         ) : (
           <>
+            {editing && (
+              <div className="mb-2 flex items-center gap-2 rounded-xl border-l-4 border-teal-500 bg-slate-50 px-3 py-1.5 dark:bg-slate-800">
+                <PencilLine className="h-4 w-4 shrink-0 text-teal-600" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-teal-700 dark:text-teal-300">Tahrirlash</p>
+                  <p className="truncate text-xs text-slate-500">{editing.text}</p>
+                </div>
+                <button onClick={cancelEdit} aria-label="Tahrirlashni bekor qilish" className="cursor-pointer rounded-full p-1 text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )}
             {reply && (
               <div className="mb-2 flex items-center gap-2 rounded-xl border-l-4 border-teal-500 bg-slate-50 px-3 py-1.5 dark:bg-slate-800">
                 <Reply className="h-4 w-4 shrink-0 text-teal-600" />
@@ -965,6 +1038,7 @@ export function RoomView({
                       void send();
                     }
                     if (e.key === "Escape" && reply) setReply(null);
+                    if (e.key === "Escape" && editing) cancelEdit();
                   }}
                   rows={1}
                   maxLength={2000}
@@ -1149,6 +1223,20 @@ function ComposerIcon({ label, active, onClick, children }: { label: string; act
 }
 
 // ---- Bitta xabar ----
+/** "yozmoqda" + to'lqinlanuvchi uch nuqta */
+function TypingText() {
+  return (
+    <span className="inline-flex items-baseline">
+      yozmoqda
+      {[0, 1, 2].map((d) => (
+        <span key={d} className="animate-pulse" style={{ animationDelay: `${d * 0.2}s` }}>
+          .
+        </span>
+      ))}
+    </span>
+  );
+}
+
 const Bubble = memo(function Bubble({
   m,
   mine,
@@ -1196,6 +1284,7 @@ const Bubble = memo(function Bubble({
   };
   const stamp = (
     <span className={cn("ml-2 inline-flex translate-y-0.5 items-center gap-0.5 whitespace-nowrap text-[10px]", bare ? "text-slate-400" : mine ? "text-teal-100" : "text-slate-400")}>
+      {m.edited && <span className="mr-0.5 italic">tahrirlandi</span>}
       {timeOf(m.at)}
       {mine &&
         !m.deleted &&

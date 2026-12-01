@@ -29,6 +29,27 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-chat-edit-typing-2026-12-01",
+    date: "2026-12-01",
+    audience: "student",
+    badge: "Chat",
+    title: "Xabarni tahrirlash va «yozmoqda…» ✏️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "✏️",
+        title: "Xabarni tahrirlash",
+        text: "Yuborgan xabaringizni bosib turing (yoki ⋯) → «Tahrirlash». Xato yozilgan so'zni tuzating — xabar yonida «tahrirlandi» deb chiqadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "💬",
+        title: "Kim yozyapti — darhol ko'rinadi",
+        text: "Shaxsiy yozishmada suhbatdoshingiz yozayotganda tepada «yozmoqda…», pastda esa uch nuqtali pufakcha chiqadi. Chatlar ro'yxatida ham ko'rinadi.",
+      },
+    ],
+  },
+  {
     id: "student-premium-v2-2026-12-01",
     date: "2026-12-01",
     audience: "student",

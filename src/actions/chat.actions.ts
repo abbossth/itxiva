@@ -13,7 +13,7 @@ import { AuditLog } from "@/lib/db/models/audit-log.model";
 import { getCurrentUser, requireMentor } from "@/lib/auth/guards";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { groupShortName } from "@/lib/group-name";
-import { canRead, dmKeyOf, isGroupAdmin, setRoomMuted, MAX_CUSTOM_MEMBERS, MAX_OWNED_GROUPS, MESSAGE_MAX, postChatMessage, previewOf, type ChatMessageItem, type ChatViewer } from "@/lib/chat/core";
+import { canRead, canWrite, toItem, withSenders, dmKeyOf, isGroupAdmin, setRoomMuted, MAX_CUSTOM_MEMBERS, MAX_OWNED_GROUPS, MESSAGE_MAX, postChatMessage, previewOf, type ChatMessageItem, type ChatViewer } from "@/lib/chat/core";
 import { notifyMentors } from "@/lib/notifications/notify";
 import { isSticker } from "@/lib/chat/stickers";
 import { gifOf, isGif, isPremiumSticker } from "@/lib/chat/media-catalog";
@@ -64,7 +64,47 @@ export async function sendChatMessageAction(roomId: string, text: string, replyT
   }
 }
 
-/** O'z xabarini (yoki mentor — istalgan xabarni) o'chirish */
+/** O'z matnli xabarini tahrirlash (ovoz, rasm, stiker, GIF va xizmat yozuvlari tahrirlanmaydi) */
+export async function editChatMessageAction(messageId: string, text: string): Promise<Result<ChatMessageItem>> {
+  try {
+    const v = await viewer();
+    if (!v) return fail("Tizimga kiring");
+    if (!validId(messageId)) return fail("Xabar topilmadi");
+    const body = cleanText(text);
+    if (!body) return fail("Xabar bo'sh");
+    const rate = checkRateLimit(`chat_edit_${v.userId}`, 20, 60_000);
+    if (!rate.allowed) return fail(`Juda tez. ${rate.resetInSeconds} soniyadan keyin`);
+    await connectToDatabase();
+    const msg = await ChatMessage.findById(messageId).lean();
+    if (!msg || msg.deletedAt) return fail("Xabar topilmadi");
+    if (String(msg.senderId) !== v.userId) return fail("Faqat o'z xabaringizni tahrirlay olasiz");
+    if (msg.voice || msg.image || msg.sticker || msg.gif || msg.news || msg.system) return fail("Bu xabarni tahrirlab bo'lmaydi");
+    const room = await ChatRoom.findById(msg.roomId).lean();
+    if (!room || !canWrite(room, v)) return fail("Bu suhbatga yoza olmaysiz");
+    if (v.role === "student") {
+      const me = await User.findById(v.userId).select("chatMutedUntil").lean();
+      if (me?.chatMutedUntil && new Date(me.chatMutedUntil).getTime() > Date.now()) return fail("Hozir yozish taqiqlangan");
+    }
+    if (body === msg.text) return { success: true, data: (await withSenders([toItem(msg)]))[0] };
+    const now = new Date();
+    // Matndan olib tashlangan @belgilar ham o'chadi
+    const mentions = (msg.mentions ?? []).filter((m) => body.includes(`@${m.name}`));
+    const next = await ChatMessage.findOneAndUpdate(
+      { _id: msg._id, deletedAt: null },
+      { $set: { text: body, mentions, editedAt: now, changedAt: now } },
+      { returnDocument: "after" }
+    ).lean();
+    if (!next) return fail("Xabar topilmadi");
+    // Unga berilgan javoblardagi iqtibos va ro'yxatdagi "oxirgi xabar" ham yangilanadi
+    const preview = previewOf({ text: body }).slice(0, 120);
+    await ChatMessage.updateMany({ roomId: msg.roomId, "replyTo.id": msg._id, "replyTo.deleted": { $ne: true } }, { $set: { "replyTo.text": preview, changedAt: now } });
+    if (msg.createdAt) await ChatRoom.updateOne({ _id: msg.roomId, lastMessageAt: msg.createdAt }, { $set: { "lastMessage.text": preview } });
+    return { success: true, data: (await withSenders([toItem(next)]))[0] };
+  } catch (err) {
+    return errorOf(err, "Xabarni tahrirlab bo'lmadi");
+  }
+}
+
 /** Stiker yuborish */
 export async function sendChatStickerAction(roomId: string, sticker: string, replyToId?: string | null): Promise<Result<ChatMessageItem>> {
   try {

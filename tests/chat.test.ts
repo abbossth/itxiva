@@ -405,3 +405,45 @@ describe("chat: xizmat yozuvlari", () => {
     expect(core.isLegacySystemNote("guruhdan chiqdi", new Date(Date.UTC(2026, 11, 1)))).toBe(false);
   });
 });
+
+describe("chat: tahrirlash va 'yozmoqda'", () => {
+  it("o'z matnli xabarini tahrirlaydi (tahrirlandi belgisi, iqtibos va ro'yxat yangilanadi); boshqanikini va stikerni — yo'q", async () => {
+    const { ali, vali } = await seed();
+    as(ali);
+    const dm = await chat.openDirectChatAction(String(vali._id));
+    if (!dm.success) throw new Error(dm.error);
+    const sent = await chat.sendChatMessageAction(dm.data.roomId, "salom, ertaga dars bormi");
+    if (!sent.success) throw new Error(sent.error);
+    as(vali);
+    const answer = await chat.sendChatMessageAction(dm.data.roomId, "ha", sent.data.id);
+    expect(await chat.editChatMessageAction(sent.data.id, "buzish")).toMatchObject({ success: false });
+    const since = new Date(Date.now() - 1);
+    as(ali);
+    const edited = await chat.editChatMessageAction(sent.data.id, "  salom, ertaga dars bormi?  ");
+    expect(edited.success && edited.data).toMatchObject({ text: "salom, ertaga dars bormi?", edited: true });
+    expect(await chat.editChatMessageAction(sent.data.id, "   ")).toMatchObject({ success: false });
+    const changed = await core.loadChanged(dm.data.roomId, since);
+    expect(changed.find((m) => m.id === sent.data.id)?.text).toBe("salom, ertaga dars bormi?");
+    expect(changed.find((m) => answer.success && m.id === answer.data.id)?.replyTo?.text).toBe("salom, ertaga dars bormi?");
+    const st = await chat.sendChatStickerAction(dm.data.roomId, "😂");
+    if (!st.success) throw new Error(st.error);
+    expect(await chat.editChatMessageAction(st.data.id, "matn")).toMatchObject({ success: false });
+    const edited2 = await chat.editChatMessageAction(sent.data.id, "oxirgi emas");
+    expect(edited2.success).toBe(true);
+    expect((await ChatMessage.findById(sent.data.id).lean())?.editedAt).toBeTruthy();
+  });
+
+  it("shaxsiy suhbatda yozayotgani suhbatdoshga ham xonada, ham ro'yxatda ko'rinadi", async () => {
+    const { ali, vali, v } = await seed();
+    as(ali);
+    const dm = await chat.openDirectChatAction(String(vali._id));
+    if (!dm.success) throw new Error(dm.error);
+    await core.setTyping(dm.data.roomId, v(ali), true);
+    expect(await core.typingIn(dm.data.roomId, String(vali._id))).toEqual(["Ali"]);
+    expect(await core.typingIn(dm.data.roomId, String(ali._id))).toEqual([]);
+    const rooms = await core.listRooms(v(vali));
+    expect(rooms.find((r) => r.id === dm.data.roomId)?.typing).toEqual(["Ali"]);
+    await core.setTyping(dm.data.roomId, v(ali), false);
+    expect((await core.listRooms(v(vali))).find((r) => r.id === dm.data.roomId)?.typing).toEqual([]);
+  });
+});

@@ -97,6 +97,8 @@ export interface ChatRoomItem {
   memberCount: number;
   /** Ovozsiz (bildirishnomalar o'chiq) */
   muted: boolean;
+  /** Hozir yozayotganlar (ism) — ro'yxatda oxirgi xabar o'rnida "yozmoqda…" */
+  typing: string[];
 }
 
 async function unreadCounts(rooms: IChatRoom[], userId: string, mutedOut?: Set<string>): Promise<Map<string, number>> {
@@ -155,6 +157,15 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean } = {}): 
   const personName = new Map(people.map((p) => [String(p._id), p.fullName]));
   const muted = new Set<string>();
   const unread = opts.watch ? new Map<string, number>() : await unreadCounts(rooms, v.userId, muted);
+  // "yozmoqda…" — bitta so'rov bilan hamma xonalar uchun
+  const typers = opts.watch
+    ? []
+    : await ChatTyping.find({ roomId: { $in: rooms.map((r) => r._id) }, userId: { $ne: oid(v.userId) }, at: { $gt: new Date(Date.now() - TYPING_FRESH_MS) } })
+        .select("roomId name")
+        .limit(50)
+        .lean();
+  const typingOf = new Map<string, string[]>();
+  for (const t of typers) typingOf.set(String(t.roomId), [...(typingOf.get(String(t.roomId)) ?? []), t.name]);
 
   // 7 kundan eski oxirgi xabar allaqachon o'chgan — ro'yxatda ko'rsatilmaydi
   const alive = (at?: Date | null) => Boolean(at) && Date.now() - new Date(at!).getTime() < CHAT_MESSAGE_TTL_DAYS * 86_400_000;
@@ -187,6 +198,7 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean } = {}): 
       ownerId: r.ownerId ? String(r.ownerId) : null,
       memberCount: r.members.length,
       muted: muted.has(String(r._id)),
+      typing: typingOf.get(String(r._id)) ?? [],
     };
   });
 }
@@ -226,6 +238,8 @@ export interface ChatMessageItem {
   /** Reaksiyalar: emoji va qo'yganlar id'si */
   reactions: { emoji: string; users: string[] }[];
   deleted: boolean;
+  /** Matni tahrirlangan */
+  edited: boolean;
   at: string;
 }
 
@@ -253,6 +267,7 @@ export function toItem(m: {
   reactions?: { emoji: string; userId: unknown }[];
   mentions?: { id: unknown; name: string }[];
   deletedAt?: Date | null;
+  editedAt?: Date | null;
   createdAt?: Date;
 }): ChatMessageItem {
   const gone = Boolean(m.deletedAt);
@@ -277,6 +292,7 @@ export function toItem(m: {
     reactions: [...reactions].map(([emoji, users]) => ({ emoji, users })),
     mentions: gone ? [] : (m.mentions ?? []).map((x) => ({ id: String(x.id), name: x.name })),
     deleted: gone,
+    edited: Boolean(m.editedAt) && !gone,
     at: new Date(m.createdAt ?? Date.now()).toISOString(),
   };
 }

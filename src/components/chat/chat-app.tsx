@@ -225,7 +225,11 @@ export function ChatApp({
                         {r.lastAt && <span className={cn("shrink-0 text-[11px]", r.unread ? "font-semibold text-teal-600" : "text-slate-400")}>{timeOf(r.lastAt)}</span>}
                       </span>
                       <span className="flex items-center justify-between gap-2">
-                        <span className={cn("truncate text-xs", r.unread ? "font-medium text-slate-700 dark:text-slate-200" : "text-slate-500")}>{r.lastText ?? r.subtitle}</span>
+                        {r.typing?.length ? (
+                          <span className="truncate text-xs font-semibold text-teal-600">{r.kind === "dm" ? "yozmoqda…" : `${r.typing.join(", ")} yozmoqda…`}</span>
+                        ) : (
+                          <span className={cn("truncate text-xs", r.unread ? "font-medium text-slate-700 dark:text-slate-200" : "text-slate-500")}>{r.lastText ?? r.subtitle}</span>
+                        )}
                         {r.unread > 0 && (
                           <span className={cn("flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-bold text-white", r.muted ? "bg-slate-400" : "bg-teal-600")}>
                             {r.unread >= 99 ? "99+" : r.unread}

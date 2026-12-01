@@ -74,6 +74,8 @@ export interface IChatMessage {
   reactions?: { emoji: string; userId: mongoose.Types.ObjectId }[];
   /** Reaksiya yoki o'chirish bo'lgan vaqt: brauzer shundan keyingi o'zgarishlarni so'raydi */
   changedAt?: Date | null;
+  /** Matni tahrirlangan vaqt ("tahrirlandi" belgisi) */
+  editedAt?: Date | null;
   /** O'chirilgan xabar: matni ko'rsatilmaydi */
   deletedAt?: Date | null;
   deletedBy?: mongoose.Types.ObjectId | null;
@@ -97,6 +99,7 @@ const ChatMessageSchema = new Schema<IChatMessage>(
     mentions: { type: [new Schema({ id: Schema.Types.ObjectId, name: String }, { _id: false })], default: [] },
     reactions: { type: [new Schema({ emoji: String, userId: Schema.Types.ObjectId }, { _id: false })], default: [] },
     changedAt: { type: Date, default: null },
+    editedAt: { type: Date, default: null },
     deletedAt: { type: Date, default: null },
     deletedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
   },
