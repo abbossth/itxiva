@@ -8,7 +8,8 @@ import { Lesson } from "@/lib/db/models/lesson.model";
 import { Group } from "@/lib/db/models/group.model";
 import { findSimilarSubmissions } from "@/lib/homework-integrity";
 import { budgetSources, collectLinkContents, fileToText, type SourceContent } from "@/lib/homework-sources";
-import { transcribeImageWithWorkersAi } from "@/lib/ai/workers-ai";
+import { transcribeImageWithWorkersAi, VISION_PROMPT } from "@/lib/ai/workers-ai";
+import { isMistralConfigured, transcribeImageWithMistral } from "@/lib/ai/mistral";
 import { aiCacheKey, cachedAi } from "@/lib/ai/cache";
 
 // Uyga vazifa javobini AI bilan ko'rib chiqish: mentorning "AI bilan tekshirish" tugmasi ham, javob yuborilgach
@@ -111,7 +112,11 @@ export async function reviewSubmission(
         imageJobs.push(
           cachedAi(aiCacheKey("img-text:v1", [b64]), async () => {
             // Aniq model (qwen) skrinshotni ~50 s o'qiydi — tez model bilan parallel; baholashga ham vaqt qolsin
-            const t = await transcribeImageWithWorkersAi(b64, mime, Math.min(65_000, deadlineMs ? deadlineMs * 0.45 : 65_000));
+            const budget = Math.min(65_000, deadlineMs ? deadlineMs * 0.45 : 65_000);
+            // Mistral (kalit bo'lsa) — tez va kunlik limiti katta; bo'lmasa yoki o'qiy olmasa — bepul Workers AI
+            const t =
+              (isMistralConfigured() ? await transcribeImageWithMistral(b64, mime, VISION_PROMPT, budget * 0.6) : null) ??
+              (await transcribeImageWithWorkersAi(b64, mime, budget));
             if (!t) throw new Error("o'qilmadi");
             return t;
           })

@@ -3,6 +3,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 import { generateStructuredWithGemini, GeminiError, isGeminiConfigured } from "./gemini";
 import { generateStructuredWithWorkersAi, isWorkersAiConfigured, WorkersAiError } from "./workers-ai";
+import { generateStructuredWithMistral, isMistralConfigured, MistralError } from "./mistral";
 
 const MODEL = "claude-opus-5-5";
 
@@ -15,7 +16,7 @@ function isClaudeConfigured(): boolean {
 /** Kamida bitta AI provayder (Claude yoki zaxiradagi Gemini) sozlanganmi */
 /** Kamida bitta AI provayder sozlanganmi: Gemini, bepul ochiq modellar (Workers AI) yoki Claude */
 export function isAiConfigured(): boolean {
-  return isClaudeConfigured() || isGeminiConfigured() || isWorkersAiConfigured();
+  return isClaudeConfigured() || isGeminiConfigured() || isMistralConfigured() || isWorkersAiConfigured();
 }
 
 function getClient(): Anthropic {
@@ -106,6 +107,24 @@ export async function generateStructured<Schema extends z.ZodType>(
     }
   }
 
+  // Mistral (bepul tarif, Yevropadan ishlaydi, rasmni ko'radi)
+  let mistralError: AiError | null = null;
+  if (isMistralConfigured()) {
+    try {
+      return await generateStructuredWithMistral({
+        schema: params.schema,
+        system: SYSTEM_PROMPT,
+        prompt: params.prompt,
+        attachments: params.attachments,
+        maxTokens: params.maxTokens ?? 16000,
+        deadlineMs: params.deadlineMs,
+      });
+    } catch (error) {
+      mistralError = new AiError(error instanceof MistralError ? error.message : "Mistral AI'ga ulanib bo'lmadi");
+      if (!(error instanceof MistralError)) console.error("Mistral request failed:", error);
+    }
+  }
+
   // Bepul ochiq kodli modellar (Cloudflare Workers AI: gpt-oss, Gemma, Qwen, Llama) — o'zimizning worker orqali
   let freeError: AiError | null = null;
   if (isWorkersAiConfigured()) {
@@ -125,7 +144,7 @@ export async function generateStructured<Schema extends z.ZodType>(
   }
 
   if (!isClaudeConfigured() || ((geminiError || freeError) && Date.now() < claudeUnavailableUntil)) {
-    throw freeError ?? geminiError ?? new AiError("AI yordamchi sozlanmagan");
+    throw freeError ?? mistralError ?? geminiError ?? new AiError("AI yordamchi sozlanmagan");
   }
 
   try {
