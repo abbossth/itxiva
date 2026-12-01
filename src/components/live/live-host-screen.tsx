@@ -32,6 +32,7 @@ import { liveMusic } from "@/lib/live-game/music";
 import { LiveLeaderboard } from "./live-leaderboard";
 import { LivePodium } from "./live-podium";
 import { PushCrack } from "./push-crack";
+import { PremiumAura, PremiumName } from "@/components/premium/premium-name";
 import { playThrow } from "./push-throw";
 import { BackgroundTrack, MUSIC_TRACKS, setMusicChoice, setMusicVolume, useMusicChoice, useMusicVolume, type MusicChoice } from "./live-track";
 import { MinigameHost } from "./live-minigame";
@@ -685,7 +686,10 @@ function LobbyCrowd({ state }: { state: LiveHostState }) {
           p.pushedBy ? (p.pushedBy.dir === "left" ? "pushed-l" : "pushed-r") : p.push ? (p.push.dir === "left" ? "push-l" : "push-r") : undefined
         )}
       >
-        <CharacterSvg key={`c${p.emote?.at ?? "idle"}`} look={p.look} size={size} mood="idle" still={n > 40 && !p.emote && !p.push && !p.pushedBy} emote={p.push || p.pushedBy ? null : p.emote?.id} />
+        {!p.push && !p.pushedBy && <PremiumAura aura={p.style?.aura} size={size} />}
+        <span className="relative z-[1] block">
+          <CharacterSvg key={`c${p.emote?.at ?? "idle"}`} look={p.look} size={size} mood="idle" still={n > 40 && !p.emote && !p.push && !p.pushedBy} emote={p.push || p.pushedBy ? null : p.emote?.id} />
+        </span>
         {p.pushedBy && (
           <>
             <PushCrack />
@@ -693,7 +697,9 @@ function LobbyCrowd({ state }: { state: LiveHostState }) {
           </>
         )}
       </PushActor>
-      <span className="-mt-1 max-w-full truncate rounded-xl bg-white px-2 py-0.5 text-xs font-black text-slate-900 shadow-lg sm:text-sm">{p.name.split(" ")[0]}</span>
+      <span className="-mt-1 max-w-full truncate rounded-xl bg-white px-2 py-0.5 text-xs font-black text-slate-900 shadow-lg sm:text-sm">
+        <PremiumName name={p.name.split(" ")[0]} style={p.style} />
+      </span>
     </div>
   );
   if (!state.teamed) {
@@ -886,7 +892,9 @@ function AnswerCrowd({ players, teams }: { players: LiveHostState["players"]; te
             {p.answered ? "✓" : "…"}
           </span>
           <CharacterSvg look={p.look} size={size} key={`c${p.emote?.at ?? "i"}`} mood={p.answered ? "happy" : "idle"} pedestal={false} still={players.length > 36 && !p.emote} emote={p.emote?.id} />
-          <span className="max-w-[4.5rem] truncate text-[10px] font-bold text-white/70">{p.name.split(" ")[0]}</span>
+          <span className="max-w-[4.5rem] truncate text-[10px] font-bold text-white/70">
+            <PremiumName name={p.name.split(" ")[0]} style={p.style} />
+          </span>
         </div>
       ))}
     </div>

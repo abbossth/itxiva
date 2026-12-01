@@ -1,6 +1,7 @@
 "use client";
 
 import { CharacterSvg } from "@/components/character/character-svg";
+import { PremiumName } from "@/components/premium/premium-name";
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Crown, Flame } from "lucide-react";
 import type { LivePlayerRow } from "@/actions/live-game.actions";
@@ -130,7 +131,9 @@ function Row({ row, place, mode, moved, style }: { row: LivePlayerRow; place: nu
       <span className={cn("-my-2 shrink-0", moved > 0 && "live-pop")} style={{ animationDelay: "1s" }}>
         <CharacterSvg look={row.look} size={52} headOnly mood={top || moved > 0 ? "happy" : row.lastCorrect === false ? "sad" : "idle"} />
       </span>
-      <span className="min-w-0 flex-1 truncate text-lg font-black sm:text-2xl">{row.name}</span>
+      <span className="min-w-0 flex-1 truncate text-lg font-black sm:text-2xl">
+        <PremiumName name={row.name} style={row.style} />
+      </span>
       {mode === "survival" && <Lives lives={row.lives} max={SURVIVAL_LIVES} />}
       {row.streak >= 3 && (
         <span className="live-pop inline-flex items-center gap-1 rounded-full bg-orange-500 px-2.5 py-1 text-sm font-black text-white" style={{ animationDelay: "1.1s" }}>

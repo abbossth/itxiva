@@ -73,6 +73,7 @@ import {
 } from "@/lib/live-game/minigames";
 import { awardCoins } from "@/lib/gamification/award";
 import { MAX_POWER, cleanLook, gameLook, pickGiftItem, type GameLook } from "@/lib/character/catalog";
+import { cleanNameStyle, cleanStyle, isPremium, nameStyleOf, type NameStyle } from "@/lib/premium";
 import { giftView, grantCharacterGift, type GiftView } from "@/lib/character/grant";
 import { EMOTE_GAP_MS, EMOTE_MS, emoteOf, hasEmote } from "@/lib/character/emotes";
 import { BOOSTER_MAX_PER_GAME, boosterOf, boosterWorks } from "@/lib/live-game/boosters";
@@ -1240,6 +1241,8 @@ export interface LivePlayerRow {
   tactic: string | null;
   /** Personaj (eski o'yinlarda — null, standart chiziladi) */
   look: GameLook | null;
+  /** Premium ism uslubi (shrift, belgi, rang, aura); oddiy o'quvchida — null */
+  style: NameStyle | null;
   /** Kutish zalidagi harakat (so'nggi soniyalarda bosilgan bo'lsa) */
   emote: { id: string; at: number } | null;
   /** Kutish zalida: shu o'yinchi kimnidir itarmoqda / uni kimdir itardi (so'nggi soniyalarda) */
@@ -1489,6 +1492,7 @@ const toRows = (players: ILiveGamePlayer[], mode: LiveGameMode, index: number, p
           : null,
       tactic: ans?.tactic ?? null,
       look: (p.look as GameLook | null | undefined) ?? null,
+      style: cleanNameStyle(p.style),
       emote: p.emote && isFresh(p.emote.at, EMOTE_MS, Date.now()) ? { id: p.emote.id, at: p.emote.at } : null,
       push: p.push && isFresh(p.push.at, PUSH_MS, Date.now()) ? { to: p.push.to, dir: p.push.dir, at: p.push.at } : null,
       pushedBy: pushed.get(p._id.toString()) ?? null,
@@ -1709,7 +1713,7 @@ export async function joinLiveGameAction(gameId: string): Promise<Result<{ joine
       if (until) return fail(absenceBanMessage(until));
     }
 
-    const me = await User.findById(user.userId).select("fullName character level").lean();
+    const me = await User.findById(user.userId).select("fullName character level premiumUntil premiumStyle").lean();
     // Personaj: o'yin davomida shu ko'rinishda (keyin profilda o'zgartirsa — keyingi o'yinda)
     const lvl = Math.max(1, me?.level ?? 1);
     const ch = me?.character;
@@ -1730,6 +1734,8 @@ export async function joinLiveGameAction(gameId: string): Promise<Result<{ joine
         studentId: user.userId,
         name: me?.fullName ?? user.fullName,
         look: { ...look },
+        // Premium: ism shrifti, belgi va aura — proyektor va jangda shu ko'rinishda
+        style: isPremium(me?.premiumUntil) ? nameStyleOf(cleanStyle(me?.premiumStyle)) : null,
         team,
         grade: await gradeOfGroup(user.groupId),
         // Omon qolishda kech qo'shilgan bitta jon bilan kiradi
@@ -2621,6 +2627,27 @@ export async function getGameLooksAction(gameId: string): Promise<Result<Record<
   }
 }
 
+
+/** Kanvas o'yinlar uchun: Premium o'yinchilarning ism uslubi (o'yinchi id → shrift, belgi, rang) */
+export async function getGameNameStylesAction(gameId: string): Promise<Result<Record<string, NameStyle>>> {
+  try {
+    const me = await getCurrentUser();
+    if (!me || !mongoose.isValidObjectId(gameId)) return fail("O'yin topilmadi");
+    await connectDB();
+    const game = await LiveGame.findById(gameId).select("groupId grade allGrades mentorId").lean();
+    if (!game) return fail("O'yin topilmadi");
+    if (me.role === "student" && !(await mayPlay(game, me.groupId))) return fail("O'yin topilmadi");
+    const players = await LiveGamePlayer.find({ gameId: game._id, style: { $ne: null } }).select("style").lean();
+    const out: Record<string, NameStyle> = {};
+    for (const p of players) {
+      const st = cleanNameStyle(p.style);
+      if (st) out[p._id.toString()] = st;
+    }
+    return { success: true, data: out };
+  } catch (err) {
+    return errorOf(err, "Ismlarni olib bo'lmadi");
+  }
+}
 
 // =====================================================================================================
 // O'quvchilar yaratadigan o'yinlar: coin evaziga, guruh yoki butun sinf uchun. Server o'zi boshqaradi,

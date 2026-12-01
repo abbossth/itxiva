@@ -1301,10 +1301,19 @@ h1,
   animation: ast-confetti 1.4s ease-out infinite;
 }
 .chat-gif-caption { text-shadow: 0 2px 0 #1e1b4b, 0 0 8px rgba(30, 27, 75, 0.7); }
-/* Premium ism: gradient sekin yaltiraydi */
-.premium-name { animation: premium-name 4s linear infinite; }
+/* Premium ism: "Yaltirash" — gradient sekin siljiydi; "Nur" — ism atrofida yumshoq nur */
+.premium-shine { animation: premium-name 4s linear infinite; }
 @keyframes premium-name { to { background-position: 200% 0; } }
-.premium-badge { animation: ast-pulse 2.4s ease-in-out infinite; }
+.premium-glow { filter: drop-shadow(0 0 6px var(--glow, currentColor)); }
+/* Jonli o'yin aurasi (proyektorda personaj ortida) */
+.premium-aura-glow { background: radial-gradient(circle, color-mix(in srgb, var(--aura) 55%, transparent) 0%, transparent 68%); animation: aura-breathe 2.6s ease-in-out infinite; }
+.premium-aura-p { position: absolute; bottom: 10%; line-height: 1; opacity: 0; animation: aura-float 2.4s ease-out infinite; filter: drop-shadow(0 0 4px var(--aura)); }
+.premium-aura-p0 { left: 6%; }
+.premium-aura-p1 { left: 46%; animation-delay: 0.8s; }
+.premium-aura-p2 { right: 6%; animation-delay: 1.6s; }
+@keyframes aura-breathe { 0%, 100% { transform: scale(0.92); opacity: 0.75; } 50% { transform: scale(1.06); opacity: 1; } }
+@keyframes aura-float { 0% { transform: translateY(0) scale(0.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-140%) scale(1); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .asticker *, .asticker-solo, .chat-gif *, .chat-gif-bg-party, .premium-name, .premium-badge { animation: none !important; }
+  .asticker *, .asticker-solo, .chat-gif *, .chat-gif-bg-party, .premium-shine, .premium-aura-glow, .premium-aura-p { animation: none !important; }
+  .premium-aura-p { opacity: 0.8; }
 }

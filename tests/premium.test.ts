@@ -52,14 +52,20 @@ describe("IT Xiva Premium", () => {
     expect(await premium.setPremiumStyleAction({ font: "lobster" })).toMatchObject({ success: false });
     as(ali);
     await premium.buyPremiumAction();
+    // standart: ko'k galochka, oddiy rang, fonsiz
+    expect((await premium.getMyPremiumAction())?.style).toEqual({ font: "classic", badge: "v:blue", color: "plain", bubble: "none", effect: "none", aura: "none" });
     const r = await premium.setPremiumStyleAction({ font: "lobster", badge: "🐉", bubble: "ocean" });
-    expect(r.success && r.data?.style).toEqual({ font: "lobster", badge: "🐉", bubble: "ocean" });
+    expect(r.success && r.data?.style).toEqual({ font: "lobster", badge: "🐉", color: "plain", bubble: "ocean", effect: "none", aura: "none" });
+    const r2 = await premium.setPremiumStyleAction({ badge: "v:gold", color: "sunset", effect: "glow", aura: "fire", font: "orbitron" });
+    expect(r2.success && r2.data?.style).toMatchObject({ badge: "v:gold", color: "sunset", effect: "glow", aura: "fire", font: "orbitron" });
+    expect((await premium.setPremiumStyleAction({ badge: "v:rainbow", aura: "x" })).success && (await premium.getMyPremiumAction())?.style).toMatchObject({ badge: "v:gold", aura: "fire" });
+    await premium.setPremiumStyleAction({ font: "lobster", badge: "🐉", color: "plain", effect: "none", aura: "none" });
     // noma'lum qiymatlar saqlanmaydi
     const bad = await premium.setPremiumStyleAction({ font: "comic-sans" as string });
     expect(bad.success && bad.data?.style.font).toBe("lobster");
     const general = (await core.listRooms(v(ali)))[0];
     const sent = await chat.sendChatMessageAction(general.id, "salom");
-    expect(sent.success && sent.data.senderStyle).toEqual({ font: "lobster", badge: "🐉", bubble: "ocean" });
+    expect(sent.success && sent.data.senderStyle).toMatchObject({ font: "lobster", badge: "🐉", bubble: "ocean" });
     as(vali);
     const mine = await chat.sendChatMessageAction(general.id, "va alaykum");
     expect(mine.success && mine.data.senderStyle).toBeNull();
@@ -104,6 +110,12 @@ describe("premium va media katalog (sof funksiyalar)", () => {
     expect(lib.extendPremium(new Date(now - day), now).getTime()).toBe(now + 30 * day);
     expect(lib.daysLeft(new Date(now + 2.5 * day), now)).toBe(3);
     expect(lib.isPremium(new Date(now - 1), now)).toBe(false);
+  });
+  it("eski (1-versiya) uslub: shrift saqlanadi, qolgani — minimalist standart", () => {
+    expect(lib.cleanStyle({ font: "lobster", badge: "🐉", bubble: "violet" })).toEqual({ ...lib.DEFAULT_STYLE, font: "lobster" });
+    expect(lib.cleanStyle({ v: 2, font: "x", badge: "v:green", bubble: "none", color: "gold", effect: "shine", aura: "snow" })).toEqual({ font: "classic", badge: "v:green", bubble: "none", color: "gold", effect: "shine", aura: "snow" });
+    expect(lib.cleanNameStyle(null)).toBeNull();
+    expect(lib.cleanNameStyle({ font: "pixel", badge: "bad" })).toMatchObject({ font: "pixel", badge: "v:blue" });
   });
   it("':so'z' — matnga mos emoji", () => {
     expect(media.searchEmoji("kul").slice(0, 3)).toEqual(expect.arrayContaining(["😀", "😂"]));

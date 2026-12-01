@@ -13,6 +13,37 @@ import { motionScale } from "@/lib/game/motion";
 import { RigActor, newPose, type Pose } from "@/lib/game/rig";
 import { skinFx } from "@/lib/game/skins";
 import { alpha, theme, tone3 } from "@/lib/game/theme";
+import { bubbleOf, verifiedOf, type NameStyle } from "@/lib/premium";
+import { nameFontFamily } from "@/lib/premium-fonts";
+import { VERIFIED_CHECK, VERIFIED_PATH } from "@/lib/premium-badge";
+
+let badgePaths: { rosette: Path2D; check: Path2D } | null = null;
+/** Premium verified rosette (or emoji badge) on canvas; size — px height. Returns its width */
+function drawBadge(ctx: CanvasRenderingContext2D, badge: string, x: number, y: number, size: number) {
+  const v = verifiedOf(badge);
+  if (v) {
+    if (typeof Path2D === "undefined") return;
+    badgePaths ??= { rosette: new Path2D(VERIFIED_PATH), check: new Path2D(VERIFIED_CHECK) };
+    ctx.save();
+    ctx.translate(x, y - size / 2);
+    ctx.scale(size / 24, size / 24);
+    ctx.fillStyle = v.fill;
+    ctx.fill(badgePaths.rosette);
+    ctx.strokeStyle = P.white;
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke(badgePaths.check);
+    ctx.restore();
+    return;
+  }
+  ctx.save();
+  ctx.font = `${Math.round(size * 0.9)}px system-ui`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(badge, x, y);
+  ctx.restore();
+}
 
 const A = theme.arena;
 const P = theme.palette;
@@ -1122,16 +1153,21 @@ export function drawEmote(ctx: CanvasRenderingContext2D, emote: number, x: numbe
 }
 
 /** Name pill and health above the hero */
-export function nameTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, lives: number, maxLives: number, size = 1) {
+export function nameTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, lives: number, maxLives: number, size = 1, style: NameStyle | null = null) {
   ctx.save();
   if (size !== 1) {
     ctx.translate(x, y);
     ctx.scale(size, size);
     ctx.translate(-x, -y);
   }
-  ctx.font = `800 20px ${GAME_FONT}`;
+  // Premium: o'quvchi tanlagan shrift, rang va belgi
+  const pf = style ? nameFontFamily(style.font) : null;
+  ctx.font = pf ? `${Math.round(20 * pf.scale)}px ${pf.family}, ${GAME_FONT}` : `800 20px ${GAME_FONT}`;
   const label = text.length > 16 ? `${text.slice(0, 15)}…` : text;
-  const w = ctx.measureText(label).width + 20;
+  const tw = ctx.measureText(label).width;
+  const badge = style && style.badge !== "none" ? style.badge : null;
+  const bw = badge ? 22 : 0;
+  const w = tw + bw + 20;
   ctx.fillStyle = theme.outline;
   ctx.beginPath();
   ctx.roundRect(x - w / 2 - 2, y - 32, w + 4, 30, 15);
@@ -1143,10 +1179,19 @@ export function nameTag(ctx: CanvasRenderingContext2D, text: string, x: number, 
   ctx.strokeStyle = color;
   ctx.lineWidth = 2.5;
   ctx.stroke();
-  ctx.fillStyle = P.white;
+  const g = style && style.color !== "plain" ? bubbleOf(style.color) : null;
+  const tx = x - bw / 2;
+  if (g) {
+    // Qorong'i yorliqda ham o'qilsin: gradientning ochroq varianti
+    const grad = ctx.createLinearGradient(tx - tw / 2, 0, tx + tw / 2, 0);
+    grad.addColorStop(0, tone3(g.from).light);
+    grad.addColorStop(1, tone3(g.to).light);
+    ctx.fillStyle = grad;
+  } else ctx.fillStyle = P.white;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, x, y - 16);
+  ctx.fillText(label, tx, y - 16);
+  if (badge) drawBadge(ctx, badge, tx + tw / 2 + 4, y - 17, 19);
   // Health: 0 — hidden; HP (projector) — thin bar; old battles — hearts
   if (maxLives <= 0) {
     ctx.restore();

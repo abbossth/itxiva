@@ -29,6 +29,34 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-premium-v2-2026-12-01",
+    date: "2026-12-01",
+    audience: "student",
+    badge: "Premium",
+    title: "IT Xiva Premium yangilandi ✔️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "✔️",
+        title: "Ko'k galochka",
+        text: "Premium a'zolar ismi yonida endi Instagram'dagidek ko'k tasdiq belgisi chiqadi. Xohlasangiz rangini o'zgartiring, emoji qo'ying yoki olib tashlang.",
+      },
+      {
+        art: "emoji",
+        emoji: "🖋️",
+        title: "14 xil shrift — jonli o'yinda ham",
+        text: "Tanlagan shriftingiz endi faqat chatda emas, jonli o'yinda ham chiqadi: kutish zali, reyting, shohsupa va Kiber arenada.",
+      },
+      {
+        art: "emoji",
+        emoji: "🌟",
+        title: "Aura va ixtiyoriy fon",
+        text: "Proyektorda personajingiz atrofida yulduz, olov yoki chaqmoq aurasi. Xabar foni endi ixtiyoriy: rangli yoki oddiy, tanlov sizda. Premium sahifasida hammasini oldindan sinab ko'rish mumkin.",
+      },
+    ],
+    cta: { label: "Premium sahifasi", href: "/premium" },
+  },
+  {
     id: "student-arena-revive-3s-2026-12-01",
     date: "2026-12-01",
     audience: "student",

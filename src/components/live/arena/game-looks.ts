@@ -1,5 +1,7 @@
 import type { GameLook } from "@/lib/character/catalog";
-import { getGameLooksAction } from "@/actions/live-game.actions";
+import { getGameLooksAction, getGameNameStylesAction } from "@/actions/live-game.actions";
+import type { NameStyle } from "@/lib/premium";
+import { preloadNameFonts } from "@/lib/premium-fonts";
 import { charSheet } from "@/components/character/three/char-baker";
 import { PLAYER_R } from "@/lib/live-game/pvp";
 
@@ -9,6 +11,8 @@ import { PLAYER_R } from "@/lib/live-game/pvp";
  */
 export class GameLooks {
   readonly map = new Map<string, GameLook>();
+  /** Premium o'yinchilarning ism uslubi (shrift, belgi, rang) */
+  readonly styles = new Map<string, NameStyle>();
   private ready = false;
   private busy = false;
   private stopped = false;
@@ -23,7 +27,11 @@ export class GameLooks {
     this.busy = true;
     this.last = Date.now();
     try {
-      const r = await getGameLooksAction(this.gameId);
+      const [r, st] = await Promise.all([getGameLooksAction(this.gameId), getGameNameStylesAction(this.gameId).catch(() => null)]);
+      if (st?.success) {
+        for (const [id, x] of Object.entries(st.data)) this.styles.set(id, x);
+        preloadNameFonts([...this.styles.values()].map((x) => x.font));
+      }
       if (r.success) {
         for (const [id, l] of Object.entries(r.data)) this.map.set(id, l);
         this.ready = true;
@@ -42,6 +50,11 @@ export class GameLooks {
     const look = this.map.get(id);
     if (!look && Date.now() - this.last > 5000) void this.fetch(15);
     return look ?? null;
+  }
+
+  /** Premium ism uslubi (yo'q bo'lsa — null) */
+  style(id: string): NameStyle | null {
+    return this.styles.get(id) ?? null;
   }
 
   stop() {

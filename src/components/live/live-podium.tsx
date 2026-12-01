@@ -7,6 +7,8 @@ import { Crown, Users } from "lucide-react";
 import Link from "@/components/ui/link";
 import type { LiveHostState } from "@/actions/live-game.actions";
 import type { GameLook } from "@/lib/character/catalog";
+import type { NameStyle } from "@/lib/premium";
+import { PremiumName } from "@/components/premium/premium-name";
 import { fireConfetti } from "@/lib/confetti";
 import { playDrumroll, playFireworksSound, playPodiumIntro, playPodiumReveal } from "@/lib/sound";
 import { liveMusic } from "@/lib/live-game/music";
@@ -27,6 +29,8 @@ interface Place {
   members?: { name: string; look: GameLook | null }[];
   team?: number;
   look?: GameLook | null;
+  /** Premium ism uslubi */
+  style?: NameStyle | null;
 }
 
 const COLUMN = [
@@ -73,7 +77,7 @@ export function LivePodium({ state, sound, music }: { state: LiveHostState; soun
           members: state.players.filter((p) => p.team === s.team).map((p) => ({ name: p.name, look: p.look })),
           team: s.team,
         }))
-      : scored.slice(0, 3).map((p) => ({ key: p.id, name: p.name, score: p.score, coins: p.coins, look: p.look }));
+      : scored.slice(0, 3).map((p) => ({ key: p.id, name: p.name, score: p.score, coins: p.coins, look: p.look, style: p.style }));
 
   // 4 — kutish, 3 → 3-o'rin ochildi, 2 → 2-o'rin, 1 → 1-o'rin, -1 — hammasi va ro'yxat
   const [shown, setShown] = useState<number>(() => (places.length === 0 ? -1 : 4));
@@ -211,7 +215,9 @@ export function LivePodium({ state, sound, music }: { state: LiveHostState; soun
                   <span className={cn("font-mono font-black leading-none", vh < 760 ? "text-3xl" : big ? "text-5xl sm:text-6xl" : "text-4xl sm:text-5xl")}>{open ? medal : place}</span>
                   {open ? (
                     <div className="live-intro-up flex w-full flex-col items-center">
-                      <span className={cn("max-w-full truncate font-black", vh < 760 ? "text-base sm:text-xl" : big ? "text-xl sm:text-3xl" : "text-base sm:text-2xl")}>{p.name}</span>
+                      <span className={cn("max-w-full truncate font-black", vh < 760 ? "text-base sm:text-xl" : big ? "text-xl sm:text-3xl" : "text-base sm:text-2xl")}>
+                        <PremiumName name={p.name} style={p.style} />
+                      </span>
                       <span className="font-mono text-xs font-bold opacity-80 sm:text-base">{formatNumberUz(p.score)} ochko</span>
                       {p.coins > 0 && <span className="mt-0.5 rounded-full bg-black/15 px-2.5 py-0.5 text-xs font-black sm:text-sm">+{p.coins} coin</span>}
                       {p.members && p.members.length > 0 && (
@@ -238,7 +244,9 @@ export function LivePodium({ state, sound, music }: { state: LiveHostState; soun
             <li key={p.id} className="flex h-9 items-center gap-2 rounded-xl bg-white/10 px-2.5 text-left text-sm backdrop-blur">
               <span className="w-5 font-mono font-black text-slate-400">{i + 4}</span>
               <CharacterSvg look={p.look} size={26} headOnly still />
-              <span className="min-w-0 flex-1 truncate font-bold">{p.name}</span>
+              <span className="min-w-0 flex-1 truncate font-bold">
+                <PremiumName name={p.name} style={p.style} />
+              </span>
               <span className="font-mono font-black">{formatNumberUz(p.score)}</span>
             </li>
           ))}

@@ -61,6 +61,8 @@ export interface ILiveGamePlayerData {
   zone?: ILiveZonePlayer | null;
   /** O'quvchi personaji (qo'shilgan paytdagi ko'rinishi va darajasi) */
   look?: Record<string, unknown> | null;
+  /** IT Xiva Premium: ism shrifti, belgi, rang, aura (qo'shilgan paytdagi; Premium bo'lmasa — null) */
+  style?: Record<string, unknown> | null;
   /** Kutish zalidagi oxirgi harakati (emot) */
   emote?: { id: string; at: number } | null;
   /** Kutish zalida oxirgi itarish: kimni (o'yinchi id), qaysi tomonga va qachon */
@@ -200,6 +202,7 @@ const LiveGamePlayerSchema = new Schema<ILiveGamePlayer>(
     studentId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     name: { type: String, required: true },
     look: { type: Schema.Types.Mixed, default: null },
+    style: { type: Schema.Types.Mixed, default: null },
     emote: { type: new Schema({ id: String, at: Number }, { _id: false }), default: null },
     guard: { type: Boolean, default: false },
     push: { type: new Schema({ to: String, dir: { type: String, enum: ["left", "right"] }, at: Number }, { _id: false }), default: null },

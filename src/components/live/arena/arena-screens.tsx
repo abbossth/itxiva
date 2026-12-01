@@ -574,7 +574,7 @@ function ArenaSpectator({ gameId, worldRef, realtime, mapId }: { gameId: string;
       if (world?.zone) drawZone(ctx, world.zone, t, map);
       for (const p of peers) {
         const s = shown.get(p.id) ?? p;
-        nameTag(ctx, `${p.out ? "💀 " : ""}${p.name} · ${p.kills}`, s.x, s.y - PLAYER_R * big - 14, teamColor(p.team) ?? colorFor(p.id), p.lives, p.maxLives, big);
+        nameTag(ctx, `${p.out ? "💀 " : ""}${p.name} · ${p.kills}`, s.x, s.y - PLAYER_R * big - 14, teamColor(p.team) ?? colorFor(p.id), p.lives, p.maxLives, big, looks.style(p.id));
         if (!p.out && p.emote >= 0) drawEmote(ctx, p.emote, s.x, s.y - PLAYER_R * big - 64 * big, t, big);
       }
       // Ko'tarish yorlig'i (yiqilgan o'yinchi ostida)
