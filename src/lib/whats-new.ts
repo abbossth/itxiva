@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-attendance-late-2026-12-02",
+    date: "2026-12-02",
+    audience: "mentor",
+    badge: "Davomat",
+    title: "Dars paytida «Keldi» / «Kechikdi» belgilash",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🕘",
+        title: "Kelmaganlar ro'yxatidan bir bosishda",
+        text: "Davomat ochiq paytida ham kelmaganlar ro'yxatidagi o'quvchini «Keldi» yoki «Kechikdi» qilish mumkin: telefoni yo'q yoki QR o'tolmagan o'quvchi uchun. Yopilgan darsda holatni o'zgartirsangiz, coin va jarima darhol yangilanib ko'rinadi.",
+      },
+    ],
+  },
+  {
     id: "student-arena-uz-maps-bigger-2026-12-02",
     date: "2026-12-02",
     audience: "student",

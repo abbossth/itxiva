@@ -282,6 +282,21 @@ export function ProjectorScreen({ initialData }: ProjectorScreenProps) {
   ].sort((a, b) => compareUz(a.fullName, b.fullName));
   const lessonEndLabel = formatTimeUz(data.lessonEndsAt);
 
+  // Dars davomida mentor o'zi belgilaydi: telefoni yo'q yoki QR o'tolmagan o'quvchi — "Keldi" / "Kechikdi"
+  const markAs = async (studentId: string, status: "present" | "late") => {
+    setUndoingId(studentId);
+    try {
+      const res = await bulkSetAttendanceStatusAction({ sessionId, studentIds: [studentId], status });
+      if (!res.success) toast.error(res.message || "Belgilab bo'lmadi");
+      else toast.success(status === "late" ? "Kechikkan deb belgilandi" : "Kelgan deb belgilandi");
+      await refreshData();
+    } catch {
+      toast.error("Belgilab bo'lmadi");
+    } finally {
+      setUndoingId(null);
+    }
+  };
+
   const undoExcuse = async (studentId: string) => {
     setUndoingId(studentId);
     try {
@@ -585,14 +600,34 @@ export function ProjectorScreen({ initialData }: ProjectorScreenProps) {
                           <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">@{st.login}</div>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setExcuseFor([st.id])}
-                        aria-label={`${st.fullName}ni sababli qilish`}
-                        className="shrink-0 min-h-[36px] rounded-lg border border-blue-500/30 px-2.5 text-[11px] font-bold text-blue-700 hover:bg-blue-500/10 dark:text-blue-300 cursor-pointer"
-                      >
-                        Sababli
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void markAs(st.id, "present")}
+                          disabled={undoingId === st.id}
+                          aria-label={`${st.fullName}ni kelgan deb belgilash`}
+                          className="min-h-[36px] rounded-lg border border-emerald-500/30 px-2 text-[11px] font-bold text-emerald-700 hover:bg-emerald-500/10 disabled:opacity-50 dark:text-emerald-300 cursor-pointer"
+                        >
+                          Keldi
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void markAs(st.id, "late")}
+                          disabled={undoingId === st.id}
+                          aria-label={`${st.fullName}ni kechikkan deb belgilash`}
+                          className="min-h-[36px] rounded-lg border border-amber-500/30 px-2 text-[11px] font-bold text-amber-700 hover:bg-amber-500/10 disabled:opacity-50 dark:text-amber-300 cursor-pointer"
+                        >
+                          Kechikdi
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setExcuseFor([st.id])}
+                          aria-label={`${st.fullName}ni sababli qilish`}
+                          className="min-h-[36px] rounded-lg border border-blue-500/30 px-2 text-[11px] font-bold text-blue-700 hover:bg-blue-500/10 dark:text-blue-300 cursor-pointer"
+                        >
+                          Sababli
+                        </button>
+                      </div>
                     </div>
                   ))}
                   {excused.map((r) => (

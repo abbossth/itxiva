@@ -40,6 +40,12 @@ export function SessionDetailView({ detail }: { detail: SessionDetail }) {
   const [isDeleting, setIsDeleting] = useState(false);
   const groupHref = detail.group ? `/mentor/groups/${detail.group._id}/attendance` : "/mentor/groups";
   const [roster, setRoster] = useState<SessionRosterRow[]>(detail.roster);
+  // Sahifa yangilanganda (router.refresh) serverdagi yangi ro'yxat (coin, jarima) olinadi
+  const [seenRoster, setSeenRoster] = useState(detail.roster);
+  if (seenRoster !== detail.roster) {
+    setSeenRoster(detail.roster);
+    setRoster(detail.roster);
+  }
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<AttendanceStatus | "all">("all");
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -68,7 +74,8 @@ export function SessionDetailView({ detail }: { detail: SessionDetail }) {
     if ((row.status ?? "absent") === status && row.status !== null) return;
     const previous = roster;
     // Optimistik yangilanish: tugma darhol bo'yaladi, xato bo'lsa eski holat qaytadi
-    setRoster((rows) => rows.map((r) => (r.studentId === row.studentId ? { ...r, status } : r)));
+    // "Kelmagan"dan boshqa holatga o'tsa — jarima yozuvi darhol yo'qoladi (server bekor qiladi)
+    setRoster((rows) => rows.map((r) => (r.studentId === row.studentId ? { ...r, status, penalty: status === "absent" ? r.penalty : null } : r)));
     setPendingId(row.studentId);
     try {
       const res = await manualUpdateAttendanceAction({
@@ -79,6 +86,10 @@ export function SessionDetailView({ detail }: { detail: SessionDetail }) {
       if (!res.success) {
         setRoster(previous);
         toast.error(res.message || "O'zgartirib bo'lmadi");
+      } else {
+        toast.success(`${row.fullName}: ${ATTENDANCE_STATUS_META[status].label.toLowerCase()}`);
+        // Coin, jarima va jami sonlar serverdagi haqiqiy qiymat bilan yangilansin
+        router.refresh();
       }
     } catch {
       setRoster(previous);
