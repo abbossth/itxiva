@@ -41,3 +41,17 @@ if (enabled && !g.__itxivaLiveDriver) {
   }, TICK_MS);
   g.__itxivaLiveDriver.unref?.();
 }
+
+// Bir martalik texnik ishlar: server ishga tushgach (baza tayyor bo'lgach) — kalit bo'yicha faqat bir marta
+if (enabled && !(globalThis as { __itxivaMaintenance?: boolean }).__itxivaMaintenance) {
+  (globalThis as { __itxivaMaintenance?: boolean }).__itxivaMaintenance = true;
+  const t = setTimeout(async () => {
+    try {
+      const { runOneTimeCoinRecovery } = await import("@/lib/coin-recovery");
+      await runOneTimeCoinRecovery();
+    } catch (error) {
+      console.error("One-time coin recovery error:", error);
+    }
+  }, 20_000);
+  t.unref?.();
+}

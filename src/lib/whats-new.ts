@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-coins-restored-2026-12-02",
+    date: "2026-12-02",
+    audience: "student",
+    badge: "Tuzatildi",
+    title: "Berilmay qolgan coinlar qaytarildi 🪙",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🪙",
+        title: "Uzr so'raymiz!",
+        text: "Bir necha soat davomida tizim ba'zi coinlarni bermay qo'ydi: kunlik kirish bonusi, jonli o'yin sovrinlari, super baraban va test savollari coini. Xato tuzatildi va berilmay qolgan coinlarning hammasi hisobingizga qo'shildi. Hech kim ikki marta olmaydi va hech kimdan coin olinmaydi.",
+      },
+    ],
+  },
+  {
     id: "mentor-coins-fix-2026-12-02",
     date: "2026-12-02",
     audience: "mentor",

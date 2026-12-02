@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { questionForGrade } from "@/lib/live-game/questions";
-import { LiveGame } from "@/lib/db/models/live-game.model";
+import { LiveGame, type ILiveGame } from "@/lib/db/models/live-game.model";
 import { LiveGamePlayer } from "@/lib/db/models/live-game-player.model";
 import { awardCoins } from "@/lib/gamification/award";
 import { rewardQuizAnswers } from "@/lib/gamification/quiz-rewards";
@@ -23,11 +23,29 @@ export async function finishLiveGame(gameId: Id, now: Date = new Date()): Promis
     { returnDocument: "after" }
   );
   if (!game) return false;
+  await rewardGame(game.toObject() as LeanGame);
+  return true;
+}
+
+type LeanGame = ILiveGame & { _id: mongoose.Types.ObjectId };
+
+/**
+ * Yakunlangan o'yin sovrinlari (1–3 o'rin / g'olib jamoa) va to'g'ri javoblar coini. Takror chaqirilsa ham
+ * har kimga bir marta (coin kalitlari) — berilmay qolgan sovrinlarni tiklashda ham shu ishlatiladi.
+ */
+export async function rewardFinishedGame(gameId: Id): Promise<boolean> {
+  const game = await LiveGame.findOne({ _id: gameId, status: "finished" }).lean<LeanGame>();
+  if (!game) return false;
+  await rewardGame(game);
+  return true;
+}
+
+async function rewardGame(game: LeanGame): Promise<void> {
   const players = await LiveGamePlayer.find({ gameId: game._id }).lean();
   // O'quvchi yaratgan o'yin: o'yinchilar kam bo'lsa sovrin yo'q (yolg'iz o'ynab coin "ishlab topmasin")
   if (game.studentGame && players.length < (game.minPlayers ?? 0)) {
     await LiveGame.updateOne({ _id: game._id }, { $set: { rewardedAt: new Date() } });
-    return true;
+    return;
   }
   const awards = computeAwards(
     game.mode,
@@ -78,7 +96,6 @@ export async function finishLiveGame(gameId: Id, now: Date = new Date()): Promis
   }
 
   await LiveGame.updateOne({ _id: game._id }, { $set: { rewardedAt: new Date() } });
-  return true;
 }
 
 /** Cron: uzoq vaqt ochiq qolib ketgan o'yinlar */
