@@ -1,5 +1,6 @@
 "use client";
 
+import { setChatUnread } from "@/lib/chat/unread-store";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, Maximize2, Send } from "lucide-react";
@@ -98,6 +99,7 @@ export function ChatDock({ me, role }: { me: string; role: "mentor" | "student" 
       if (!alive) return;
       if (d) {
         setData(d);
+        setChatUnread(d.total);
         const l = d.latest;
         const fresh = l?.at && lastSeenAt.current !== null && l.at > lastSeenAt.current;
         // Birinchi so'rovda (sahifa ochilganda) eski xabarlar uchun bildirishnoma chiqmaydi

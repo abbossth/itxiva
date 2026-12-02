@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-chat-badge-live-2026-12-02",
+    date: "2026-12-02",
+    audience: "student",
+    badge: "Chat",
+    title: "Chatdagi raqam endi to'g'ri ko'rsatadi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "💬",
+        title: "O'qildi — raqam o'chdi",
+        text: "Menyudagi «Chat» yonidagi o'qilmaganlar soni endi jonli yangilanadi: xabarlarni o'qib bo'lishingiz bilan raqam yo'qoladi (sahifani yangilash shart emas).",
+      },
+    ],
+  },
+  {
     id: "student-level6-emblem-2026-12-02",
     date: "2026-12-02",
     audience: "student",

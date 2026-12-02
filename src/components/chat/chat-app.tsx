@@ -1,5 +1,6 @@
 "use client";
 
+import { setChatUnread } from "@/lib/chat/unread-store";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Bell, BellOff, Eye, Globe, MessageCirclePlus, MessagesSquare, Search, Shield, Users, UsersRound } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -64,7 +65,11 @@ export function ChatApp({
 
   const loadRooms = useCallback(async () => {
     const d = await getJson<RoomsRes>(`/api/chat/rooms${tab === "watch" ? "?watch=1" : ""}`);
-    if (d) setRooms(d.rooms);
+    if (d) {
+      setRooms(d.rooms);
+      // Menyudagi "Chat" soni ham darhol yangilansin (ovozsiz suhbatlar sanalmaydi — server bilan bir xil)
+      if (tab !== "watch") setChatUnread(d.rooms.reduce((n, r) => n + (r.muted ? 0 : r.unread), 0));
+    }
   }, [tab]);
 
   useEffect(() => {
@@ -209,7 +214,15 @@ export function ChatApp({
                 {s.items.map((r) => (
                   <button
                     key={r.id}
-                    onClick={() => setActive(r.id)}
+                    onClick={() => {
+                      setActive(r.id);
+                      // Ochilgan suhbat o'qilgan bo'ladi — ro'yxatdagi va menyudagi son darhol kamayadi
+                      if (r.unread > 0 && tab !== "watch") {
+                        const next = (rooms ?? []).map((x) => (x.id === r.id ? { ...x, unread: 0 } : x));
+                        setRooms(next);
+                        setChatUnread(next.reduce((n, x) => n + (x.muted ? 0 : x.unread), 0));
+                      }
+                    }}
                     className={cn(
                       "mx-1.5 flex w-[calc(100%-12px)] cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-800/70",
                       active === r.id && "bg-teal-50 hover:bg-teal-50 dark:bg-teal-500/10"

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLiveBadges } from "@/lib/chat/unread-store";
 import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
 import { isNavLinkActive, sectionsFor, type NavBadges } from "./nav-links";
@@ -12,13 +13,14 @@ import { cn } from "@/lib/utils";
  */
 export function SectionTabs({
   role,
-  badges = {},
+  badges: serverBadges = {},
   gamification = false,
 }: {
   role: "mentor" | "student";
   badges?: NavBadges;
   gamification?: boolean;
 }) {
+  const badges = useLiveBadges(serverBadges);
   const pathname = usePathname();
   const section = sectionsFor(role, gamification).find((s) => s.tabs.some((t) => isNavLinkActive(t.href, pathname)));
   if (!section) return null;

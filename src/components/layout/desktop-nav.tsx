@@ -1,5 +1,6 @@
 "use client";
 
+import { useLiveBadges } from "@/lib/chat/unread-store";
 import { useEffect, useState } from "react";
 import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
@@ -32,7 +33,8 @@ interface DesktopNavProps {
   gamification?: boolean;
 }
 
-export function DesktopNav({ user, badges = {}, defaultCollapsed = false, level = null, gamification = false }: DesktopNavProps) {
+export function DesktopNav({ user, badges: serverBadges = {}, defaultCollapsed = false, level = null, gamification = false }: DesktopNavProps) {
+  const badges = useLiveBadges(serverBadges);
   const pathname = usePathname();
   const role = user.role;
   const [collapsed, setCollapsed] = useState(defaultCollapsed);

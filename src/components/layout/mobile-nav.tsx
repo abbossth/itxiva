@@ -1,5 +1,6 @@
 "use client";
 
+import { useLiveBadges } from "@/lib/chat/unread-store";
 import { useState } from "react";
 import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
@@ -15,7 +16,8 @@ interface MobileNavProps {
   gamification?: boolean;
 }
 
-export function MobileNav({ role, badges = {}, gamification = false }: MobileNavProps) {
+export function MobileNav({ role, badges: serverBadges = {}, gamification = false }: MobileNavProps) {
+  const badges = useLiveBadges(serverBadges);
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
 
