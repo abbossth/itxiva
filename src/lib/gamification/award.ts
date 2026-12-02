@@ -7,6 +7,7 @@ import { getAppSettings } from "@/lib/settings";
 import { notify } from "@/lib/notifications/notify";
 import { buildLevels, levelForXp } from "./levels";
 import type { GamificationSettings } from "./config";
+import { ensureInit } from "@/lib/db/ensure-init";
 
 // Coin va XP berishning yagona yo'li. Har bir mukofot ledger'ga yoziladi; `idempotencyKey` berilsa,
 // xuddi shu mukofot ikki marta berilmaydi (ikki marta bosish, cron qayta ishlashi, parallel so'rov).
@@ -49,7 +50,7 @@ function isDuplicateKey(error: unknown): boolean {
  * takroriy yozuv o'tib ketishi mumkin. `init()` indeks tayyor bo'lishini kutadi (natijasi keshlanadi).
  */
 async function ensureIndexes() {
-  await Promise.all([CoinLedger.init(), LevelReward.init()]);
+  await ensureInit(CoinLedger, LevelReward);
 }
 
 export async function awardCoins(input: AwardInput): Promise<AwardResult> {

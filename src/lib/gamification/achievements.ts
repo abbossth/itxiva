@@ -13,6 +13,7 @@ import { dateFromKey } from "@/lib/schedule";
 import { awardCoins } from "./award";
 import { BADGES, TIER_LABEL, type BadgeId } from "./badges";
 import { monthKey } from "./periods";
+import { ensureInit } from "@/lib/db/ensure-init";
 
 // Marralar: har bir nishon uchun ko'rsatkich hisoblanadi; yangi bosqichga yetilgan bo'lsa nishon va coin beriladi.
 
@@ -103,7 +104,7 @@ export async function badgeMetrics(studentIdRaw: Id): Promise<Record<BadgeId, nu
 export async function evaluateBadges(studentId: Id): Promise<string[]> {
   const { gamification } = await getAppSettings();
   if (!gamification.enabled) return [];
-  await StudentBadge.init();
+  await ensureInit(StudentBadge);
   const metrics = await badgeMetrics(studentId);
   const owned = new Set(
     (await StudentBadge.find({ studentId }).select("badge tier").lean()).map((b) => `${b.badge}:${b.tier}`)

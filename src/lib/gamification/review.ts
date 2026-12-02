@@ -8,6 +8,7 @@ import { formatDateUz } from "@/lib/utils";
 import { awardCoins, syncLevel } from "./award";
 import { monthKey } from "./periods";
 import { questXp } from "./quests";
+import { ensureInit } from "@/lib/db/ensure-init";
 
 // Dalil tekshiruvi: tizim tekshiruvlari, atomik tasdiqlash, rad etish va bekor qilish.
 
@@ -115,7 +116,7 @@ export async function approveSubmission(input: ApproveInput): Promise<ApproveRes
   if (quest.verify !== "competition" && (coins < quest.reward.coinsMin || coins > quest.reward.coinsMax)) {
     throw new ReviewError(`Mukofot ${quest.reward.coinsMin}–${quest.reward.coinsMax} coin oralig'ida bo'lsin`, "invalid");
   }
-  await Promise.all([CertificateRegistry.init(), QuestSubmission.init()]);
+  await ensureInit(CertificateRegistry, QuestSubmission);
 
   const result = await withTransaction(async (session) => {
     let place: number | null = null;

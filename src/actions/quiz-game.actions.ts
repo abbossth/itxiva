@@ -21,6 +21,7 @@ import {
   answerPoints,
   questionTimeLimit,
 } from "@/lib/quiz-game";
+import { ensureInit } from "@/lib/db/ensure-init";
 
 // Test o'yini: savollar birma-bir, vaqt va ochko serverda hisoblanadi (to'g'ri javob oldindan yuborilmaydi).
 
@@ -121,7 +122,7 @@ export async function startQuizGameAction(quizId: string): Promise<Result<GamePr
     if (practice) questionIds = allIds;
     if (questionIds.length === 0) return fail("Testda savol yo'q");
 
-    await QuizRun.init();
+    await ensureInit(QuizRun);
     try {
       const run = await QuizRun.create({ quizId: quiz._id, lessonId, studentId: user.userId, questionIds, practice });
       return { success: true, data: progressOf(run) };

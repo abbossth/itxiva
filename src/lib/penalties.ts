@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { Penalty, type IPenalty, type PenaltyKind } from "@/lib/db/models/penalty.model";
 import { User } from "@/lib/db/models/user.model";
 import { monthKeyOf, penaltyAmount, penaltyOrdinalLabel } from "@/lib/penalty-ladder";
+import { ensureInit } from "@/lib/db/ensure-init";
 
 export * from "@/lib/penalty-ladder";
 
@@ -37,7 +38,7 @@ export async function ensurePenalty(params: {
   const existing = await Penalty.findOne(filter);
   if (existing) return { penalty: existing, created: false };
 
-  await Penalty.init();
+  await ensureInit(Penalty);
   const monthKey = monthKeyOf(params.at);
   // Mentor qaytargan (bekor qilingan) jarimalar sanalmaydi — keyingi haqiqiy jarima to'g'ri tartibda bo'ladi
   const no = (await Penalty.countDocuments({ studentId: params.studentId, kind: params.kind, monthKey, voidedAt: null })) + 1;

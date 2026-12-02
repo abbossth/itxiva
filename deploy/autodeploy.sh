@@ -27,10 +27,12 @@ live_now() {
   echo "$n"
 }
 PENDING="$DIR/pending"
-if [ "$(cut -d' ' -f1 "$PENDING" 2>/dev/null || true)" != "$remote" ]; then echo "$remote $(date +%s)" > "$PENDING"; fi
+# Kutish hisobi BIRINCHI kutilayotgan commitdan boshlanadi (yangi push uni qaytadan boshlamaydi — aks holda
+# tez-tez push bo'lganda yangilanish o'yinlar ortidan cheksiz surilardi). FORCE_DEPLOY=1 — kutmasdan.
+[ -f "$PENDING" ] || echo "$remote $(date +%s)" > "$PENDING"
 since="$(cut -d' ' -f2 "$PENDING" 2>/dev/null || echo 0)"
 games="$(live_now)"
-if [ "${games:-0}" -gt 0 ] && [ $(( $(date +%s) - since )) -lt 2700 ]; then
+if [ "${FORCE_DEPLOY:-0}" != "1" ] && [ "${games:-0}" -gt 0 ] && [ $(( $(date +%s) - since )) -lt 2700 ]; then
   echo "Jonli o'yin ketyapti ($games ta) — deploy keyinroq: $remote"
   exit 0
 fi

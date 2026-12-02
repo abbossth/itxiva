@@ -78,6 +78,7 @@ import { giftView, grantCharacterGift, type GiftView } from "@/lib/character/gra
 import { EMOTE_GAP_MS, EMOTE_MS, emoteOf, hasEmote } from "@/lib/character/emotes";
 import { BOOSTER_MAX_PER_GAME, boosterOf, boosterWorks } from "@/lib/live-game/boosters";
 import { PUSH_GAP_MS, PUSH_MS, lobbyNeighbors, type PushDir } from "@/lib/live-game/push";
+import { ensureInit } from "@/lib/db/ensure-init";
 import { ZONE_EVERY, ZONE_INTRO_S, ROBOT_COLORS, zoneDurationMs, zonePoints, zoneSpawn, zoneSpeed, zoneWaveCount } from "@/lib/live-game/zone";
 import { resolveZoneWaves, zoneRealtimeEnabled, zoneSocketUrl } from "@/lib/live-game/zone-server";
 import {
@@ -1738,7 +1739,7 @@ export async function joinLiveGameAction(gameId: string): Promise<Result<{ joine
       ]);
       team = assignTeam(Array.from({ length: game.teams }, (_, t) => sizes.find((s) => s._id === t)?.n ?? 0));
     }
-    await LiveGamePlayer.init();
+    await ensureInit(LiveGamePlayer);
     try {
       await LiveGamePlayer.create({
         gameId: game._id,

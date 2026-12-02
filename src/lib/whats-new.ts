@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-coins-fix-2026-12-02",
+    date: "2026-12-02",
+    audience: "mentor",
+    badge: "Tuzatildi",
+    title: "Coin berilmay qolish va bosh sahifa xatosi tuzatildi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🛠️",
+        title: "Nima bo'lgan edi",
+        text: "Baza ulanishi bir lahzaga uzilganda server nusxasi coin berishni butunlay to'xtatib qo'yardi: o'quvchilarga coin tushmasdi, bosh sahifada «Nimadir xato ketdi» chiqardi. Endi bunday uzilishdan keyin tizim o'zi tiklanadi va coin berish to'xtamaydi.",
+      },
+    ],
+  },
+  {
     id: "mentor-attendance-late-2026-12-02",
     date: "2026-12-02",
     audience: "mentor",

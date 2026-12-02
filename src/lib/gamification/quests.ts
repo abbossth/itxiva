@@ -11,6 +11,7 @@ import { dayKey, monthKey, periodKeyFor, weekStartKey } from "./periods";
 import { stepStreak } from "./streak";
 import { evaluateBadges } from "./achievements";
 import type { GamificationSettings } from "./config";
+import { ensureInit } from "@/lib/db/ensure-init";
 
 type Id = string | mongoose.Types.ObjectId;
 
@@ -143,7 +144,7 @@ function isDuplicateKey(error: unknown): boolean {
 /** Faollikni yozadi. Bir kunda bir xil (tur, ref) qayta yozilmaydi: true — yangi yozuv */
 export async function recordActivity(studentId: Id, kind: ActivityKind, ref = "", correct?: boolean): Promise<boolean> {
   await connectToDatabase();
-  await ActivityEvent.init();
+  await ensureInit(ActivityEvent);
   try {
     await ActivityEvent.create({ studentId, kind, dayKey: dayKey(), ref, ...(correct === undefined ? {} : { correct }) });
     return true;
@@ -224,7 +225,7 @@ export async function completeAutoQuest(
   // Kirish (va kirish seriyasi) — o'qish emas: faqat coin, XP bermaydi
   const loginKind = quest.autoRule?.kind === "login" || quest.autoRule?.kind === "login_streak";
   const xp = loginKind ? 0 : questXp(quest, reward);
-  await QuestSubmission.init();
+  await ensureInit(QuestSubmission);
   try {
     await QuestSubmission.create({
       questId: quest._id,
