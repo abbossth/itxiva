@@ -92,3 +92,19 @@ describe("O'zbekiston xaritalari", () => {
     });
   }
 });
+
+describe("O'zbekiston xaritalari o'lchami", () => {
+  const playable = (m: ArenaMap) => {
+    let free = 0;
+    let n = 0;
+    for (let x = 10; x < m.w; x += 25) for (let y = 10; y < m.h; y += 25) {
+      n++;
+      if (!m.walls.some((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h)) free++;
+    }
+    return (free / n) * m.w * m.h;
+  };
+  it("o'ynaladigan maydoni klassik xaritalardan kamida 1,5 baravar katta (shaklli chetlari bilan ham)", () => {
+    const classic = Math.max(...MAP_PACKS[0].maps.map((id) => playable(ARENA_MAPS[id])));
+    for (const id of NEW) expect(playable(ARENA_MAPS[id]) / classic, id).toBeGreaterThanOrEqual(1.5);
+  });
+});

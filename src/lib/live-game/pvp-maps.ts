@@ -1091,7 +1091,56 @@ const ARDA = build({
   ],
 });
 
-export const ARENA_MAPS: Record<MapId, ArenaMap> = { neon: NEON, ice: ICE, forest: FOREST, space: SPACE, lava: LAVA, desert: DESERT, reef: REEF, factory: FACTORY, khiva: KHIVA, bukhara: BUKHARA, tashcity: TASHCITY, magic: MAGIC, arda: ARDA };
+/**
+ * Butun xaritani bir tekis kattalashtirish: devorlar, suv, butalar, teleportlar, nuqtalar — hammasi (yo'laklar ham
+ * kengayadi, o'yinchi o'lchami o'zgarmaydi). O'zbekiston xaritalari shaklli (chetlari suv/devor) — o'ynaladigan joyi
+ * klassik xaritalardan kichik edi, shuning uchun kattaroq.
+ */
+function grow(m: ArenaMap, k: number): ArenaMap {
+  // Qirralar bo'yicha yaxlitlanadi — aks ettirilgan (simmetrik) to'rtburchaklar kattalashgandan keyin ham aynan simmetrik
+  // qoladi (k = 1,4 yoki 1,2: ko'paytmada hech qachon ,5 chiqmaydi, yaxlitlash ikki tomonda bir xil)
+  const R = (r: MapRect): MapRect => {
+    const x = Math.round(r.x * k);
+    const y = Math.round(r.y * k);
+    return { x, y, w: Math.round((r.x + r.w) * k) - x, h: Math.round((r.y + r.h) * k) - y };
+  };
+  const P = (p: MapPoint): MapPoint => ({ x: Math.round(p.x * k), y: Math.round(p.y * k) });
+  const voids = m.voids.map(R);
+  const pools = m.pools.map(R);
+  const walls = m.walls.map(R);
+  // `walls` ichida voids va pools ham bor — bir xil obyektlar bo'lib qolsin (chizishda ajratiladi)
+  const byKey = new Map([...voids, ...pools].map((r) => [`${r.x},${r.y},${r.w},${r.h}`, r]));
+  return {
+    ...m,
+    w: Math.round(m.w * k),
+    h: Math.round(m.h * k),
+    walls: walls.map((r) => byKey.get(`${r.x},${r.y},${r.w},${r.h}`) ?? r),
+    voids,
+    pools,
+    bushes: m.bushes.map(R),
+    pads: m.pads.map(R),
+    teleports: m.teleports.map((t) => ({ ...t, a: P(t.a), b: P(t.b) })),
+    spawns: m.spawns.map(P),
+    pickups: m.pickups.map(P),
+    bases: m.bases.map(P),
+  };
+}
+
+export const ARENA_MAPS: Record<MapId, ArenaMap> = {
+  neon: NEON,
+  ice: ICE,
+  forest: FOREST,
+  space: SPACE,
+  lava: LAVA,
+  desert: DESERT,
+  reef: REEF,
+  factory: FACTORY,
+  khiva: grow(KHIVA, 1.4),
+  bukhara: grow(BUKHARA, 1.4),
+  tashcity: grow(TASHCITY, 1.2),
+  magic: grow(MAGIC, 1.4),
+  arda: grow(ARDA, 1.4),
+};
 export const DEFAULT_MAP: ArenaMap = NEON;
 export const isMapId = (v: unknown): v is MapId => typeof v === "string" && (MAP_IDS as string[]).includes(v);
 export const mapOf = (id: string | null | undefined): ArenaMap => (isMapId(id) ? ARENA_MAPS[id] : DEFAULT_MAP);

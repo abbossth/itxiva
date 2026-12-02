@@ -481,7 +481,10 @@ export interface MapLayers {
   map: ArenaMap;
 }
 const LAYER_Q = 0.6;
-export function makeMapLayers(map: ArenaMap = DEFAULT_MAP, q = LAYER_Q): MapLayers {
+/** Qatlam piksellari chegarasi (~klassik xaritaning 1,5 baravari): katta xaritalarda telefon xotirasi to'lib qotmasin */
+const LAYER_MAX_AREA = 8.7e6;
+export function makeMapLayers(map: ArenaMap = DEFAULT_MAP, q0 = LAYER_Q): MapLayers {
+  const q = q0 * Math.min(1, Math.sqrt(LAYER_MAX_AREA / (map.w * map.h)));
   const mk = () => {
     const c = document.createElement("canvas");
     c.width = Math.round(map.w * q);

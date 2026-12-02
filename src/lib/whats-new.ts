@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-arena-uz-maps-bigger-2026-12-02",
+    date: "2026-12-02",
+    audience: "student",
+    badge: "Kiber arena",
+    title: "O'zbekiston xaritalari kattalashdi 🗺️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🗺️",
+        title: "Ko'proq joy — ko'proq taktika",
+        text: "Xiva, Buxoro, Tashkent City, Magic City va Arda Khiva xaritalari ~1,5–2 baravar kattalashdi: ko'chalar kengroq, yashirinish va aylanib o'tish uchun joy ko'proq.",
+      },
+    ],
+  },
+  {
     id: "student-copy-limit-2026-12-01",
     date: "2026-12-01",
     audience: "student",
