@@ -65,8 +65,24 @@ describe("berilmay qolgan coinlarni tiklash", () => {
 
     // Qayta ishga tushirish — hech narsa qo'shilmaydi
     const r2 = await recoverLostCoins(since);
-    expect(r2).toMatchObject({ liveGames: 0, quizCoins: 0, logins: 0, questCoins: 0, livePrizes: 0, quizPlaces: 0 });
+    expect(r2).toMatchObject({ liveGames: 0, quizCoins: 0, logins: 0, questCoins: 0, livePrizes: 0, quizPlaces: 0, refunds: 0, attendance: 0 });
     expect(await bal(ali._id)).toBe(after1);
+  });
+
+  it("boshlanmagan o'quvchi o'yini: qo'shilgan coinlar qaytariladi; ustoz 'coinsiz' to'xtatgani — qaytarilmaydi", async () => {
+    const group = await Group.create({ name: "8-A", grade: 8 });
+    const ali = await User.create({ login: "ali", fullName: "Ali", role: "student", passwordHash: "x", groupId: group._id, spendableBalance: 0, totalCoins: 0 });
+    const vali = await User.create({ login: "vali", fullName: "Vali", role: "student", passwordHash: "x", groupId: group._id, spendableBalance: 0, totalCoins: 0 });
+    const base = { groupId: group._id, mentorId: ali._id, source: "all" as const, mode: "classic" as const, status: "finished" as const, studentGame: true, index: -1, finishedAt: new Date(), questions: [] };
+    await LiveGame.create({ ...base, contributions: [{ studentId: ali._id, name: "Ali", amount: 7 }, { studentId: vali._id, name: "Vali", amount: 3 }, { studentId: ali._id, name: "Ali", amount: 2 }] });
+    await LiveGame.create({ ...base, noRefund: true, contributions: [{ studentId: vali._id, name: "Vali", amount: 50 }] });
+    const r = await recoverLostCoins(new Date(Date.now() - 86_400_000));
+    expect(r.refunds).toBe(2);
+    expect(await bal(ali._id)).toBe(9);
+    expect(await bal(vali._id)).toBe(3);
+    const r2 = await recoverLostCoins(new Date(Date.now() - 86_400_000));
+    expect(r2.refunds).toBe(0);
+    expect(await bal(ali._id)).toBe(9);
   });
 
   it("bir martalik tiklash kalit bo'yicha faqat bir marta bajariladi", async () => {

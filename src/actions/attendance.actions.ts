@@ -92,7 +92,7 @@ export async function startAttendanceSessionAction(
     return { success: false, message: "Guruh topilmadi" };
   }
 
-  await closeExpiredSessions();
+  await closeExpiredSessions().catch((error) => console.error("closeExpiredSessions error:", error));
 
   // Bugun shu guruhda davomat bo'lsa, ikkinchisi ochilmaydi
   const existing = await findSessionOnDay(groupId, toDateKey());
@@ -319,8 +319,9 @@ export async function markAttendanceAction(params: {
     };
   }
 
-  // Mentor yopishni unutgan eski sessiyaga belgilab bo'lmaydi
-  await closeExpiredSessions();
+  // Mentor yopishni unutgan eski sessiyaga belgilab bo'lmaydi. Bu yordamchi ish — uning xatosi (masalan, boshqa
+  // darsdagi jarima) o'quvchining o'z davomatini to'xtatmasin
+  await closeExpiredSessions().catch((error) => console.error("closeExpiredSessions (check-in) error:", error));
 
   const now = new Date();
   let activeSession = null;
@@ -976,7 +977,7 @@ export async function getGroupsAttendanceOverview(): Promise<GroupsAttendanceOve
   await requireMentor();
   await connectToDatabase();
 
-  await closeExpiredSessions();
+  await closeExpiredSessions().catch((error) => console.error("closeExpiredSessions error:", error));
 
   const todayKey = toDateKey();
   const monthStart = dateFromKey(`${todayKey.slice(0, 7)}-01`);

@@ -407,7 +407,19 @@ export function PvpGame({
     const powerLeft = (k: Exclude<PowerKind, "heart">, now: number) => Math.max(0, (me?.powers[k] ?? 0) - (now - powersAt));
 
     // Jamoaviy arena: jamoadoshga o'q tegmaydi, avtomatik nishon faqat raqibni oladi
-    const teamOf = (id: string) => (id === meId ? myTeam : world?.peers.find((p) => p.id === id)?.team ?? -1);
+    // Jamoa qidiruvi o'qlar tsiklida (har kadrda har o'q × har o'yinchi) chaqiriladi — ro'yxatni qidirish emas,
+    // dunyo yangilanganda bir marta quriladigan jadval (50 o'yinchida kadriga yuz minglab amal edi)
+    let teamWorld: PvpWorld | null = null;
+    const teamById = new Map<string, number>();
+    const teamOf = (id: string) => {
+      if (id === meId) return myTeam;
+      if (teamWorld !== world) {
+        teamWorld = world;
+        teamById.clear();
+        for (const p of world?.peers ?? []) teamById.set(p.id, p.team);
+      }
+      return teamById.get(id) ?? -1;
+    };
     const isAlly = (id: string) => sameTeam(myTeam, teamOf(id));
     const allyShot = (owner: string, target: string) => sameTeam(teamOf(owner), teamOf(target));
 

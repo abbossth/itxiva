@@ -43,20 +43,29 @@ export async function refundStudentGame(
   const sums = new Map<string, number>();
   for (const c of game.contributions ?? []) sums.set(String(c.studentId), (sums.get(String(c.studentId)) ?? 0) + c.amount);
   let n = 0;
+  let failed = 0;
   for (const [studentId, coin] of sums) {
     if (coin <= 0) continue;
-    const r = await awardCoins({
-      studentId,
-      coin,
-      xp: 0,
-      type: "adjustment",
-      description: `Jonli o'yin uchun qo'shgan coiningiz qaytarildi: ${reason}`,
-      referenceId: game._id,
-      idempotencyKey: `sgame-refund:${game._id}:${studentId}`,
-    });
-    if (r.ok) n++;
+    // Bitta o'quvchidagi xato boshqalarining qaytarimini to'xtatmasin (qolgani keyin tiklanadi — kalit bilan)
+    try {
+      const r = await awardCoins({
+        studentId,
+        coin,
+        xp: 0,
+        type: "adjustment",
+        description: `Jonli o'yin uchun qo'shgan coiningiz qaytarildi: ${reason}`,
+        referenceId: game._id,
+        idempotencyKey: `sgame-refund:${game._id}:${studentId}`,
+        notifyReason: `Jonli o'yin boshlanmadi (${reason}) — qo'shgan coiningiz qaytarildi`,
+      });
+      if (r.ok) n++;
+    } catch (error) {
+      failed++;
+      console.error("Student game refund error:", error);
+    }
   }
-  if (sums.size > 0) await LiveGame.updateOne({ _id: game._id }, { $set: { refundedAt: new Date() } });
+  // Hammaga qaytarilgandagina "qaytarildi" deb belgilanadi — aks holda kunlik tiklash qolganini beradi
+  if (sums.size > 0 && failed === 0) await LiveGame.updateOne({ _id: game._id }, { $set: { refundedAt: new Date() } });
   return n;
 }
 

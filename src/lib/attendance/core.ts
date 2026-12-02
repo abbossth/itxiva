@@ -253,7 +253,8 @@ export async function finalizeSession(sessionId: string | mongoose.Types.ObjectI
 
   const absent = await AttendanceRecord.find({ sessionId: session._id, status: "absent" });
   for (const record of absent) {
-    await settleRecordCoins(session, record);
+    // Bitta o'quvchidagi xato qolganlarini to'xtatmasin
+    await settleRecordCoins(session, record).catch((error) => console.error("finalizeSession settle error:", error));
   }
   await recomputeSummary(session._id);
   return true;
@@ -300,7 +301,8 @@ export async function closeExpiredSessions(now: Date = new Date()): Promise<numb
       const schedule = scheduleOf.get(s.groupId.toString());
       const expiresAt = lessonEndOf(s, schedule).getTime() + (isValidSchedule(schedule) ? CLOSE_GRACE_MS : 0);
       if (toDateKey(s.date) !== todayKey || now.getTime() > expiresAt) {
-        if (await closeSession(s._id, undefined, now)) closed++;
+        // Bitta darsdagi xato boshqa darslarni yopishni to'xtatmasin
+        if (await closeSession(s._id, undefined, now).catch((error) => (console.error("closeSession error:", error), false))) closed++;
       }
     }
   }
@@ -328,7 +330,7 @@ export async function finalizeEndedSessions(now: Date = new Date()): Promise<num
   let finalized = 0;
   for (const s of waiting) {
     if (now.getTime() < lessonEndOf(s, scheduleOf.get(s.groupId.toString())).getTime()) continue;
-    if (await finalizeSession(s._id)) finalized++;
+    if (await finalizeSession(s._id).catch((error) => (console.error("finalizeSession error:", error), false))) finalized++;
   }
   return finalized;
 }

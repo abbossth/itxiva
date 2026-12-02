@@ -18,6 +18,9 @@ import {
   UserX,
   Volume2,
   VolumeX,
+  Clock3,
+  FileText,
+  Undo2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +41,13 @@ import { ATTENDANCE_COINS, coinRuleLabel } from "@/lib/attendance-status";
 import { ExcuseStudentsDialog, type ExcuseCandidate } from "./excuse-students-dialog";
 import { playCheckInSound, unlockSound } from "@/lib/sound";
 import { compareUz } from "@/lib/sort-uz";
+
+/** Kelmaganlar ro'yxatidagi tezkor belgilar (faqat ikonka, izohi — title) */
+const WAITING_ACTIONS = [
+  { key: "present", label: "Keldi", Icon: Check, cls: "text-emerald-600 hover:bg-emerald-500/15 dark:text-emerald-400" },
+  { key: "late", label: "Kechikdi", Icon: Clock3, cls: "text-amber-600 hover:bg-amber-500/15 dark:text-amber-400" },
+  { key: "excused", label: "Sababli", Icon: FileText, cls: "text-blue-600 hover:bg-blue-500/15 dark:text-blue-400" },
+] as const;
 
 interface AttendeeRecord {
   _id: string;
@@ -582,7 +592,7 @@ export function ProjectorScreen({ initialData }: ProjectorScreenProps) {
               </p>
             )}
 
-            <div className="divide-y divide-slate-100 dark:divide-slate-800/60 max-h-[340px] overflow-y-auto pr-1">
+            <div className="max-h-[420px] space-y-0.5 overflow-y-auto pr-1">
               {waiting.length === 0 && excused.length === 0 ? (
                 <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
                   {data.totalStudents === 0
@@ -592,62 +602,53 @@ export function ProjectorScreen({ initialData }: ProjectorScreenProps) {
               ) : (
                 <>
                   {waiting.map((st) => (
-                    <div key={st.id} className="flex items-center justify-between gap-2 py-2.5 px-2 min-w-0">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Avatar name={st.fullName} size="sm" />
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-700 dark:text-slate-300 truncate">{st.fullName}</div>
-                          <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">@{st.login}</div>
+                    <div key={st.id} className="group flex items-center gap-2.5 rounded-xl px-2 py-2 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <Avatar name={st.fullName} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-semibold text-slate-800 dark:text-slate-200" title={st.fullName}>
+                          {st.fullName}
                         </div>
+                        <div className="truncate font-mono text-[10px] text-slate-400">@{st.login}</div>
                       </div>
+                      {/* Faqat belgilar: keldi / kechikdi / sababli (izohi — sichqoncha ustiga borganda) */}
                       <div className="flex shrink-0 items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => void markAs(st.id, "present")}
-                          disabled={undoingId === st.id}
-                          aria-label={`${st.fullName}ni kelgan deb belgilash`}
-                          className="min-h-[36px] rounded-lg border border-emerald-500/30 px-2 text-[11px] font-bold text-emerald-700 hover:bg-emerald-500/10 disabled:opacity-50 dark:text-emerald-300 cursor-pointer"
-                        >
-                          Keldi
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void markAs(st.id, "late")}
-                          disabled={undoingId === st.id}
-                          aria-label={`${st.fullName}ni kechikkan deb belgilash`}
-                          className="min-h-[36px] rounded-lg border border-amber-500/30 px-2 text-[11px] font-bold text-amber-700 hover:bg-amber-500/10 disabled:opacity-50 dark:text-amber-300 cursor-pointer"
-                        >
-                          Kechikdi
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setExcuseFor([st.id])}
-                          aria-label={`${st.fullName}ni sababli qilish`}
-                          className="min-h-[36px] rounded-lg border border-blue-500/30 px-2 text-[11px] font-bold text-blue-700 hover:bg-blue-500/10 dark:text-blue-300 cursor-pointer"
-                        >
-                          Sababli
-                        </button>
+                        {WAITING_ACTIONS.map(({ key, label, Icon, cls }) => (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => (key === "excused" ? setExcuseFor([st.id]) : void markAs(st.id, key))}
+                            disabled={undoingId === st.id}
+                            title={label}
+                            aria-label={`${st.fullName}: ${label.toLowerCase()}`}
+                            className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-slate-100 transition-colors disabled:opacity-40 dark:bg-slate-800 ${cls}`}
+                          >
+                            <Icon className="h-4 w-4" strokeWidth={2.5} />
+                          </button>
+                        ))}
                       </div>
                     </div>
                   ))}
                   {excused.map((r) => (
-                    <div key={r._id} className="flex items-center justify-between gap-2 py-2.5 px-2 min-w-0">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Avatar name={r.studentId.fullName} size="sm" />
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-700 dark:text-slate-300 truncate">{r.studentId.fullName}</div>
-                          <div className="text-[10px] font-bold text-blue-700 dark:text-blue-300 truncate" title={r.notes || undefined}>
-                            Sababli{r.notes ? ` · ${r.notes}` : ""}
-                          </div>
+                    <div key={r._id} className="flex items-center gap-2.5 rounded-xl px-2 py-2 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <Avatar name={r.studentId.fullName} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-semibold text-slate-800 dark:text-slate-200" title={r.studentId.fullName}>
+                          {r.studentId.fullName}
+                        </div>
+                        <div className="flex min-w-0 items-center gap-1 text-[10px] font-semibold text-blue-600 dark:text-blue-400" title={r.notes || undefined}>
+                          <FileText className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{r.notes || "Sababli"}</span>
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => undoExcuse(r.studentId._id)}
                         disabled={undoingId === r.studentId._id}
-                        className="shrink-0 min-h-[36px] rounded-lg px-2 text-[11px] font-bold text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 disabled:opacity-50 cursor-pointer"
+                        title="Bekor qilish"
+                        aria-label={`${r.studentId.fullName}: sababli belgisini bekor qilish`}
+                        className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-900 disabled:opacity-40 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100"
                       >
-                        Bekor qilish
+                        <Undo2 className="h-4 w-4" strokeWidth={2.5} />
                       </button>
                     </div>
                   ))}

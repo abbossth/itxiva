@@ -139,6 +139,8 @@ export interface ILiveGameData {
   fundedAt?: Date | string | null;
   /** Boshlanmay bekor qilinib, coinlar qaytarilgan vaqt */
   refundedAt?: Date | string | null;
+  /** Ustoz coinlarni QAYTARMASDAN to'xtatgan (tiklash ham qaytarmaydi) */
+  noRefund?: boolean;
   /** Natija ochilgan vaqt — server o'zi keyingi savolga o'tishi uchun */
   revealedAt?: Date | string | null;
   /** Coin berilgan vaqt (bir marta) */
@@ -302,6 +304,7 @@ const LiveGameSchema = new Schema<ILiveGame>(
     },
     fundedAt: { type: Date, default: null },
     refundedAt: { type: Date, default: null },
+    noRefund: { type: Boolean, default: false },
     revealedAt: { type: Date, default: null },
     arena: {
       type: new Schema(

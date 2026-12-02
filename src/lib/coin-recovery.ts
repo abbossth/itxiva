@@ -11,11 +11,16 @@ import { getAppSettings } from "@/lib/settings";
 import { dateFromKey } from "@/lib/schedule";
 import { dayKey } from "@/lib/gamification/periods";
 import { rewardFinishedGame } from "@/lib/live-game/finish";
+import { refundStudentGame } from "@/lib/live-game/student-games";
 import { QUIZ_PLACE_COINS } from "@/lib/quiz-game";
 import { User } from "@/lib/db/models/user.model";
 import { Quest } from "@/lib/db/models/quest.model";
 import { QuestSubmission } from "@/lib/db/models/quest-submission.model";
 import { ActivityEvent } from "@/lib/db/models/activity-event.model";
+import { AttendanceSession } from "@/lib/db/models/attendance-session.model";
+import { AttendanceRecord } from "@/lib/db/models/attendance-record.model";
+import { coinRulesOf } from "@/lib/attendance-status";
+import { settleRecordCoins } from "@/lib/attendance/core";
 import { completeAutoQuest, evaluateAutoQuests, loadStudentScope, questOpen, questVisibleTo } from "@/lib/gamification/quests";
 
 // Berilmay qolgan coinlarni tiklash. Coin berish bir lahza ishlamay qolsa (masalan, 2026-12-02: baza ulanishi uzilib,
@@ -32,6 +37,8 @@ import { completeAutoQuest, evaluateAutoQuests, loadStudentScope, questOpen, que
 const DAY_MS = 86_400_000;
 
 export interface RecoveryResult {
+  refunds: number;
+  attendance: number;
   questCoins: number;
   logins: number;
   liveGames: number;
@@ -175,6 +182,52 @@ async function recoverQuizPlaces(since: Date): Promise<number> {
   return n;
 }
 
+/**
+ * O'quvchi ochgan, lekin BOSHLANMAGAN (coin yetmagan, egasi bekor qilgan, vaqti tugagan) o'yinlar: qo'shilgan coinlar
+ * qaytarilmay qolgan bo'lsa — qaytariladi. Ustoz "coinsiz to'xtatish"ni tanlagan o'yinlar qaytarilmaydi.
+ */
+async function recoverRefunds(since: Date): Promise<number> {
+  const games = await LiveGame.find({
+    studentGame: true,
+    status: "finished",
+    refundedAt: null,
+    noRefund: { $ne: true },
+    index: -1,
+    finishedAt: { $gte: since },
+    "contributions.0": { $exists: true },
+  })
+    .select("_id contributions")
+    .limit(500)
+    .lean();
+  let n = 0;
+  for (const g of games) n += await refundStudentGame(g, "o'yin boshlanmadi");
+  return n;
+}
+
+/**
+ * Davomat: "kelgan"/"kechikkan" deb belgilangan, lekin coini qoidadagidan kam tushgan yozuvlar — farqi beriladi.
+ * "Kelmagan"larga orqaga qarab jarima QO'LLANMAYDI (ba'zilari xato tufayli davomatdan o'ta olmagan bo'lishi mumkin).
+ */
+async function recoverAttendance(since: Date): Promise<number> {
+  const sessions = await AttendanceSession.find({ $or: [{ date: { $gte: since } }, { createdAt: { $gte: since } }] }).limit(500);
+  let n = 0;
+  for (const session of sessions) {
+    const rules = coinRulesOf(session);
+    const records = await AttendanceRecord.find({ sessionId: session._id, status: { $in: ["present", "late"] } });
+    for (const record of records) {
+      const target = rules[record.status as "present" | "late"];
+      if (target <= 0 || (record.coinsAwarded ?? 0) >= target) continue;
+      try {
+        const moved = await settleRecordCoins(session, record, { silent: true, description: "Dars davomati uchun (qayta hisoblandi)" });
+        if (moved > 0) n++;
+      } catch (error) {
+        console.error("Coin recovery (attendance) error:", error);
+      }
+    }
+  }
+  return n;
+}
+
 /** Topshiriq yozilgan (approved), lekin coini tushmagan */
 async function recoverQuestCoins(since: Date): Promise<number> {
   const subs = await QuestSubmission.find({ auto: true, status: "approved", submittedAt: { $gte: since }, $or: [{ coins: { $gt: 0 } }, { xp: { $gt: 0 } }] })
@@ -255,7 +308,7 @@ async function recoverLogins(since: Date, now: Date): Promise<number> {
 }
 
 /** `since` dan beri berilmay qolgan coinlarni beradi (takror ishga tushirish xavfsiz) */
-export async function recoverLostCoins(since: Date): Promise<RecoveryResult> {
+export async function recoverLostCoins(since: Date, opts: { refundsSince?: Date } = {}): Promise<RecoveryResult> {
   await connectToDatabase();
   const safe = async (name: string, f: () => Promise<number>) => {
     try {
@@ -267,6 +320,8 @@ export async function recoverLostCoins(since: Date): Promise<RecoveryResult> {
   };
   return {
     // Avval kirishlar (yangi topshiriq yozuvlari), keyin coini tushmagan topshiriqlar
+    refunds: await safe("refunds", () => recoverRefunds(opts.refundsSince ?? since)),
+    attendance: await safe("attendance", () => recoverAttendance(since)),
     logins: await safe("logins", () => recoverLogins(since, new Date())),
     questCoins: await safe("quest coins", () => recoverQuestCoins(since)),
     liveGames: await safe("live games", () => recoverLiveGames(since)),
@@ -280,7 +335,8 @@ export async function recoverLostCoins(since: Date): Promise<RecoveryResult> {
  * Bir martalik tiklash (kalit bo'yicha): deploydan keyin ishga tushadi, ikki nusxadan faqat bittasi bajaradi.
  * 2026-12-02: baza uzilishi tufayli server nusxasi coin berishni to'xtatgan edi — 30-noyabrdan beri yo'qolganlari beriladi.
  */
-export async function runOneTimeCoinRecovery(key = "coin-recovery-2026-12-02", since = new Date("2026-11-30T00:00:00+05:00")): Promise<RecoveryResult | null> {
+export const ONE_TIME_RECOVERY_KEY = "coin-recovery-2026-12-02b";
+export async function runOneTimeCoinRecovery(key = ONE_TIME_RECOVERY_KEY, since = new Date("2026-11-30T00:00:00+05:00")): Promise<RecoveryResult | null> {
   await connectToDatabase();
   const { MaintenanceRun } = await import("@/lib/db/models/maintenance-run.model");
   const { ensureInit } = await import("@/lib/db/ensure-init");
@@ -291,7 +347,8 @@ export async function runOneTimeCoinRecovery(key = "coin-recovery-2026-12-02", s
     if ((error as { code?: number })?.code === 11000) return null;
     throw error;
   }
-  const result = await recoverLostCoins(since);
+  // Boshlanmagan o'yinlar qaytarimi uzoqroq davr uchun ham xavfsiz (faqat qaytarilmaganlari, har kimga bir marta)
+  const result = await recoverLostCoins(since, { refundsSince: new Date(Math.min(since.getTime(), Date.parse("2026-11-01T00:00:00+05:00"))) });
   await MaintenanceRun.updateOne({ key }, { $set: { result } });
   console.log("Coin recovery done:", JSON.stringify(result));
   return result;

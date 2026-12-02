@@ -2840,7 +2840,7 @@ async function autopilot(snap: { game: ILiveGame & { _id: mongoose.Types.ObjectI
 async function cancelStudentGame(gameId: string | mongoose.Types.ObjectId, reason: string, refund = true): Promise<boolean> {
   const game = await LiveGame.findOneAndUpdate(
     { _id: gameId, studentGame: true, status: { $ne: "finished" } },
-    { $set: { status: "finished", finishedAt: new Date(), rewardedAt: new Date(), questionStartedAt: null } },
+    { $set: { status: "finished", finishedAt: new Date(), rewardedAt: new Date(), questionStartedAt: null, ...(refund ? {} : { noRefund: true }) } },
     { returnDocument: "after" }
   ).lean();
   if (!game) return false;

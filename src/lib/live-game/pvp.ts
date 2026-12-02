@@ -200,6 +200,55 @@ function collideRect(x: number, y: number, r: number, rect: Rect, score?: (p: { 
   return { x: cx + (dx / d) * r, y: cy + (dy / d) * r };
 }
 
+// ---- Devorlar uchun fazoviy to'r: shaklli xaritalarda devor/suv bo'laklari 70–160 ta — har tekshiruvda hammasini
+// aylanib chiqish (har kadrda har o'q uchun) telefonni qotirardi. Xarita GRID px katakchalarga bo'linadi, har katakda
+// unga tegadigan devorlar; nuqta tekshiruvi faqat o'sha katakni ko'radi. Xarita uchun bir marta quriladi.
+const GRID = 160;
+interface WallGrid {
+  cols: number;
+  rows: number;
+  cells: Rect[][];
+}
+const grids = new WeakMap<ArenaMap, WallGrid>();
+function gridOf(map: ArenaMap): WallGrid {
+  let g = grids.get(map);
+  if (g) return g;
+  const cols = Math.max(1, Math.ceil(map.w / GRID));
+  const rows = Math.max(1, Math.ceil(map.h / GRID));
+  const cells: Rect[][] = Array.from({ length: cols * rows }, () => []);
+  for (const w of map.walls) {
+    const c0 = Math.max(0, Math.floor(w.x / GRID));
+    const c1 = Math.min(cols - 1, Math.floor((w.x + w.w) / GRID));
+    const r0 = Math.max(0, Math.floor(w.y / GRID));
+    const r1 = Math.min(rows - 1, Math.floor((w.y + w.h) / GRID));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells[r * cols + c].push(w);
+  }
+  g = { cols, rows, cells };
+  grids.set(map, g);
+  return g;
+}
+/** Nuqta joylashgan katakdagi devorlar */
+function wallsAt(map: ArenaMap, x: number, y: number): Rect[] {
+  const g = gridOf(map);
+  // Xarita chetidagi nuqta (x = w) ham oxirgi katakka tushadi
+  const c = Math.min(g.cols - 1, Math.floor(x / GRID));
+  const r = Math.min(g.rows - 1, Math.floor(y / GRID));
+  if (c < 0 || r < 0) return [];
+  return g.cells[r * g.cols + c];
+}
+/** To'rtburchak sohaga tegadigan devorlar (takrorsiz, xaritadagi tartibda) */
+export function wallsNear(map: ArenaMap, x0: number, y0: number, x1: number, y1: number): Rect[] {
+  const g = gridOf(map);
+  const c0 = Math.max(0, Math.floor(x0 / GRID));
+  const c1 = Math.min(g.cols - 1, Math.floor(x1 / GRID));
+  const r0 = Math.max(0, Math.floor(y0 / GRID));
+  const r1 = Math.min(g.rows - 1, Math.floor(y1 / GRID));
+  if (c0 === c1 && r0 === r1) return g.cells[r0 * g.cols + c0] ?? [];
+  const seen = new Set<Rect>();
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) for (const w of g.cells[r * g.cols + c]) seen.add(w);
+  return map.walls.filter((w) => seen.has(w));
+}
+
 /** Doira devor va chegaralardan tashqariga chiqariladi */
 export function resolve(x: number, y: number, r = PLAYER_R, map: ArenaMap = DEFAULT_MAP): { x: number; y: number } {
   const clamp = (q: { x: number; y: number }) => ({ x: Math.max(r, Math.min(map.w - r, q.x)), y: Math.max(r, Math.min(map.h - r, q.y)) });
@@ -217,7 +266,8 @@ export function resolve(x: number, y: number, r = PLAYER_R, map: ArenaMap = DEFA
     o.m + (o.x < r || o.y < r || o.x > map.w - r || o.y > map.h - r ? 1e6 : 0) + (inWall(o.x, o.y, map) ? 1e5 : 0);
   for (let pass = 0; pass < 4; pass++) {
     let hit = false;
-    for (const w of map.walls) {
+    // Faqat yaqindagi devorlar (bir o'tishda siljigan nuqta keyingi o'tishda yana tekshiriladi)
+    for (const w of wallsNear(map, p.x - r - 2, p.y - r - 2, p.x + r + 2, p.y + r + 2)) {
       const c = collideRect(p.x, p.y, r, w, score);
       if (c) {
         p = c;
@@ -231,7 +281,7 @@ export function resolve(x: number, y: number, r = PLAYER_R, map: ArenaMap = DEFA
 }
 
 export const inRect = (x: number, y: number, r: Rect) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
-export const inWall = (x: number, y: number, map: ArenaMap = DEFAULT_MAP) => map.walls.some((w) => inRect(x, y, w));
+export const inWall = (x: number, y: number, map: ArenaMap = DEFAULT_MAP) => wallsAt(map, x, y).some((w) => inRect(x, y, w));
 export const inBush = (x: number, y: number, map: ArenaMap = DEFAULT_MAP) => map.bushes.some((b) => inRect(x, y, b));
 export const onPad = (x: number, y: number, map: ArenaMap = DEFAULT_MAP) => map.pads.some((b) => inRect(x, y, b));
 

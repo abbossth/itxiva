@@ -14,7 +14,8 @@ export async function GET() {
     const { connectToDatabase } = await import("@/lib/db/connect");
     const { MaintenanceRun } = await import("@/lib/db/models/maintenance-run.model");
     await connectToDatabase();
-    const r = await MaintenanceRun.findOne({ key: "coin-recovery-2026-12-02" }).select("at result").lean();
+    const { ONE_TIME_RECOVERY_KEY } = await import("@/lib/coin-recovery");
+    const r = await MaintenanceRun.findOne({ key: ONE_TIME_RECOVERY_KEY }).select("at result").lean();
     recovery = r ? { at: r.at, result: r.result } : null;
   } catch {
     recovery = "unavailable";

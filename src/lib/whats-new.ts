@@ -29,6 +29,42 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-refunds-attendance-arena-2026-12-02",
+    date: "2026-12-02",
+    audience: "student",
+    badge: "Tuzatildi",
+    title: "Davomat coinlari, o'yin qaytarimlari va tezroq Kiber arena ⚡",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🪙",
+        title: "Coinlaringiz qaytarildi",
+        text: "Davomatdan o'tib coin olmaganlarga coin berildi. O'quvchilar ochgan, lekin boshlanmay qolgan (coin yetmagan yoki bekor qilingan) o'yinlarga qo'shgan coinlaringiz ham balansingizga qaytdi.",
+      },
+      {
+        art: "emoji",
+        emoji: "⚡",
+        title: "Kiber arena tezlashdi",
+        text: "Jang hisob-kitobi telefoningizda ~4 baravar yengillashdi: ko'p o'yinchi va katta O'zbekiston xaritalarida ham qotmaydi.",
+      },
+    ],
+  },
+  {
+    id: "mentor-attendance-icons-2026-12-02",
+    date: "2026-12-02",
+    audience: "mentor",
+    badge: "Davomat",
+    title: "Kelmaganlar ro'yxati — ixcham belgilar",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "✅",
+        title: "✓ keldi · 🕘 kechikdi · 📄 sababli",
+        text: "Dars paytida kelmaganlar ro'yxatida har o'quvchi yonida faqat uchta belgi bor (sichqonchani olib borsangiz — nomi chiqadi). Ism to'liq ko'rinadi. Davomatdan o'tolmay qolgan o'quvchilarni shu yerdan belgilashingiz mumkin.",
+      },
+    ],
+  },
+  {
     id: "student-coins-restored-2026-12-02",
     date: "2026-12-02",
     audience: "student",
