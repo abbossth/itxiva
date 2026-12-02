@@ -1,7 +1,7 @@
 import { isSticker } from "./stickers";
 import { gifOf, isGif, isPremiumSticker, premiumSticker } from "./media-catalog";
-import { cleanStyle, isPremium, type PremiumStyle } from "@/lib/premium";
-import { gameLook, type GameLook } from "@/lib/character/catalog";
+import { cleanStyle, isPremium, nameStyleOf, type NameStyle, type PremiumStyle } from "@/lib/premium";
+import { cleanLook, gameLook, type GameLook } from "@/lib/character/catalog";
 import mongoose from "mongoose";
 import { connectToDatabase } from "@/lib/db/connect";
 import { CHAT_MESSAGE_TTL_DAYS, ChatMediaStat, ChatMessage, ChatRead, ChatRoom, ChatTyping, type IChatRoom } from "@/lib/db/models/chat.model";
@@ -113,6 +113,19 @@ export interface ChatRoomItem {
   muted: boolean;
   /** Hozir yozayotganlar (ism) — ro'yxatda oxirgi xabar o'rnida "yozmoqda…" */
   typing: string[];
+  /** Guruh rasmi manzili (bo'lmasa — null) */
+  avatar: string | null;
+  /** Rasmini o'zgartira oladimi (guruh egasi/admini; o'quv guruhi va umumiy chat — ustoz) */
+  canEditAvatar: boolean;
+  /** Shaxsiy xabarda suhbatdosh: Premium ism uslubi va personaji (ro'yxat va sarlavhada) */
+  peer: { id: string; role: "mentor" | "student"; style: NameStyle | null; look: GameLook | null } | null;
+}
+
+/** O'zgartirish huquqi: custom — egasi/admini yoki ustoz; o'quv guruhi va umumiy — faqat ustoz */
+export function canEditRoomAvatar(room: Pick<IChatRoom, "kind" | "ownerId" | "admins">, v: Pick<ChatViewer, "userId" | "role">): boolean {
+  if (room.kind === "dm") return false;
+  if (v.role === "mentor") return true;
+  return room.kind === "custom" && isGroupAdmin(room, v.userId);
 }
 
 async function unreadCounts(rooms: IChatRoom[], userId: string, mutedOut?: Set<string>): Promise<Map<string, number>> {
@@ -173,8 +186,22 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
   const groups = await Group.find({ _id: { $in: groupIds } }).select("name shortName grade").lean();
   const groupName = new Map(groups.map((g) => [String(g._id), groupShortName(g)]));
   const peopleIds = [...new Set(rooms.filter((r) => r.kind === "dm").flatMap((r) => r.members.map(String)))];
-  const people = await User.find({ _id: { $in: peopleIds } }).select("fullName role groupId").lean();
+  const people = await User.find({ _id: { $in: peopleIds } }).select("fullName role groupId premiumUntil premiumStyle character level").lean();
   const personName = new Map(people.map((p) => [String(p._id), p.fullName]));
+  const personOf = new Map(people.map((p) => [String(p._id), p]));
+  const nowMs = Date.now();
+  const peerOf = (id: string | undefined): ChatRoomItem["peer"] => {
+    const p = id ? personOf.get(id) : undefined;
+    if (!p) return null;
+    const lvl = Math.max(1, p.level ?? 1);
+    const raw = (p.character?.look ?? null) as Record<string, unknown> | null;
+    return {
+      id: String(p._id),
+      role: p.role === "mentor" ? "mentor" : "student",
+      style: isPremium(p.premiumUntil, nowMs) ? nameStyleOf(cleanStyle(p.premiumStyle)) : null,
+      look: p.role === "student" ? gameLook(cleanLook(raw, p.character?.owned ?? [], lvl, p.character?.power ?? 0, raw?.color), lvl) : null,
+    };
+  };
   const muted = new Set<string>();
   const unread = opts.watch ? new Map<string, number>() : await unreadCounts(rooms, v.userId, muted);
   // "yozmoqda…" — bitta so'rov bilan hamma xonalar uchun
@@ -219,6 +246,9 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
       memberCount: r.members.length,
       muted: muted.has(String(r._id)),
       typing: typingOf.get(String(r._id)) ?? [],
+      avatar: r.avatar?.key ? `/api/chat/media?room=${r._id}&v=${r.avatar.v}` : null,
+      canEditAvatar: !opts.watch && canEditRoomAvatar(r, v),
+      peer: r.kind === "dm" && !opts.watch ? peerOf(r.members.map(String).find((m) => m !== v.userId)) : null,
     };
   });
 }

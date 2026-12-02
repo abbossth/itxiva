@@ -4,13 +4,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { connectToDatabase } from "@/lib/db/connect";
 import { ChatMessage, ChatRoom } from "@/lib/db/models/chat.model";
-import { canRead, canWrite, postChatMessage } from "@/lib/chat/core";
+import { canEditRoomAvatar, canRead, canWrite, postChatMessage } from "@/lib/chat/core";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getDownloadPresignedUrl, uploadBuffer } from "@/lib/storage/r2";
 
 // Chat media: ovozli xabar va rasm.
 // POST (multipart): room, kind = "voice" | "image", file, voice uchun duration, rasm uchun width/height/caption/replyTo.
 // GET ?m=<xabar id> — ruxsat tekshirilib, vaqtinchalik (10 daqiqalik) havolaga yo'naltiriladi.
+// Guruh rasmi: POST kind = "avatar" (file; bo'sh bo'lsa — o'chiriladi), GET ?room=<id> — chat/avatar/ ostida (o'chmaydi).
 // Fayllar chat/voice/ va chat/img/ ostida; 7 kundan keyin kunlik cron o'chiradi (xabarlar ham 7 kunda o'chadi).
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -18,6 +19,8 @@ const NO_STORE = { "Cache-Control": "no-store" };
 const VOICE_MAX_BYTES = 3 * 1024 * 1024;
 const VOICE_MAX_SECONDS = 120;
 const IMAGE_MAX_BYTES = 4 * 1024 * 1024;
+/** Guruh rasmi brauzerda 256 px ga kichraytirib yuboriladi */
+const AVATAR_MAX_BYTES = 1024 * 1024;
 const VOICE_TYPES: Record<string, string> = { "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/aac": "aac", "audio/mpeg": "mp3", "audio/x-m4a": "m4a" };
 const IMAGE_TYPES: Record<string, string> = { "image/webp": "webp", "image/jpeg": "jpg", "image/png": "png", "image/gif": "gif" };
 
@@ -44,6 +47,7 @@ export async function POST(req: NextRequest) {
     const kind = String(form.get("kind") ?? "voice");
     const file = form.get("file");
     if (!mongoose.isValidObjectId(roomId)) return err("Suhbat topilmadi", 404);
+    if (kind === "avatar") return setAvatar(roomId, file, user);
     if (!(file instanceof Blob) || file.size === 0) return err("Fayl bo'sh");
     const v = { userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName };
     await connectToDatabase();
@@ -85,9 +89,42 @@ export async function POST(req: NextRequest) {
   }
 }
 
+/** Guruh rasmini qo'yish yoki (fayl bo'lmasa) olib tashlash */
+async function setAvatar(roomId: string, file: FormDataEntryValue | null, user: { userId: string; role: "mentor" | "student"; groupId?: string | null; fullName: string }) {
+  await connectToDatabase();
+  const room = await ChatRoom.findById(roomId).select("kind groupId members ownerId admins").lean();
+  const v = { userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName };
+  if (!room || !canRead(room, v)) return err("Suhbat topilmadi", 404);
+  if (!canEditRoomAvatar(room, v)) return err("Guruh rasmini faqat egasi, admini yoki ustoz o'zgartiradi", 403);
+  if (!(file instanceof Blob) || file.size === 0) {
+    await ChatRoom.updateOne({ _id: room._id }, { $set: { avatar: null } });
+    return NextResponse.json({ success: true, data: { avatar: null } }, { headers: NO_STORE });
+  }
+  if (file.size > AVATAR_MAX_BYTES) return err("Rasm juda katta (1 MB gacha)");
+  const body = Buffer.from(await file.arrayBuffer());
+  const mime = sniffImage(body);
+  if (!mime || mime === "image/gif") return err("Faqat JPG, PNG yoki WEBP rasm");
+  const key = `chat/avatar/${roomId}/${Date.now()}-${crypto.randomBytes(6).toString("base64url")}.${IMAGE_TYPES[mime]}`;
+  await uploadBuffer({ key, body, contentType: mime });
+  const at = Date.now();
+  await ChatRoom.updateOne({ _id: room._id }, { $set: { avatar: { key, v: at } } });
+  return NextResponse.json({ success: true, data: { avatar: `/api/chat/media?room=${roomId}&v=${at}` } }, { headers: NO_STORE });
+}
+
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user || user.mustChangePassword) return err("Qayta kiring", 401);
+  const roomParam = req.nextUrl.searchParams.get("room");
+  if (roomParam) {
+    if (!mongoose.isValidObjectId(roomParam)) return err("Topilmadi", 404);
+    await connectToDatabase();
+    const room = await ChatRoom.findById(roomParam).select("kind groupId members avatar").lean();
+    const v = { userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName };
+    if (!room?.avatar?.key || !canRead(room, v)) return err("Topilmadi", 404);
+    const url = await getDownloadPresignedUrl({ key: room.avatar.key, expiresInSeconds: 3600 });
+    // Manzilda versiya (v) bor — rasm o'zgarsa manzil ham o'zgaradi, shuning uchun uzoqroq keshlanadi
+    return NextResponse.redirect(url, { status: 302, headers: { "Cache-Control": "private, max-age=1800" } });
+  }
   const id = req.nextUrl.searchParams.get("m") ?? "";
   if (!mongoose.isValidObjectId(id)) return err("Topilmadi", 404);
   await connectToDatabase();

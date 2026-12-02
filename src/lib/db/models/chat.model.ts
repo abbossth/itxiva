@@ -24,6 +24,8 @@ export interface IChatRoom {
   dmKey?: string | null;
   lastMessageAt?: Date | null;
   lastMessage?: { text: string; senderName: string } | null;
+  /** Guruh rasmi (R2: chat/avatar/…); v — o'zgargan vaqt (brauzer keshi yangilansin) */
+  avatar?: { key: string; v: number } | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -40,6 +42,7 @@ const ChatRoomSchema = new Schema<IChatRoom>(
     dmKey: { type: String, default: null },
     lastMessageAt: { type: Date, default: null },
     lastMessage: { type: new Schema({ text: String, senderName: String }, { _id: false }), default: null },
+    avatar: { type: new Schema({ key: String, v: Number }, { _id: false }), default: null },
   },
   { timestamps: true }
 );

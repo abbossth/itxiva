@@ -29,6 +29,33 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-chat-redesign-2026-12-02",
+    date: "2026-12-02",
+    audience: "student",
+    badge: "Chat",
+    title: "Chat yangilandi: qulay, toza va chiroyli 💬",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🗂️",
+        title: "Hammasi · Shaxsiy · Guruhlar",
+        text: "Suhbatlar bitta ro'yxatda, oxirgi xabar bo'yicha (umumiy chat — tepada). Yuqoridagi filtrlar bilan faqat shaxsiy yozishmalar yoki faqat guruhlarni ko'ring — har birida o'qilmaganlar soni.",
+      },
+      {
+        art: "emoji",
+        emoji: "🖼️",
+        title: "Guruh rasmi",
+        text: "Guruh egasi yoki admini guruhga rasm qo'yishi mumkin: suhbat tepasidagi rasm ustiga bosing. Shaxsiy yozishmada suhbatdoshingizning personaji ko'rinadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "✔️",
+        title: "Premium — ro'yxatda ham",
+        text: "Premium o'quvchilar chatlar ro'yxatida va suhbat tepasida o'z shrifti va galochkasi bilan ko'rinadi. Sanalar ham tushunarli: «Bugun», «Kecha», «29-noyabr».",
+      },
+    ],
+  },
+  {
     id: "student-chat-badge-live-2026-12-02",
     date: "2026-12-02",
     audience: "student",

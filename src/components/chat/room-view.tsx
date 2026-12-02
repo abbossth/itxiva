@@ -30,6 +30,7 @@ import {
   UserPlus,
   X,
   PencilLine,
+  Camera,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -69,6 +70,7 @@ import { AnimatedEmoji, AnimatedSticker } from "./animated-sticker";
 import { ChatGif } from "./chat-gif";
 import { NewsPost } from "./news-post";
 import { PremiumName } from "@/components/premium/premium-name";
+import { RoomAvatar, RoomTitle, chatDayLabel, sameChatDay, uploadRoomAvatar } from "./chat-ui";
 import { Initials, PeoplePicker } from "./people-picker";
 
 // Bitta suhbat. Tezlik uchun: birinchi ochilishda faqat oxirgi 30 ta xabar, yuqoriga aylantirganda yana 30 tadan;
@@ -111,7 +113,7 @@ export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T |
 }
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tashkent" });
-const dayOf = (iso: string) => new Date(iso).toLocaleDateString("uz-UZ", { day: "numeric", month: "long", timeZone: "Asia/Tashkent" });
+
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 /** Xabarni o'qiganlar: o'qilgan joyi shu xabardan keyin yoki teng (id'lar vaqt bo'yicha tartiblangan) */
@@ -261,6 +263,8 @@ export function RoomView({
   const [rec, setRec] = useState<{ seconds: number } | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [muted, setMuted] = useState(room.muted);
+  // Guruh rasmi (yuklangandan keyin ro'yxat yangilanguncha ham darhol ko'rinsin)
+  const [avatar, setAvatar] = useState<string | null>(room.avatar);
   // @belgilash: tanlanganlar va hozir yozilayotgan "@..." bo'lagi
   const [mentions, setMentions] = useState<{ id: string; name: string }[]>([]);
   const [mq, setMq] = useState<{ start: number; q: string } | null>(null);
@@ -774,9 +778,37 @@ export function RoomView({
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <Initials name={room.title} mentor={room.kind === "general"} size="sm" />
+        {room.canEditAvatar ? (
+          <label className="group/av relative shrink-0 cursor-pointer" title="Guruh rasmini o'zgartirish">
+            <RoomAvatar room={{ ...room, avatar: avatar ?? null }} size="sm" />
+            <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-white opacity-0 transition-opacity group-hover/av:opacity-100">
+              <Camera className="h-4 w-4" />
+            </span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              aria-label="Guruh rasmini yuklash"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (!f) return;
+                const r = await uploadRoomAvatar(room.id, f);
+                if (!r.ok) return toast.error(r.error);
+                setAvatar(r.avatar);
+                toast.success("Guruh rasmi yangilandi");
+                onChanged();
+              }}
+            />
+          </label>
+        ) : (
+          <RoomAvatar room={room} size="sm" />
+        )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-slate-800 dark:text-slate-100">{room.title}</p>
+          <p className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-slate-800 dark:text-slate-100">
+            <RoomTitle room={room} className="min-w-0" />
+            {room.kind === "dm" && room.peer?.role === "mentor" && <span className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Ustoz</span>}
+          </p>
           <p className={cn("truncate text-xs", typing.length ? "font-semibold text-teal-600" : "text-slate-500")}>
             {typing.length ? (room.kind === "dm" ? <TypingText /> : <>{typing.join(", ")} <TypingText /></>) : room.watching ? "Kuzatuv rejimi — siz a'zo emassiz" : room.subtitle}
           </p>
@@ -842,15 +874,15 @@ export function RoomView({
         {messages?.map((m, i) => {
           const prev = messages[i - 1];
           const next = messages[i + 1];
-          const newDay = !prev || dayOf(prev.at) !== dayOf(m.at);
+          const newDay = !prev || !sameChatDay(prev.at, m.at);
           const mine = m.senderId === me;
           const firstOfRun = newDay || !prev || prev.senderId !== m.senderId;
-          const lastOfRun = !next || next.senderId !== m.senderId || dayOf(next.at) !== dayOf(m.at);
+          const lastOfRun = !next || next.senderId !== m.senderId || !sameChatDay(next.at, m.at);
           return (
             <div key={m.id}>
               {newDay && (
                 <p className="my-3 text-center">
-                  <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-500 shadow-sm dark:bg-slate-800/80">{dayOf(m.at)}</span>
+                  <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-500 shadow-sm dark:bg-slate-800/80">{chatDayLabel(m.at)}</span>
                 </p>
               )}
               <Bubble
@@ -1805,6 +1837,42 @@ function RoomInfo({
       )}
       {data && !adding && room.kind === "custom" && (
         <div className="space-y-4">
+          {room.canEditAvatar && (
+            <div className="flex items-center gap-3">
+              <RoomAvatar room={room} />
+              <label className="cursor-pointer rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200">
+                {room.avatar ? "Rasmni almashtirish" : "Rasm qo'yish"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!f) return;
+                    const r = await uploadRoomAvatar(room.id, f);
+                    if (!r.ok) return toast.error(r.error);
+                    toast.success("Guruh rasmi yangilandi");
+                    onChanged();
+                  }}
+                />
+              </label>
+              {room.avatar && (
+                <button
+                  type="button"
+                  className="cursor-pointer text-xs font-semibold text-rose-600 hover:underline"
+                  onClick={async () => {
+                    const r = await uploadRoomAvatar(room.id, null);
+                    if (!r.ok) return toast.error(r.error);
+                    toast.success("Rasm olib tashlandi");
+                    onChanged();
+                  }}
+                >
+                  Olib tashlash
+                </button>
+              )}
+            </div>
+          )}
           {data.canManage ? (
             <form
               className="flex gap-2"

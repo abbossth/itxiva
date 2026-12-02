@@ -74,6 +74,23 @@ describe("IT Xiva Premium", () => {
   });
 });
 
+describe("chat ro'yxati: Premium suhbatdosh", () => {
+  it("shaxsiy suhbatda Premium o'quvchining galochkasi va shrifti ro'yxatga keladi, oddiyda — yo'q", async () => {
+    const { ali, vali, v } = await seed(400);
+    as(ali);
+    await premium.buyPremiumAction();
+    await premium.setPremiumStyleAction({ font: "orbitron", badge: "v:gold" });
+    const dm = await chat.openDirectChatAction(String(vali._id));
+    if (!dm.success) throw new Error(dm.error);
+    const forVali = (await core.listRooms(v(vali))).find((r) => r.id === dm.data.roomId);
+    expect(forVali?.peer).toMatchObject({ id: String(ali._id), role: "student", style: { font: "orbitron", badge: "v:gold" } });
+    expect(forVali?.peer?.look).toBeTruthy();
+    const forAli = (await core.listRooms(v(ali))).find((r) => r.id === dm.data.roomId);
+    expect(forAli?.peer?.style).toBeNull();
+    expect(forAli?.canEditAvatar).toBe(false);
+  });
+});
+
 describe("chat: animatsiyali stikerlar, GIF va mashhurlar", () => {
   it("premium stiker va premium GIF faqat Premiumga; oddiy GIF hammaga; mashhurlar sanaladi", async () => {
     const { ali, vali, v } = await seed(400);
