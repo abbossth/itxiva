@@ -7,7 +7,18 @@ import { snapshotStats } from "@/lib/live-game/live-cache";
 // band-bo'shligi, xotira, o'yin yurituvchisi ishlayaptimi. Jonli o'yin qotishini tashqaridan tekshirish uchun.
 export const dynamic = "force-dynamic";
 
-export function GET() {
+export async function GET() {
+  // Bir martalik coin tiklash natijasi (faqat sonlar)
+  let recovery: unknown = null;
+  try {
+    const { connectToDatabase } = await import("@/lib/db/connect");
+    const { MaintenanceRun } = await import("@/lib/db/models/maintenance-run.model");
+    await connectToDatabase();
+    const r = await MaintenanceRun.findOne({ key: "coin-recovery-2026-12-02" }).select("at result").lean();
+    recovery = r ? { at: r.at, result: r.result } : null;
+  } catch {
+    recovery = "unavailable";
+  }
   const g = globalThis as { __itxivaLiveDriverStat?: { at: number; ms: number; active: number } };
   const d = g.__itxivaLiveDriverStat;
   const since = Date.now() - 60_000;
@@ -27,6 +38,7 @@ export function GET() {
       liveNow: new Set(snapshotStats().filter((x) => x.at >= Date.now() - 120_000).map((x) => x.gameId)).size,
       snapshots: { loadsPerMin: ms.length, p50: ms[Math.floor(ms.length / 2)] ?? 0, max: ms[ms.length - 1] ?? 0, maxPlayers: Math.max(0, ...snaps.map((s) => s.players)) },
       ...requestStats(),
+      recovery,
     },
     { headers: { "Cache-Control": "no-store" } }
   );
