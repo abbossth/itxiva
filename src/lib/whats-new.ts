@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-level6-emblem-2026-12-02",
+    date: "2026-12-02",
+    audience: "student",
+    badge: "Daraja",
+    title: "«Sarkarda» nishoni yangilandi ⚔️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚔️",
+        title: "Qilichlar va qo'mondon yulduzi",
+        text: "6-daraja «Sarkarda» emblemasi endi oddiy bayroqcha emas: platina medal ichida chalishtirilgan ikki qilich va qo'mondon yulduzi, binafsha nur va yaltiroq qirralar bilan.",
+      },
+    ],
+  },
+  {
     id: "student-refunds-attendance-arena-2026-12-02",
     date: "2026-12-02",
     audience: "student",

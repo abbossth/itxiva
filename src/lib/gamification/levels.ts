@@ -25,7 +25,7 @@ export const LEVEL_NAMES = [
 export const LEVEL_MATERIALS = ["Temir", "Mis", "Bronza", "Kumush", "Oltin", "Platina", "Zumrad", "Yoqut", "Olmos", "Koinot"] as const;
 
 /** Telegram xabarlari uchun darajaning belgisi (sahifada — LevelBadge emblemasi) */
-export const LEVEL_EMOJI = ["⚙️", "🟤", "🥉", "🥈", "🥇", "💠", "💚", "❤️‍🔥", "💎", "🌌"] as const;
+export const LEVEL_EMOJI = ["⚙️", "🟤", "🥉", "🥈", "🥇", "⚔️", "💚", "❤️‍🔥", "💎", "🌌"] as const;
 
 export const DEFAULT_LEVEL_THRESHOLDS = [0, 100, 250, 500, 900, 1400, 2000, 2800, 3800, 5000];
 

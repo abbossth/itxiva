@@ -1,9 +1,35 @@
-import { Compass, Crown, Flag, Flame, Mountain, Shield, Sparkle, Sparkles, Sprout, Star, Sword, type LucideIcon } from "lucide-react";
+import type { SVGProps } from "react";
+import { Compass, Crown, Flame, Mountain, Shield, Sparkle, Sparkles, Sprout, Star, Sword, type LucideIcon } from "lucide-react";
 import { LEVEL_MATERIALS, LEVEL_NAMES } from "@/lib/gamification/levels";
 import { cn } from "@/lib/utils";
 
+/**
+ * "Sarkarda" belgisi: chalishtirilgan ikki qilich (gardani va dastasi bilan), tepasida qo'mondon yulduzi.
+ * Lucide ikonkalari bilan bir xil o'lcham va chiziq qalinligida (24×24, currentColor).
+ */
+function CommanderIcon({ strokeWidth = 2, ...props }: SVGProps<SVGSVGElement> & { strokeWidth?: number | string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...props}>
+      {/* Chap qilich: tig'i yuqori o'ngdan pastki chapga — tig', garda, dasta, dumaloq uchlik */}
+      <path d="M20 4 8.2 15.8" />
+      <path d="M6.4 14.2 9.8 17.6" />
+      <path d="M8.1 15.9 4.8 19.2" />
+      <circle cx="4" cy="20" r="1.2" fill="currentColor" strokeWidth={0} />
+      {/* O'ng qilich */}
+      <path d="M4 4 15.8 15.8" />
+      <path d="M17.6 14.2 14.2 17.6" />
+      <path d="M15.9 15.9 19.2 19.2" />
+      <circle cx="20" cy="20" r="1.2" fill="currentColor" strokeWidth={0} />
+      {/* Qo'mondon yulduzi */}
+      <path d="M12 1.5 12.71 3.43 14.76 3.5 13.14 4.77 13.7 6.75 12 5.6 10.3 6.75 10.86 4.77 9.24 3.5 11.29 3.43Z" fill="currentColor" strokeWidth={1} />
+    </svg>
+  );
+}
+
+type TierIcon = LucideIcon | typeof CommanderIcon;
+
 interface Tier {
-  icon: LucideIcon;
+  icon: TierIcon;
   /** Gardish (ramka) — metall */
   rim: string;
   /** Yuz — material */
@@ -62,12 +88,14 @@ const TIERS: Record<number, Tier> = {
     glow: "rgba(250,204,21,0.6)",
   },
   6: {
-    icon: Flag,
+    icon: CommanderIcon,
     rim: PLATINUM_SETTING,
-    face: "radial-gradient(circle at 30% 25%,#ffffff,#e0e7ff 40%,#94a3b8 75%,#475569)",
-    ink: "text-slate-700",
+    // Platina yuz, ichida qirollik binafsha nuri — sarkarda ulug'vorligi (5-oltin va 7-zumrad orasida)
+    face: "radial-gradient(circle at 30% 25%,#ffffff,#e0e7ff 30%,#818cf8 70%,#312e81)",
+    ink: "text-white",
+    facets: true,
     shine: true,
-    glow: "rgba(165,180,252,0.65)",
+    glow: "rgba(129,140,248,0.7)",
   },
   7: {
     icon: Star,
