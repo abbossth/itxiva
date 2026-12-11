@@ -30,6 +30,8 @@ import { AdventureMine } from "./adventure-boards";
 import { LobbyGuide, TAB_HINTS } from "./lobby-guide";
 import { EmotePad, EmoteShop, EmoteStrip } from "./emote-pad";
 import { VoiceChat } from "./voice/voice-chat";
+import { PlayerSound } from "./player-sound";
+import { SfxToggle } from "@/components/game/sfx-toggle";
 import { BoosterBar, BoosterShop } from "./boosters";
 import { StudentFundPanel } from "./student-fund";
 import { PODIUM_REVEAL_MS } from "@/lib/live-game/podium";
@@ -211,7 +213,8 @@ export function LivePlayerScreen({ initial }: { initial: LivePlayerState }) {
 
   return (
     <ImmersiveFrame mode={state.mode}>
-      {intro !== null && state.status === "lobby" && <ModeIntro mode={state.mode} ms={intro} sound={false} compact />}
+      <PlayerSound state={state} />
+      {intro !== null && state.status === "lobby" && <ModeIntro mode={state.mode} ms={intro} sound={!state.soundOff} compact />}
       <div className={cn("mx-auto flex min-h-0 w-full flex-1 flex-col [&>*]:flex-1", state.status === "arena" ? "max-w-none" : "max-w-xl md:max-w-3xl lg:max-w-5xl")}>
       <LiveShell className="min-h-[75vh]">
         <div className="mb-4 flex items-center justify-between gap-2">
@@ -228,6 +231,15 @@ export function LivePlayerScreen({ initial }: { initial: LivePlayerState }) {
               <p className="text-[11px] text-slate-400">{state.groupName}</p>
             </div>
           </div>
+          <div className="ml-auto flex items-center gap-2">
+          {/* O'z ovozi (musiqa va effektlar). Ustoz o'chirgan bo'lsa — tugma o'rniga belgi */}
+          {state.soundOff ? (
+            <span title="Ustoz o'quvchilar ovozini o'chirgan — ovoz katta ekranda" className="flex h-10 items-center rounded-xl bg-white/10 px-2.5 text-xs font-bold text-white/60">
+              🔇 Ustoz
+            </span>
+          ) : (
+            <SfxToggle className="h-10 w-10" />
+          )}
           {me && state.status === "lobby" ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm font-bold ring-1 ring-white/10">
               <Users className="h-4 w-4 text-emerald-300" /> {me.players} o&apos;yinchi
@@ -240,6 +252,7 @@ export function LivePlayerScreen({ initial }: { initial: LivePlayerState }) {
               </p>
             </div>
           )}
+          </div>
         </div>
 
         {me && state.status !== "lobby" && (

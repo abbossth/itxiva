@@ -127,6 +127,25 @@ describe("ovoz xonasi: kim kimni eshitadi", () => {
     expect(r.audio("ali", pkt(), 2100).length).toBe(1);
   });
 
+  it("jamoaviy o'yin: o'quvchilar faqat o'z jamoasini eshitadi; ustoz hammani eshitadi va hammaga eshitiladi", () => {
+    const r = new VoiceRoomCore<string>(emptyVoiceState());
+    const add = (id: string, extra: Partial<Ticket>) => {
+      r.join(id, ticket(id, extra));
+      r.message(id, JSON.stringify({ t: "mic", on: true }));
+    };
+    add("host", { host: true, team: 1 });
+    add("a1", { team: 0 });
+    add("a2", { team: 0 });
+    add("b1", { team: 1 });
+    expect(routes(r, "a1")).toEqual(["a2:full", "host:full"]);
+    expect(routes(r, "b1")).toEqual(["host:full"]);
+    expect(routes(r, "host")).toEqual(["a1:full", "a2:full", "b1:full"]);
+    // Karnayi o'chiq raqib ham kim gapirayotganini bilmaydi
+    r.message("b1", JSON.stringify({ t: "deaf", on: true }));
+    expect(routes(r, "a1")).toEqual(["a2:full", "host:full"]);
+    expect(JSON.parse(r.roster(1000)).peers.map((p: { n: string; tm: number }) => [p.n, p.tm])).toEqual([["host", -1], ["a1", 0], ["a2", 0], ["b1", 1]]);
+  });
+
   it("bilet: xona yangi bo'lsa bosqich va javob holati biletdan olinadi; shu o'quvchi ikkinchi oynada — eskisi yopiladi", () => {
     const r = new VoiceRoomCore<string>(emptyVoiceState());
     r.join("a1", ticket("ali", { phase: { q: 2, until: 20_000, v: 3 }, answered: true, muted: true }));
@@ -200,6 +219,54 @@ describe("ovozli suhbat: bilet va o'yin bosqichlari", () => {
     const h = await voice.getVoiceTicketAction(id);
     if (!h.success || !h.data.url) throw new Error("bilet yo'q");
     expect(await decode(h.data.url)).toMatchObject({ host: true, p: `host:${mentor._id}` });
+  });
+
+  it("jamoaviy o'yinda biletda o'quvchining jamoasi bor; oddiy o'yinda yo'q (−1)", async () => {
+    const { mentor, ali, vali, id } = await seed();
+    as(ali);
+    await live.joinLiveGameAction(id);
+    const plain = await voice.getVoiceTicketAction(id);
+    if (!plain.success || !plain.data.url) throw new Error("bilet yo'q");
+    expect(await decode(plain.data.url)).toMatchObject({ team: -1 });
+
+    // Bir guruhda bitta faol o'yin — avvalgisini yakunlaymiz
+    as(mentor);
+    await live.cancelLiveGameAction(id);
+    const group = (await LiveGame.findById(id).lean())!.groupId.toString();
+    const res = await live.createLiveGameAction({ groupId: group, mode: "team", source: "all", count: 5, teams: 2 } as Parameters<typeof live.createLiveGameAction>[0]);
+    if (!res.success) throw new Error(res.error);
+    const tid = res.data.gameId;
+    const teams: number[] = [];
+    for (const u of [ali, vali]) {
+      as(u);
+      await live.joinLiveGameAction(tid);
+      const t = await voice.getVoiceTicketAction(tid);
+      if (!t.success || !t.data.url) throw new Error("bilet yo'q");
+      teams.push((await decode(t.data.url))?.team ?? -9);
+    }
+    expect(teams.sort()).toEqual([0, 1]);
+  });
+
+  it("ustoz o'quvchilar ovozini o'chiradi — faqat proyektor ochiq paytda amal qiladi; o'quvchi o'chira olmaydi", async () => {
+    const { mentor, ali, id } = await seed();
+    as(ali);
+    await live.joinLiveGameAction(id);
+    const st = async () => {
+      const r = await live.getLivePlayerStateAction(id);
+      if (!r.success) throw new Error(r.error);
+      return r.data;
+    };
+    expect((await st()).soundOff).toBe(false);
+    expect((await live.setStudentSoundAction(id, false)).success).toBe(false);
+    as(mentor);
+    expect(await live.setStudentSoundAction(id, false)).toMatchObject({ success: true, data: { studentSound: false } });
+    const host = await live.getLiveHostStateAction(id);
+    expect(host.success && host.data.studentSound).toBe(false);
+    as(ali);
+    expect((await st()).soundOff).toBe(true);
+    // Proyektor yopilgan (ustoz uzoq vaqt ko'rinmadi) — o'quvchi yana o'z ovozini eshitadi
+    vi.setSystemTime(new Date(NOW.getTime() + 10 * 60_000));
+    expect((await st()).soundOff).toBe(false);
   });
 
   it("savol boshlanishi, javob va natija xonaga yuboriladi (ovozli suhbat ishlatilgan bo'lsa)", async () => {

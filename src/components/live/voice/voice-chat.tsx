@@ -67,6 +67,8 @@ export interface Voice {
   mutedForMe: boolean;
   canMic: boolean;
   others: number;
+  team: boolean;
+  teammates: number;
   talkers: { slot: number; name: string; level: number; self: boolean }[];
   toggleMuteAll: () => Promise<void>;
   muting: boolean;
@@ -131,6 +133,9 @@ export function useVoice(gameId: string, host: boolean, active = true): Voice {
     mutedForMe,
     canMic: s.status === "live" && !mutedForMe,
     others: s.peers.filter((p) => p.s !== s.me).length,
+    /** Jamoaviy o'yin: o'quvchi faqat o'z jamoasi (va ustoz) bilan gaplashadi */
+    team: !host && (me?.tm ?? -1) >= 0,
+    teammates: s.peers.filter((p) => p.s !== s.me && (p.host || p.tm === me?.tm)).length,
     talkers,
     muting,
     toggleMuteAll: async () => {
@@ -214,6 +219,8 @@ export function VoiceTalkers({ v, idle = true }: { v: Voice; idle?: boolean }) {
         ? "Qayta ulanmoqda…"
         : v.mutedForMe
         ? "🔇 Ustoz mikrofonlarni o'chirgan — faqat eshitasiz"
+        : v.team
+        ? `👥 Jamoangiz bilan suhbat · ${v.teammates} kishi`
         : s.question
         ? `Javob berganlar bilan suhbat · ${v.others} kishi`
         : `Ovozli suhbat · ${v.others} kishi`}

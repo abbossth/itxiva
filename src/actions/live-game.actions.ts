@@ -1183,6 +1183,20 @@ export async function setLiveAutoplayAction(gameId: string, on: boolean): Promis
   }
 }
 
+/** Ustoz: o'quvchilar telefonida musiqa va ovoz effektlari (proyektor ochiq paytda) — bitta tugma bilan */
+export async function setStudentSoundAction(gameId: string, on: boolean): Promise<Result<{ studentSound: boolean }>> {
+  try {
+    await requireMentor();
+    if (!mongoose.isValidObjectId(gameId)) return fail("O'yin topilmadi");
+    await connectDB();
+    await LiveGame.updateOne({ _id: gameId, studentGame: { $ne: true } }, { $set: { studentSound: Boolean(on) } });
+    invalidateLiveSnapshot(gameId);
+    return { success: true, data: { studentSound: Boolean(on) } };
+  } catch (err) {
+    return errorOf(err, "Saqlab bo'lmadi");
+  }
+}
+
 export async function cancelLiveGameAction(gameId: string): Promise<Result<{ cancelled: boolean }>> {
   try {
     await requireMentor();
@@ -1454,6 +1468,8 @@ export interface LiveHostState {
   planks: { known: number; broken: number }[];
   /** "Avto" yoqilganmi (server ham biladi: ustoz ekrani yopiq bo'lsa ham o'yin o'zi boshlanadi va yuradi) */
   autoplay: boolean;
+  /** O'quvchilar telefonida musiqa va ovoz effektlari yoqiqmi (ustoz tugmasi) */
+  studentSound: boolean;
   /** Kutish zalida "Avto" bilan o'zi boshlanishigacha (ms); null — hali emas (o'yinchi yetarli emas yoki Avto o'chiq) */
   autoStartMs: number | null;
   /** Kutish zalida: guruhdagi hali qo'shilmagan o'quvchilar (ismlari) */
@@ -1591,6 +1607,7 @@ export async function getLiveHostStateAction(gameId: string): Promise<Result<Liv
         slots: slotsOf(players),
         planks: bridgePlanks(game),
         autoplay: game.autoplay !== false,
+        studentSound: game.studentSound !== false,
         autoStartMs:
           game.status === "lobby" && !game.studentGame && !game.introAt && game.autoplay !== false && players.length >= MENTOR_AUTO_MIN_PLAYERS
             ? Math.max(0, Math.max(...players.map((p) => new Date(p.createdAt ?? 0).getTime())) + MENTOR_AUTO_START_MS - Date.now())
@@ -1932,6 +1949,8 @@ export interface LivePlayerState {
   finishedAgoMs: number | null;
   /** Ustoz o'yini va proyektor ekrani ochiq — "Monitorga qarang"; aks holda hamma ma'lumot telefonning o'zida */
   hostOnline: boolean;
+  /** Ustoz o'yini, proyektor ochiq va ustoz o'quvchilar ovozini o'chirgan — telefonda musiqa va effektlar chalinmaydi */
+  soundOff: boolean;
   /** Kutish zali: chap/o'ng qo'shnilar (itarish uchun) va so'nggi itarishlar */
   lobby: {
     /** busy — hozir otishda (otib/otilib bo'lguncha bosib bo'lmaydi) */
@@ -2296,6 +2315,7 @@ export async function getLivePlayerStateAction(gameId: string): Promise<Result<L
         introMs: introLeft(game),
         standings: gameHasTeams(game.mode, game.options) ? teamStandingsFor(game.mode, players, game.teams, game.cells ?? []) : [],
         hostOnline: !game.studentGame && !hostAway(game),
+        soundOff: !game.studentGame && game.studentSound === false && !hostAway(game),
         // Monitor yo'q bo'lsa — natijada ham top-5 telefonda (katta ekran o'rniga)
         top: game.status === "finished" || (game.status === "reveal" && (game.studentGame || hostAway(game))) ? rows.slice(0, 5).map((r) => ({ name: r.name, score: r.score, coins: r.coins })) : [],
         minigame: (() => {

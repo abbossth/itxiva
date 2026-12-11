@@ -126,6 +126,11 @@ export interface ILiveGameData {
   hostSeenAt?: Date | string | null;
   /** Mentor o'yinida "Avto" (proyektor tugmasi): kutish zalida o'zi boshlanadi, savollar o'zi almashadi */
   autoplay?: boolean;
+  /**
+   * Ustoz o'yinida (proyektor ochiq) o'quvchilar telefonida fon musiqasi va ovoz effektlari chalinadimi.
+   * Ustoz bitta tugma bilan o'chiradi; proyektor yopiq yoki o'quvchilar o'yini bo'lsa — doim chalinadi.
+   */
+  studentSound?: boolean;
   /** Har kungi kechki katta o'yin (21:00, barcha sinflar) */
   daily?: boolean;
   /** allGrades: sinf → savollar (game.questions bilan bir xil uzunlik va vaqt; sinfi yo'q bo'lsa — game.questions) */
@@ -291,6 +296,7 @@ const LiveGameSchema = new Schema<ILiveGame>(
     allGrades: { type: Boolean, default: false },
     hostSeenAt: { type: Date, default: null },
     autoplay: { type: Boolean, default: true },
+    studentSound: { type: Boolean, default: true },
     daily: { type: Boolean, default: false },
     gradeQuestions: {
       type: [new Schema({ grade: { type: Number, required: true }, questions: { type: [LiveQuestionSchema], default: [] } }, { _id: false })],

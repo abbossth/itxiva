@@ -1,13 +1,29 @@
 // Qisqa ovozli signallar (davomat, salyut). Audio fayl yo'q — Web Audio API bilan sintez qilinadi.
 
 let ctx: AudioContext | null = null;
+/** Sahifadagi barcha sintez ovozlar o'chirilgan (masalan, ustoz o'quvchilar ovozini o'chirgan) */
+let silenced = false;
+
+/**
+ * Barcha sintez ovozlarini o'chiradi/yoqadi (shu sahifada). O'chiq paytda ovoz funksiyalari hech narsa chalmaydi,
+ * chalinayotganlari esa darhol jim bo'ladi.
+ */
+export function setSoundSilenced(on: boolean): void {
+  if (silenced === on) return;
+  silenced = on;
+  if (ctx) (on ? ctx.suspend() : ctx.resume()).catch(() => {});
+}
+
+export function isSoundSilenced(): boolean {
+  return silenced;
+}
 
 export function getAudioContext(): AudioContext | null {
   return getContext();
 }
 
 function getContext(): AudioContext | null {
-  if (typeof window === "undefined") return null;
+  if (typeof window === "undefined" || silenced) return null;
   if (!ctx) {
     const Ctor =
       window.AudioContext ??

@@ -29,6 +29,48 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-live-sound-team-voice-2026-12-11",
+    date: "2026-12-11",
+    audience: "student",
+    badge: "Jonli o'yin",
+    title: "O'yinda musiqa va jamoa bilan ovozli suhbat 🎧",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎵",
+        title: "Telefoningizda ham musiqa va ovozlar",
+        text: "Jonli o'yinlarda endi telefoningizda ham fon musiqasi va effektlar (to'g'ri/noto'g'ri, jang ovozlari) eshitiladi. Yuqoridagi 🔊 tugma bilan o'zingiz o'chirishingiz mumkin. Ustoz o'yinida, katta ekran ochiq bo'lsa, ustoz hammaning ovozini o'chirib qo'yishi mumkin.",
+      },
+      {
+        art: "emoji",
+        emoji: "👥",
+        title: "Jamoaviy o'yinda — faqat o'z jamoang bilan",
+        text: "Jamoaviy o'yinlarda (Jamoaviy, jamoaviy Kiber arena va boshqalar) ovozli suhbatda faqat jamoadoshlaringiz va ustoz eshitadi — raqib jamoa taktikangizni bilmaydi.",
+      },
+    ],
+  },
+  {
+    id: "mentor-live-sound-team-voice-2026-12-11",
+    date: "2026-12-11",
+    audience: "mentor",
+    badge: "Jonli o'yin",
+    title: "O'quvchilar telefonida ovoz — bitta tugma bilan boshqaring",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📱",
+        title: "«O'quvchilarda ovoz» tugmasi",
+        text: "Endi o'quvchilar telefonida ham fon musiqasi va ovoz effektlari chalinadi. O'yin ekranining yuqorisidagi «O'quvchilarda ovoz» tugmasi bilan hammasini birdan o'chirasiz. Bu faqat siz yaratgan o'yinda va katta ekran (monitor) ochiq paytda ishlaydi: ekran yopilsa yoki o'quvchilar o'zi o'yin yaratsa — ular o'z ovozini eshitadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "👥",
+        title: "Jamoaviy ovozli suhbat",
+        text: "Jamoaviy o'yinlarda o'quvchilar faqat o'z jamoasi bilan gaplashadi. Siz hammani eshitasiz va sizni hamma eshitadi. Chatda tablar tez almashtirilganda ro'yxat aralashib ketishi ham tuzatildi.",
+      },
+    ],
+  },
+  {
     id: "mentor-attendance-settings-2026-12-11",
     date: "2026-12-11",
     audience: "mentor",

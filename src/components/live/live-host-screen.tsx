@@ -3,7 +3,7 @@
 import { promptScale } from "@/lib/quiz-quality";
 import { CharacterSvg } from "@/components/character/character-svg";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, Bot, Check, Crown, Music, Pause, Rocket, Settings2, Sparkles, Swords, Play, Repeat, SkipForward, Square, Users } from "lucide-react";
+import { ArrowLeft, Bot, Check, Crown, Music, Pause, Rocket, Settings2, Smartphone, Sparkles, Swords, Play, Repeat, SkipForward, Square, Users } from "lucide-react";
 import Link from "@/components/ui/link";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -18,6 +18,7 @@ import {
   revealLiveQuestionAction,
   startLiveIntroAction,
   setLiveAutoplayAction,
+  setStudentSoundAction,
   startLiveQuestionAction,
   type LiveHostState,
 } from "@/actions/live-game.actions";
@@ -454,6 +455,27 @@ export function LiveHostScreen({ initial }: { initial: LiveHostState }) {
             )}
           >
             <Music className="h-4 w-4" /> <span className="hidden sm:inline">Musiqa</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const on = !state.studentSound;
+              // Darhol ko'rinsin; serverdan keyingi holat bilan tasdiqlanadi
+              setState((st) => ({ ...st, studentSound: on }));
+              void setStudentSoundAction(state.id, on).catch(() => setState((st) => ({ ...st, studentSound: !on })));
+            }}
+            aria-pressed={state.studentSound}
+            title={
+              state.studentSound
+                ? "O'quvchilar telefonida musiqa va ovoz effektlari yoqiq — bosib o'chiring"
+                : "O'quvchilar telefonida ovoz o'chiq — bosib yoqing"
+            }
+            className={cn(
+              "inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-colors",
+              state.studentSound ? "bg-sky-500/80 text-white hover:bg-sky-500" : "bg-white/10 text-slate-300 line-through hover:bg-white/20"
+            )}
+          >
+            <Smartphone className="h-4 w-4" /> <span className="hidden sm:inline">O&apos;quvchilarda ovoz</span>
           </button>
           {voice.visible && <VoiceButtons v={voice} />}
           <SoundMenu

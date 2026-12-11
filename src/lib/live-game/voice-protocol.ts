@@ -6,6 +6,8 @@
 //    Javob berganlar (va o'yindan chiqqanlar) faqat bir-biri bilan (va ustoz bilan) gaplashadi.
 //  - Ustoz "hammaning mikrofonini o'chirish" qilsa — o'quvchilar gapira olmaydi (eshitishadi).
 //  - Ustoz (host) hammani eshitadi (savol paytida ham), uning ovozi qulfda bo'lmaganlarga boradi.
+//  - Jamoaviy o'yinda o'quvchi faqat o'z jamoadoshlari bilan gaplashadi (raqib jamoa taktikani eshitmaydi);
+//    ustozni hamma eshitadi, ustoz hammani eshitadi.
 // Bu fayl brauzer, Node va Cloudflare Worker'da ishlaydi — tashqi bog'liqlik yo'q.
 
 export interface VoiceTicket {
@@ -21,6 +23,8 @@ export interface VoiceTicket {
   phase: VoicePhase;
   /** Shu o'quvchi joriy savolga javob berganmi (yoki o'yindan chiqqanmi) */
   answered: boolean;
+  /** Jamoaviy o'yinda o'quvchining jamoasi (0..); jamoasiz o'yinda yoki ustozda — yo'q / −1 */
+  team?: number;
   exp: number;
 }
 
@@ -47,6 +51,8 @@ export interface VoicePeer {
   mic: boolean;
   /** Savol paytida javob bermagan */
   lock: boolean;
+  /** Jamoa (jamoaviy o'yinda); −1 — jamoasiz */
+  tm?: number;
 }
 
 /** Xonadan brauzerga (matn) */
@@ -59,6 +65,16 @@ export interface VoiceMember {
   deaf: boolean;
   /** Savol paytida javob berganmi */
   answered: boolean;
+  /** Jamoa; yo'q yoki −1 — jamoasiz */
+  team?: number;
+}
+
+/** Ikkala o'quvchi turli jamoada (ustoz yoki jamoasiz o'yinchi — hech qachon) */
+export function otherTeam(a: VoiceMember, b: VoiceMember): boolean {
+  if (a.host || b.host) return false;
+  const ta = a.team ?? -1;
+  const tb = b.team ?? -1;
+  return ta >= 0 && tb >= 0 && ta !== tb;
 }
 
 export interface VoiceRoomState {
@@ -86,12 +102,14 @@ export function maySpeak(m: VoiceMember, s: VoiceRoomState): boolean {
  *  - ustoz hammani eshitadi (savol paytida ham);
  *  - qulfdagi o'quvchi hech kimni eshitmaydi;
  *  - qulfdagi o'quvchining ovozi faqat ustozga boradi (o'quvchilar test paytida bir-birini eshitmaydi);
- *  - javob berganlar bir-birini va ustozni eshitadi.
+ *  - javob berganlar bir-birini va ustozni eshitadi;
+ *  - jamoaviy o'yinda o'quvchilar faqat o'z jamoadoshlarini eshitadi.
  */
 export function mayHear(listener: VoiceMember, speaker: VoiceMember, s: VoiceRoomState, now: number): boolean {
   if (listener.deaf) return false;
   if (listener.host) return true;
   if (isLocked(listener, s, now)) return false;
+  if (otherTeam(listener, speaker)) return false;
   return !isLocked(speaker, s, now);
 }
 

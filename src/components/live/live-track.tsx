@@ -79,13 +79,14 @@ export function useMusicVolume(): number {
  * Fon kuyi: `playing` bo'lsa chaladi (silliq ko'tariladi), aks holda to'xtaydi.
  * Brauzer ovozni foydalanuvchi bosguncha bermasligi mumkin — shunda birinchi bosishda boshlanadi.
  */
-export function BackgroundTrack({ src, playing, volume = 0.55 }: { src: string; playing: boolean; volume?: number }) {
+export function BackgroundTrack({ src, playing, volume = 0.55, preload = true }: { src: string; playing: boolean; volume?: number; preload?: boolean }) {
   const audio = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     const a = new Audio(src);
     a.loop = true;
-    a.preload = "auto";
+    // Telefonlarda: fayl faqat chalish kerak bo'lganda yuklanadi (internet tejaladi)
+    a.preload = preload ? "auto" : "none";
     a.volume = 0;
     audio.current = a;
     return () => {
@@ -93,7 +94,7 @@ export function BackgroundTrack({ src, playing, volume = 0.55 }: { src: string; 
       a.src = "";
       audio.current = null;
     };
-  }, [src]);
+  }, [src, preload]);
 
   useEffect(() => {
     const a = audio.current;
@@ -102,12 +103,20 @@ export function BackgroundTrack({ src, playing, volume = 0.55 }: { src: string; 
     const fadeTo = (target: number, then?: () => void) => {
       if (fade) clearInterval(fade);
       fade = setInterval(() => {
+        const prev = a.volume;
         const next = a.volume + (target > a.volume ? 0.05 : -0.05);
         if ((target > a.volume && next >= target) || (target <= a.volume && next <= target)) {
           a.volume = Math.max(0, Math.min(1, target));
           if (fade) clearInterval(fade);
           then?.();
-        } else a.volume = Math.max(0, Math.min(1, next));
+        } else {
+          a.volume = Math.max(0, Math.min(1, next));
+          // iOS'da balandlikni dasturdan o'zgartirib bo'lmaydi (doim 1) — so'nish o'rniga darhol
+          if (a.volume === prev) {
+            if (fade) clearInterval(fade);
+            then?.();
+          }
+        }
       }, 50);
     };
     if (!playing) {

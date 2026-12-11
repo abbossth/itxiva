@@ -1,7 +1,7 @@
 "use client";
 
 import { setChatUnread } from "@/lib/chat/unread-store";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Bell, BellOff, MessageCirclePlus, MessagesSquare, Search, Shield, SquarePen, UsersRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -77,9 +77,12 @@ export function ChatApp({
   const [query, setQuery] = useState("");
   const [perm, askPerm] = useNotifyPermission();
 
+  // Tab almashganda oldingi (sekin) so'rov javobi yangi ro'yxatni bosib ketmasin — faqat oxirgisi qo'llanadi
+  const roomsSeq = useRef(0);
   const loadRooms = useCallback(async () => {
+    const seq = ++roomsSeq.current;
     const d = await getJson<RoomsRes>(`/api/chat/rooms${tab === "watch" ? "?watch=1" : ""}`);
-    if (d) {
+    if (d && seq === roomsSeq.current) {
       setRooms(d.rooms);
       // Menyudagi "Chat" soni ham darhol yangilansin (ovozsiz suhbatlar sanalmaydi — server bilan bir xil)
       if (tab !== "watch") setChatUnread(d.rooms.reduce((n, r) => n + (r.muted ? 0 : r.unread), 0));

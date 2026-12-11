@@ -29,14 +29,20 @@ export function TelegramSection({ initial, role }: { initial: TelegramStatus; ro
   // Havola ochilgandan keyin bot ulanishini kutamiz: holat har 3 soniyada so'raladi (token muddati tugaguncha)
   useEffect(() => {
     if (!linkUrl || status.linked) return;
+    // Sekin internetda so'rovlar ustma-ust tushmasin (aks holda "Telegram ulandi" ikki marta chiqadi)
+    let inFlight = false;
+    let done = false;
     const timer = setInterval(async () => {
+      if (inFlight || done) return;
       if (Date.now() > deadlineRef.current) {
         setLinkUrl(null);
         return;
       }
+      inFlight = true;
       try {
         const fresh = await getTelegramStatus();
-        if (fresh.linked) {
+        if (fresh.linked && !done) {
+          done = true;
           const rewarded = Boolean(fresh.reward?.received && !status.reward?.received);
           setStatus(fresh);
           setLinkUrl(null);
@@ -46,9 +52,14 @@ export function TelegramSection({ initial, role }: { initial: TelegramStatus; ro
         }
       } catch {
         // tarmoq uzilsa keyingi urinishda qayta so'raladi
+      } finally {
+        inFlight = false;
       }
     }, POLL_INTERVAL_MS);
-    return () => clearInterval(timer);
+    return () => {
+      done = true;
+      clearInterval(timer);
+    };
   }, [linkUrl, status.linked, status.reward?.received, toast]);
 
   const handleLink = async () => {

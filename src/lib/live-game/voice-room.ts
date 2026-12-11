@@ -25,6 +25,8 @@ export interface VoiceAttachment {
   host: boolean;
   mic: boolean;
   deaf: boolean;
+  /** Jamoa (jamoaviy o'yinda); eski ulanishlarda yo'q — jamoasiz */
+  tm?: number;
 }
 
 /** Xona holati (Durable Object xotirasida saqlanadi) */
@@ -56,7 +58,7 @@ export class VoiceRoomCore<C> {
   }
 
   private member(a: VoiceAttachment): VoiceMember {
-    return { host: a.host, deaf: a.deaf, answered: this.answered.has(a.p) };
+    return { host: a.host, deaf: a.deaf, answered: this.answered.has(a.p), team: a.tm ?? -1 };
   }
 
   private snapshot(): VoiceStored {
@@ -73,7 +75,8 @@ export class VoiceRoomCore<C> {
     if (t.answered && t.phase.q !== null && t.phase.q === this.state.phase.q) this.answered.add(t.p);
     if (this.state.seq === 0 && this.members.size === 0) this.state.muted = t.muted;
     this.state.seq += 1;
-    const attachment: VoiceAttachment = { s: this.state.seq, p: t.p, n: t.n.slice(0, 40), host: t.host, mic: false, deaf: false };
+    const tm = !t.host && Number.isInteger(t.team) && (t.team as number) >= 0 ? (t.team as number) : -1;
+    const attachment: VoiceAttachment = { s: this.state.seq, p: t.p, n: t.n.slice(0, 40), host: t.host, mic: false, deaf: false, tm };
     this.members.set(c, attachment);
     return { attachment, replaced, stored: this.snapshot() };
   }
@@ -151,7 +154,7 @@ export class VoiceRoomCore<C> {
 
   roster(now: number): string {
     const peers: VoicePeer[] = [...this.members.values()]
-      .map((a) => ({ s: a.s, n: a.n, host: a.host, mic: a.mic && maySpeak(this.member(a), this.state), lock: isLocked(this.member(a), this.state, now) }))
+      .map((a) => ({ s: a.s, n: a.n, host: a.host, mic: a.mic && maySpeak(this.member(a), this.state), lock: isLocked(this.member(a), this.state, now), tm: a.tm ?? -1 }))
       .sort((x, y) => x.s - y.s);
     return JSON.stringify({ t: "roster", muted: this.state.muted, question: questionActive(this.state.phase, now), peers });
   }

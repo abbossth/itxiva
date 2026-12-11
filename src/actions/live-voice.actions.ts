@@ -13,6 +13,7 @@ import { getCurrentUser, requireMentor } from "@/lib/auth/guards";
 import { mayPlay } from "@/lib/live-game/student-games";
 import { phaseOfGame, pushVoice, voiceRoomReady, voiceSocketUrl } from "@/lib/live-game/voice-server";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { gameHasTeams } from "@/lib/live-game/modes";
 
 const AFTER_FINISH_MS = 15 * 60_000;
 
@@ -41,7 +42,7 @@ export async function getVoiceTicketAction(gameId: string): Promise<Result<Voice
     if (!rate.allowed) return { success: false, error: "Juda ko'p urinish — birozdan keyin" };
     await connectDB();
     const game = await LiveGame.findById(gameId)
-      .select({ groupId: 1, grade: 1, status: 1, index: 1, questionStartedAt: 1, revealedAt: 1, finishedAt: 1, voice: 1, "questions.timeLimit": 1 })
+      .select({ groupId: 1, grade: 1, status: 1, index: 1, questionStartedAt: 1, revealedAt: 1, finishedAt: 1, voice: 1, mode: 1, options: 1, "questions.timeLimit": 1 })
       .lean();
     if (!game) return { success: false, error: "O'yin topilmadi" };
     const muted = Boolean(game.voice?.muted);
@@ -56,10 +57,12 @@ export async function getVoiceTicketAction(gameId: string): Promise<Result<Voice
       url = await voiceSocketUrl(gameId, { p: `host:${user.userId}`, n: me?.fullName || "Ustoz", host: true, muted, phase, answered: true });
     } else {
       if (!(await mayPlay(game, user.groupId))) return { success: false, error: "O'yin topilmadi" };
-      const player = await LiveGamePlayer.findOne({ gameId, studentId: user.userId }).select("name eliminated answers.index").lean();
+      const player = await LiveGamePlayer.findOne({ gameId, studentId: user.userId }).select("name eliminated team answers.index").lean();
       if (!player) return { success: false, error: "Avval o'yinga qo'shiling" };
       const answered = Boolean(player.eliminated) || (phase.q !== null && player.answers.some((a) => a.index === phase.q));
-      url = await voiceSocketUrl(gameId, { p: user.userId, n: player.name, host: false, muted, phase, answered });
+      // Jamoaviy o'yinda — faqat o'z jamoasi bilan gaplashadi (jamoa qo'shilganda belgilanadi va o'zgarmaydi)
+      const team = gameHasTeams(game.mode, game.options) ? player.team ?? 0 : -1;
+      url = await voiceSocketUrl(gameId, { p: user.userId, n: player.name, host: false, muted, phase, answered, team });
     }
     // Shundan keyin o'yin bosqichlari xonaga yuboriladi
     if (!game.voice?.used) await LiveGame.updateOne({ _id: game._id }, [{ $set: { voice: { used: true, muted: { $ifNull: ["$voice.muted", false] } } } }], { updatePipeline: true });
