@@ -16,6 +16,7 @@ vi.mock("@/lib/attendance-status", async (orig) => ({
 vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: () => ({ allowed: true, remaining: 99, resetInSeconds: 1 }), resetRateLimit: vi.fn() }));
 
 const { User } = await import("@/lib/db/models/user.model");
+const { AppSettings } = await import("@/lib/db/models/app-settings.model");
 const { Group } = await import("@/lib/db/models/group.model");
 const { AttendanceSession } = await import("@/lib/db/models/attendance-session.model");
 const { AttendanceRecord } = await import("@/lib/db/models/attendance-record.model");
@@ -46,6 +47,11 @@ beforeAll(startDb);
 afterAll(stopDb);
 beforeEach(async () => {
   await clearDb();
+  // Mentor sozlamasi: eski test raqamlari (XP = coin, zinapoya 10/30/50)
+  await AppSettings.create({
+    key: "global",
+    attendance: { present: 10, presentXp: 10, late: 5, lateXp: 5, excused: 0, absentLadder: true, ladder: [10, 30, 50] },
+  });
   vi.useFakeTimers({ toFake: ["Date"] });
   setNow("16:40");
 });

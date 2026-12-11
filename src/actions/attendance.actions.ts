@@ -24,9 +24,11 @@ import {
 } from "@/lib/schedule";
 import mongoose from "mongoose";
 import { Penalty } from "@/lib/db/models/penalty.model";
-import { ATTENDANCE_COINS, ATTENDANCE_STATUS_META, coinRulesOf, type AttendanceCoinRules } from "@/lib/attendance-status";
+import { ATTENDANCE_STATUS_META, coinRulesOf, type AttendanceCoinRules } from "@/lib/attendance-status";
 import {
   applyAttendanceStatus,
+  checkInRewardFor,
+  currentAttendanceRules,
   closeExpiredSessions,
   closeSession,
   convertSessionToCurrentRules,
@@ -34,10 +36,12 @@ import {
   findSessionOnDay,
   isSessionFinalized,
   lessonEndOf,
+  lessonStartOf,
   recomputeSummary,
   settleRecordCoins,
 } from "@/lib/attendance/core";
 import { compareUz } from "@/lib/sort-uz";
+import { checkInReward } from "@/lib/attendance/settings";
 
 /** Darsda qatnashgan deb hisoblanadigan holatlar */
 const ATTENDED: AttendanceStatus[] = ["present", "late"];
@@ -58,6 +62,7 @@ export interface ProjectorSessionData {
   codeRotatedAt: string;
   rotateIntervalSeconds: number;
   defaultCoinsReward: number;
+  coinRules?: AttendanceCoinRules | null;
 }
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -120,6 +125,8 @@ export async function startAttendanceSessionAction(
 
   const initialCode = generateCode();
   const initialToken = generateToken();
+  // Mentor sozlamasidagi joriy qoida shu darsga "suratga olinadi" (keyin o'zgarsa, bu dars o'z qoidasida qoladi)
+  const rules = await currentAttendanceRules();
 
   const newSession = await AttendanceSession.create({
     groupId,
@@ -133,8 +140,8 @@ export async function startAttendanceSessionAction(
     // QR va 6 belgili kod har 60 soniyada yangilanadi (eski kod yana 20 soniya qabul qilinadi)
     rotateIntervalSeconds: 60,
     previousTokens: [],
-    defaultCoinsReward: ATTENDANCE_COINS.present,
-    coinRules: ATTENDANCE_COINS,
+    defaultCoinsReward: rules.present,
+    coinRules: rules,
     summary: { totalPresent: 0, totalLate: 0, totalExcused: 0, totalAbsent: 0 },
   });
 
@@ -267,6 +274,8 @@ export async function getAttendanceSessionForProjector(sessionId: string) {
   );
   // Kelmaganlardan jarima shu vaqtda olinadi (sessiya undan oldin yopilsa ham)
   const lessonEndsAt = lessonEndOf(attSession, group?.schedule).toISOString();
+  // Hozir kelgan o'quvchi qancha coin oladi (vaqtga qarab o'zgaradi) — proyektorda ko'rsatiladi
+  const arrival = checkInReward(coinRulesOf(attSession), lessonStartOf(attSession, group?.schedule));
 
   return {
     session: JSON.parse(JSON.stringify(attSession)) as ProjectorSessionData,
@@ -278,6 +287,7 @@ export async function getAttendanceSessionForProjector(sessionId: string) {
     deepLink,
     secondsRemaining,
     lessonEndsAt,
+    nowReward: { status: arrival.status, coins: arrival.coins, minutes: arrival.minutes },
   };
 }
 
@@ -408,8 +418,13 @@ export async function markAttendanceAction(params: {
     };
   }
   // Mentor oldindan "sababli" yoki "kelmagan" deb belgilagan, lekin o'quvchi kelib davomatdan o'tdi — kelgan
+  // Vaqtga qarab: erta kelganga ko'proq coin, belgilangan daqiqadan keyin — "kechikkan" (mentor sozlamasi)
+  const arrival = await checkInRewardFor(activeSession, now);
+  const reward = { status: arrival.status, coins: arrival.coins, xp: arrival.xp };
+  const arrivalNote = arrival.status === "late" ? " Kechikib keldingiz." : "";
   if (existingRecord) {
-    existingRecord.status = "present";
+    existingRecord.status = arrival.status;
+    existingRecord.reward = reward;
     existingRecord.method = method;
     existingRecord.markedAt = now;
     const coinsEarned = await settleRecordCoins(activeSession, existingRecord, {
@@ -419,7 +434,7 @@ export async function markAttendanceAction(params: {
     await recomputeSummary(activeSession._id);
     return {
       success: true,
-      message: coinsEarned > 0 ? `Davomat belgilandi! Sizga +${coinsEarned} coin berildi.` : "Davomat belgilandi!",
+      message: (coinsEarned > 0 ? `Davomat belgilandi! Sizga +${coinsEarned} coin berildi.` : "Davomat belgilandi!") + arrivalNote,
       data: { coinsEarned, markedAt: now },
     };
   }
@@ -438,7 +453,8 @@ export async function markAttendanceAction(params: {
       sessionId: activeSession._id,
       studentId: effectiveUserId,
       groupId: activeSession.groupId,
-      status: "present",
+      status: arrival.status,
+      reward,
       method,
       markedAt: now,
       coinsAwarded: 0,
@@ -459,14 +475,14 @@ export async function markAttendanceAction(params: {
     description: `Dars davomati uchun (${method === "qr" ? "QR kod" : "Kiritilgan kod"})`,
   });
 
-  // Increment session present counter
+  // Kelganlar/kechikkanlar hisobi
   await AttendanceSession.findByIdAndUpdate(activeSession._id, {
-    $inc: { "summary.totalPresent": 1 },
+    $inc: { [arrival.status === "late" ? "summary.totalLate" : "summary.totalPresent"]: 1 },
   });
 
   return {
     success: true,
-    message: coinsAwarded > 0 ? `Davomat belgilandi! Sizga +${coinsAwarded} coin berildi.` : "Davomat belgilandi!",
+    message: (coinsAwarded > 0 ? `Davomat belgilandi! Sizga +${coinsAwarded} coin berildi.` : "Davomat belgilandi!") + arrivalNote,
     data: {
       coinsEarned: coinsAwarded,
       markedAt: now,
@@ -716,6 +732,8 @@ export interface SessionDetail {
   };
   group: { _id: string; name: string; grade: number } | null;
   roster: SessionRosterRow[];
+  /** Mentor sozlamasidagi joriy qoida (eski darsni o'tkazishda shu qo'llanadi) */
+  currentRules: AttendanceCoinRules;
 }
 
 /**
@@ -785,6 +803,7 @@ export async function getAttendanceSessionDetail(sessionId: string): Promise<Ses
     },
     group: group ? { _id: group._id.toString(), name: group.name, grade: group.grade } : null,
     roster: [...rows.values()].sort((a, b) => compareUz(a.fullName, b.fullName)),
+    currentRules: await currentAttendanceRules(),
   };
 }
 
@@ -917,6 +936,7 @@ export async function createManualSessionAction(params: {
   const start = dateFromKey(params.dateKey, schedule?.startTime ?? "12:00");
   const end = dateFromKey(params.dateKey, schedule?.endTime ?? "13:30");
 
+  const rules = await currentAttendanceRules(start);
   const created = await AttendanceSession.create({
     groupId: params.groupId,
     mentorId: mentor.userId,
@@ -928,8 +948,8 @@ export async function createManualSessionAction(params: {
     currentToken: generateToken(),
     codeRotatedAt: start,
     previousTokens: [],
-    defaultCoinsReward: ATTENDANCE_COINS.present,
-    coinRules: ATTENDANCE_COINS,
+    defaultCoinsReward: rules.present,
+    coinRules: rules,
     isManual: true,
     // Kelmaganlarga jarima mentor belgilab bo'lib, "Yakunlash"ni bosganda qo'llanadi
     finalizedAt: null,
@@ -1099,10 +1119,11 @@ export async function getActiveAttendanceSessionForStudent() {
 
   if (!activeSession) return null;
 
-  const hasMarked = await AttendanceRecord.exists({
-    sessionId: activeSession._id,
-    studentId: effectiveUserId,
-  });
+  // Ustoz oldindan "kelmagan"/"sababli" deb belgilagan bo'lsa ham o'quvchi kelib davomatdan o'ta oladi
+  const [hasMarked, arrival] = await Promise.all([
+    AttendanceRecord.exists({ sessionId: activeSession._id, studentId: effectiveUserId, status: { $in: ATTENDED } }),
+    checkInRewardFor(activeSession),
+  ]);
 
   const group = await Group.findById(activeSession.groupId).select("name grade").lean();
 
@@ -1110,7 +1131,9 @@ export async function getActiveAttendanceSessionForStudent() {
     sessionId: activeSession._id.toString(),
     groupName: group?.name || "Dars",
     rotateIntervalSeconds: activeSession.rotateIntervalSeconds,
-    defaultCoinsReward: activeSession.defaultCoinsReward,
+    // Hozir kelsa qancha coin oladi (vaqtga qarab o'zgaradi)
+    defaultCoinsReward: arrival.coins,
+    willBeLate: arrival.status === "late",
     hasMarked: Boolean(hasMarked),
   };
 }

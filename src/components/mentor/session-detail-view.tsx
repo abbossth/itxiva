@@ -18,8 +18,7 @@ import {
   SessionDetail,
   SessionRosterRow,
 } from "@/actions/attendance.actions";
-import { ATTENDANCE_COINS, ATTENDANCE_STATUS_META, ATTENDANCE_STATUS_ORDER, coinRuleLabel, formatCoinDelta } from "@/lib/attendance-status";
-import { PENALTY_LADDER_LABEL } from "@/lib/penalty-ladder";
+import { ATTENDANCE_STATUS_META, ATTENDANCE_STATUS_ORDER, coinRuleLabel, formatCoinDelta } from "@/lib/attendance-status";
 import { triggerDownload } from "@/lib/xlsx-client";
 import { cn, formatDateUz, formatTimeUz } from "@/lib/utils";
 import { UZ_WEEKDAYS, getTashkentParts } from "@/lib/schedule";
@@ -197,8 +196,8 @@ export function SessionDetailView({ detail }: { detail: SessionDetail }) {
           <div className="min-w-0 flex-1 text-sm text-slate-700 dark:text-slate-300">
             <span className="font-bold text-slate-900 dark:text-slate-100">Bu dars eski coin qoidasida olingan</span> (qatnashganga{" "}
             {formatCoinDelta(rules.present)}, jarimasiz). Joriy qoida:{" "}
-            {ATTENDANCE_STATUS_ORDER.map((st) => `${ATTENDANCE_STATUS_META[st].label.toLowerCase()} ${coinRuleLabel(ATTENDANCE_COINS, st)}`).join(", ")}{" "}
-            (sababsiz qoldirish — kalendar oy ichida 1-, 2- va 3-marta).
+            {ATTENDANCE_STATUS_ORDER.map((st) => `${ATTENDANCE_STATUS_META[st].label.toLowerCase()} ${coinRuleLabel(detail.currentRules, st)}`).join(", ")}
+            {detail.currentRules.absentLadder ? " (sababsiz qoldirish — kalendar oy ichida 1- va 2-martadan)." : "."}
           </div>
           <Button variant="secondary" onClick={() => setIsConvertOpen(true)} className="shrink-0">
             Yangi qoidaga o&apos;tkazish
@@ -378,8 +377,8 @@ export function SessionDetailView({ detail }: { detail: SessionDetail }) {
         description={
           <>
             Shu darsdagi har bir o&apos;quvchining coini joriy qoida bo&apos;yicha qayta hisoblanadi: kelganlarniki{" "}
-            {formatCoinDelta(rules.present)} dan {formatCoinDelta(ATTENDANCE_COINS.present)} ga o&apos;zgaradi, kelmaganlardan oy ichidagi
-            zinapoya bo&apos;yicha {PENALTY_LADDER_LABEL} olinadi (balans 0 dan pastga tushmaydi). Telegram xabari yuborilmaydi, saytda
+            {formatCoinDelta(rules.present)} dan {formatCoinDelta(detail.currentRules.present)} ga o&apos;zgaradi, kelmaganlardan{" "}
+            {coinRuleLabel(detail.currentRules, "absent")} olinadi (balans 0 dan pastga tushmaydi). Telegram xabari yuborilmaydi, saytda
             jarima oynasi chiqadi.
             Ortga qaytarib bo&apos;lmaydi.
           </>

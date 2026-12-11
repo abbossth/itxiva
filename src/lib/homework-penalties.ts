@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { HOMEWORK_PENALTY } from "@/lib/penalty-ladder";
 import { createHash } from "node:crypto";
 import { connectToDatabase } from "@/lib/db/connect";
 import { Lesson } from "@/lib/db/models/lesson.model";
@@ -43,7 +44,7 @@ export async function penalizeMissedHomework(
     amount: -applied,
     reason: penalty.reason,
     balance: balanceAfter,
-    penalty: { wanted: penalty.wanted, no: penalty.no },
+    penalty: { wanted: penalty.wanted, no: penalty.no, next: HOMEWORK_PENALTY },
   });
   return true;
 }

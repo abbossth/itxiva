@@ -37,7 +37,7 @@ import {
   ProjectorSessionData,
 } from "@/actions/attendance.actions";
 import { formatTimeUz } from "@/lib/utils";
-import { ATTENDANCE_COINS, coinRuleLabel } from "@/lib/attendance-status";
+import { coinRuleLabel, coinRulesOf } from "@/lib/attendance-status";
 import { ExcuseStudentsDialog, type ExcuseCandidate } from "./excuse-students-dialog";
 import { playCheckInSound, unlockSound } from "@/lib/sound";
 import { compareUz } from "@/lib/sort-uz";
@@ -78,6 +78,8 @@ interface ProjectorScreenProps {
     secondsRemaining: number;
     /** Dars tugash vaqti: kelmaganlardan jarima shu paytda olinadi */
     lessonEndsAt: string;
+    /** Hozir kelgan o'quvchining holati va coini (vaqtga qarab) */
+    nowReward?: { status: "present" | "late"; coins: number; minutes: number };
   };
 }
 
@@ -107,8 +109,12 @@ export function ProjectorScreen({ initialData }: ProjectorScreenProps) {
   const isClosed = data.session.status === "closed";
 
   // Polling data every 3 seconds to keep attendee list fresh
+  // Sekin internetda so'rovlar ustma-ust yig'ilmasin: server action'lar navbat bilan ketadi — yig'ilgan so'rovlar
+  // kod yangilanishini (rotate) ham kechiktirib, ekran "qotib" qolardi
+  const pollingRef = useRef(false);
   const refreshData = useCallback(async () => {
-    if (isClosed || isRotatingRef.current) return;
+    if (isClosed || isRotatingRef.current || pollingRef.current) return;
+    pollingRef.current = true;
     try {
       const fresh = await getAttendanceSessionForProjector(sessionId);
       if (fresh) {
@@ -123,6 +129,8 @@ export function ProjectorScreen({ initialData }: ProjectorScreenProps) {
       }
     } catch (err) {
       console.error("Attendance polling error:", err);
+    } finally {
+      pollingRef.current = false;
     }
   }, [sessionId, isClosed]);
 
@@ -346,7 +354,9 @@ export function ProjectorScreen({ initialData }: ProjectorScreenProps) {
               </Badge>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {data.group?.grade}-sinf • kelganga +{data.session.defaultCoinsReward} coin · kelmaganga jarima dars tugagach ({lessonEndLabel})
+              {data.group?.grade}-sinf • {data.nowReward
+                ? `hozir kelganga +${data.nowReward.coins} coin${data.nowReward.status === "late" ? " (kechikkan)" : ""}`
+                : `kelganga +${data.session.defaultCoinsReward} coin`} · kelmaganga jarima dars tugagach ({lessonEndLabel})
             </p>
           </div>
         </div>
@@ -587,7 +597,7 @@ export function ProjectorScreen({ initialData }: ProjectorScreenProps) {
             </div>
             {waiting.length > 0 && (
               <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                Jarima ({coinRuleLabel(ATTENDANCE_COINS, "absent")} coin) faqat dars tugagach ({lessonEndLabel}) olinadi. Kechikib kelganlar shu orada
+                Jarima ({coinRuleLabel(coinRulesOf(data.session), "absent")} coin) faqat dars tugagach ({lessonEndLabel}) olinadi. Kechikib kelganlar shu orada
                 davomatdan o&apos;tsa, jarima olinmaydi.
               </p>
             )}
@@ -684,7 +694,7 @@ export function ProjectorScreen({ initialData }: ProjectorScreenProps) {
               Sessiyani yopmoqchimisiz? Davomatdan o&apos;tmaganlar <strong>&quot;Kelmagan&quot;</strong> deb belgilanadi.
             </p>
             <p>
-              Jarima ({coinRuleLabel(ATTENDANCE_COINS, "absent")} coin, oy ichida nechanchi marta qoldirganiga qarab) ulardan{" "}
+              Jarima ({coinRuleLabel(coinRulesOf(data.session), "absent")} coin, oy ichida nechanchi marta qoldirganiga qarab) ulardan{" "}
               <strong>dars tugagach ({lessonEndLabel})</strong> olinadi. Kechikib kelganlarni
               shu orada dars sahifasida &quot;Kechikkan&quot; deb belgilasangiz, jarima olinmaydi.
             </p>

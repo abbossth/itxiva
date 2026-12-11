@@ -12,7 +12,7 @@ import { useToast } from "@/components/ui/toast";
 import { AttendanceJournal } from "@/components/mentor/attendance-journal";
 import { startAttendanceSessionAction, createManualSessionAction } from "@/actions/attendance.actions";
 import { toDateKey, isLessonNow, getNextLesson, formatSchedule, type GroupSchedule } from "@/lib/schedule";
-import { ATTENDANCE_COINS, ATTENDANCE_STATUS_META, ATTENDANCE_STATUS_ORDER, coinRuleLabel } from "@/lib/attendance-status";
+import { ATTENDANCE_STATUS_META, ATTENDANCE_STATUS_ORDER, coinRuleLabel, type AttendanceCoinRules } from "@/lib/attendance-status";
 import { formatTimeUz } from "@/lib/utils";
 
 interface GroupAttendanceViewProps {
@@ -20,9 +20,11 @@ interface GroupAttendanceViewProps {
   schedule: GroupSchedule | null;
   activeSession: { _id: string; startTime: string; present: number } | null;
   todaySession: { _id: string; status: "active" | "closed" } | null;
+  /** Mentor sozlamasidagi joriy coin qoidasi */
+  rules: AttendanceCoinRules;
 }
 
-export function GroupAttendanceView({ groupId, schedule, activeSession, todaySession }: GroupAttendanceViewProps) {
+export function GroupAttendanceView({ groupId, schedule, activeSession, todaySession, rules }: GroupAttendanceViewProps) {
   const router = useRouter();
   const { toast } = useToast();
   const todayKey = toDateKey();
@@ -133,9 +135,12 @@ export function GroupAttendanceView({ groupId, schedule, activeSession, todaySes
             {ATTENDANCE_STATUS_ORDER.map((st) => (
               <span key={st}>
                 {ATTENDANCE_STATUS_META[st].label.toLowerCase()}{" "}
-                <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{coinRuleLabel(ATTENDANCE_COINS, st)}</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{coinRuleLabel(rules, st)}</span>
               </span>
             ))}
+            <Link href="/mentor/settings?tab=attendance" className="font-semibold text-teal-700 underline-offset-2 hover:underline dark:text-teal-400">
+              Sozlash
+            </Link>
           </span>
         </div>
       )}

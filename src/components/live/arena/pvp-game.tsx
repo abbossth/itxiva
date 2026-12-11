@@ -254,6 +254,8 @@ export function PvpGame({
     let usingTouch = false;
     let stick: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
     let fireId: number | null = null;
+    /** Hozir ekranga tegib turgan barmoqlar: qo'yib yuborilgani haqida xabar yo'qolgan joystik qayta ishga tushadi */
+    const activePointers = new Set<number>();
     let view = { scale: 1, w: 0, h: 0, dpr: 1, cx: 0, cy: 0 };
     let raf = 0;
     let last = performance.now();
@@ -278,8 +280,28 @@ export function PvpGame({
       return { x: (clientX - r.left - view.w / 2) / view.scale + view.cx, y: (clientY - r.top - view.h / 2) / view.scale + view.cy };
     };
 
+    // Yo'nalish tugmalari jismoniy joyi (e.code) bo'yicha: klaviatura tili (kirill/lotin) qanday bo'lmasin W/A/S/D ishlaydi,
+    // bosilgan va qo'yib yuborilgan tugma bir xil nom oladi — til bosib turgan paytda almashsa (Alt+Shift), "pastga"
+    // tugmasi yopishib qolib, o'yinchi xarita pastiga ketib, "tepaga" bosilganda ham yurmay qolardi
+    const CODE_KEYS: Record<string, string> = {
+      KeyW: "w",
+      KeyA: "a",
+      KeyS: "s",
+      KeyD: "d",
+      KeyE: "e",
+      KeyF: "f",
+      ArrowUp: "arrowup",
+      ArrowDown: "arrowdown",
+      ArrowLeft: "arrowleft",
+      ArrowRight: "arrowright",
+      Space: " ",
+    };
     const onKey = (e: KeyboardEvent, down: boolean) => {
-      const k = e.key.toLowerCase();
+      // Matn maydonida yozilayotgan harflar o'yinni boshqarmasin (qo'yib yuborish esa doim qabul qilinadi)
+      const t = e.target as HTMLElement | null;
+      if (down && t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      const byCode = CODE_KEYS[e.code];
+      const k = byCode ?? e.key.toLowerCase();
       if (k === "tab") {
         // Brauzer fokusni boshqa elementga o'tkazmasin
         e.preventDefault();
@@ -323,8 +345,24 @@ export function PvpGame({
       lastHud = 0; // jadval darhol yangilansin
     }
     // Oyna fokusni yo'qotsa (Alt+Tab) — Tab qo'yib yuborilganini bilmaymiz: jadval yopiladi
-    const onBlur = () => boardShown && showBoard(false);
+    // Fokus yo'qolsa qo'yib yuborilgan tugma/barmoq haqida xabar kelmaydi — hammasi qo'yib yuborilgan deb olinadi
+    // (aks holda tugma "yopishib" qoladi va o'yinchi o'zi yuraveradi)
+    const releaseAll = () => {
+      keys.clear();
+      stick = null;
+      fireId = null;
+      touchFire = false;
+      mouseFire = false;
+      reviveHeld = false;
+      activePointers.clear();
+    };
+    const onBlur = () => {
+      releaseAll();
+      if (boardShown) showBoard(false);
+    };
+    const onHidden = () => document.visibilityState === "hidden" && releaseAll();
     window.addEventListener("blur", onBlur);
+    document.addEventListener("visibilitychange", onHidden);
     controls.current = {
       dash: () => {
         dashReq = true;
@@ -371,6 +409,9 @@ export function PvpGame({
         return;
       }
       const r = canvas.getBoundingClientRect();
+      activePointers.add(e.pointerId);
+      // Eski joystik barmog'i allaqachon ko'tarilgan (pointerup kelmay qolgan) bo'lsa — yangi barmoq uni almashtiradi
+      if (stick && !activePointers.has(stick.id)) stick = null;
       if (e.clientX - r.left < r.width / 2 && !stick) stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
       else {
         fireId = e.pointerId;
@@ -393,6 +434,7 @@ export function PvpGame({
         mouseFire = false;
         return;
       }
+      activePointers.delete(e.pointerId);
       if (stick && e.pointerId === stick.id) stick = null;
       if (e.pointerId === fireId) {
         fireId = null;
@@ -403,6 +445,8 @@ export function PvpGame({
     canvas.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
+    // Brauzer barmoqni tortib olsa (tizim imo-ishorasi) pointerup kelmasligi mumkin
+    canvas.addEventListener("lostpointercapture", onUp);
 
     const powerLeft = (k: Exclude<PowerKind, "heart">, now: number) => Math.max(0, (me?.powers[k] ?? 0) - (now - powersAt));
 
@@ -1252,6 +1296,8 @@ export function PvpGame({
       window.removeEventListener("keydown", kd);
       window.removeEventListener("keyup", ku);
       window.removeEventListener("blur", onBlur);
+      document.removeEventListener("visibilitychange", onHidden);
+      canvas.removeEventListener("lostpointercapture", onUp);
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);

@@ -20,7 +20,7 @@ import { ActivityEvent } from "@/lib/db/models/activity-event.model";
 import { AttendanceSession } from "@/lib/db/models/attendance-session.model";
 import { AttendanceRecord } from "@/lib/db/models/attendance-record.model";
 import { coinRulesOf } from "@/lib/attendance-status";
-import { settleRecordCoins } from "@/lib/attendance/core";
+import { recordTarget, settleRecordCoins } from "@/lib/attendance/core";
 import { completeAutoQuest, evaluateAutoQuests, loadStudentScope, questOpen, questVisibleTo } from "@/lib/gamification/quests";
 
 // Berilmay qolgan coinlarni tiklash. Coin berish bir lahza ishlamay qolsa (masalan, 2026-12-02: baza ulanishi uzilib,
@@ -215,7 +215,7 @@ async function recoverAttendance(since: Date): Promise<number> {
     const rules = coinRulesOf(session);
     const records = await AttendanceRecord.find({ sessionId: session._id, status: { $in: ["present", "late"] } });
     for (const record of records) {
-      const target = rules[record.status as "present" | "late"];
+      const target = recordTarget(rules, record, true).coins;
       if (target <= 0 || (record.coinsAwarded ?? 0) >= target) continue;
       try {
         const moved = await settleRecordCoins(session, record, { silent: true, description: "Dars davomati uchun (qayta hisoblandi)" });

@@ -22,7 +22,8 @@ export interface NotificationPayloads {
     reason: string;
     balance?: number;
     /** Jarima (sababsiz qoldirish, topshirilmagan vazifa): zinapoya bo'yicha summa va oydagi tartibi */
-    penalty?: { wanted: number; no: number };
+    /** `next` — shu oyda yana takrorlansa olinadigan jarima (berilmasa — standart zinapoya) */
+    penalty?: { wanted: number; no: number; next?: number };
   };
   order_status: { productTitle: string; status: "accepted" | "rejected" | "handed_over"; note?: string; refunded?: number };
   product_new: { title: string; price: number; /** Chegirma boshlanganda: asl narx va tugash vaqti */ oldPrice?: number; saleEndsAt?: string };
@@ -249,7 +250,9 @@ const templates: { [T in NotificationType]: (p: NotificationPayloads[T]) => Mess
             ? `\nBalansda yetarli coin yo'q edi: ${taken > 0 ? `${b(taken)} coin olindi` : "hech narsa olinmadi"}.`
             : "",
           typeof p.balance === "number" ? `Balans: ${b(p.balance)}` : "",
-          p.penalty.no < 3 ? `\nShu oyda yana takrorlansa: −${penaltyAmount(p.penalty.no + 1)} coin.` : "",
+          (p.penalty.next ?? penaltyAmount(p.penalty.no + 1)) > 0
+            ? `\nShu oyda yana takrorlansa: −${p.penalty.next ?? penaltyAmount(p.penalty.no + 1)} coin.`
+            : "",
         ]
           .filter(Boolean)
           .join("\n"),

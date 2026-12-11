@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CoinBadge } from "@/components/ui/coin-badge";
 import { OTPInput } from "@/components/ui/otp-input";
-import { ATTENDANCE_COINS, ATTENDANCE_STATUS_META, ATTENDANCE_STATUS_ORDER, coinRuleLabel, formatCoinDelta } from "@/lib/attendance-status";
+import { ATTENDANCE_STATUS_META, ATTENDANCE_STATUS_ORDER, coinRuleLabel, formatCoinDelta, type AttendanceCoinRules } from "@/lib/attendance-status";
 import { useToast } from "@/components/ui/toast";
 import { markAttendanceAction } from "@/actions/attendance.actions";
 import { formatDateUz } from "@/lib/utils";
@@ -52,9 +52,13 @@ interface StudentAttendanceViewProps {
     groupName?: string;
     rotateIntervalSeconds: number;
     defaultCoinsReward: number;
+    /** Hozir kelsa "kechikkan" bo'ladi */
+    willBeLate?: boolean;
     hasMarked: boolean;
   } | null;
   history: AttendanceRecordItem[];
+  /** Ustoz sozlamasidagi joriy coin qoidasi */
+  rules: AttendanceCoinRules;
   /** Guruh jadvali bo'yicha keyingi dars, masalan "Ertaga 16:30–18:00" */
   nextLessonLabel?: string | null;
 }
@@ -63,7 +67,9 @@ export function StudentAttendanceView({
   activeSession,
   history,
   nextLessonLabel,
+  rules,
 }: StudentAttendanceViewProps) {
+  const nowCoins = activeSession?.defaultCoinsReward ?? rules.present;
   const { toast } = useToast();
   const router = useRouter();
 
@@ -90,7 +96,7 @@ export function StudentAttendanceView({
 
       if (res.success) {
         setAlreadyMarked(true);
-        const earned = res.data?.coinsEarned || activeSession?.defaultCoinsReward || ATTENDANCE_COINS.present;
+        const earned = res.data?.coinsEarned ?? nowCoins;
         setSuccessInfo({ coinsEarned: earned });
         toast.success(res.message || "Davomat muvaffaqiyatli belgilandi!");
         // Katta mukofot oynasi (coin va XP) shu yerda chiqadi
@@ -135,7 +141,7 @@ export function StudentAttendanceView({
 
       if (res.success) {
         setAlreadyMarked(true);
-        const earned = res.data?.coinsEarned || activeSession?.defaultCoinsReward || ATTENDANCE_COINS.present;
+        const earned = res.data?.coinsEarned ?? nowCoins;
         setSuccessInfo({ coinsEarned: earned });
         toast.success(res.message || "QR Davomat muvaffaqiyatli belgilandi!");
         // Katta mukofot oynasi (coin va XP) shu yerda chiqadi
@@ -200,7 +206,9 @@ export function StudentAttendanceView({
             <div className="flex items-center gap-2 self-start sm:self-auto">
               <Badge variant="teal" className="gap-1.5 py-1 px-3">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>+{activeSession?.defaultCoinsReward || ATTENDANCE_COINS.present} coin</span>
+                <span>
+                  +{nowCoins} coin{activeSession?.willBeLate ? " · kechikish" : ""}
+                </span>
               </Badge>
             </div>
           </div>
@@ -273,7 +281,7 @@ export function StudentAttendanceView({
                   isLoading={isSubmitting}
                   className="w-full font-semibold shadow-md shadow-teal-500/20 min-h-[48px]"
                 >
-                  Davomatni tasdiqlash (+{activeSession?.defaultCoinsReward || ATTENDANCE_COINS.present} coin)
+                  Davomatni tasdiqlash (+{nowCoins} coin)
                 </Button>
               </div>
             </div>
@@ -365,14 +373,28 @@ export function StudentAttendanceView({
           {ATTENDANCE_STATUS_ORDER.map((st) => (
             <li key={st} className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 ${ATTENDANCE_STATUS_META[st].className}`}>
               <span className="text-xs font-semibold">{ATTENDANCE_STATUS_META[st].label}</span>
-              <span className="font-mono text-sm font-black tabular-nums">{coinRuleLabel(ATTENDANCE_COINS, st)}</span>
+              <span className="font-mono text-sm font-black tabular-nums">{coinRuleLabel(rules, st)}</span>
             </li>
           ))}
         </ul>
+        {(rules.tiers?.length ?? 0) > 0 && (
+          <p className="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+            Erta kelganga ko&apos;proq:{" "}
+            {rules.tiers!.map((t) => `${t.untilMin} daqiqagacha +${t.coins}`).join(", ")} (dars boshlanishidan).
+          </p>
+        )}
+        {(rules.boost ?? 1) > 1 && (
+          <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-400">🔥 Aksiya: davomat coini ×{rules.boost}</p>
+        )}
         <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-          Sababsiz qoldirilgan dars uchun jarima oy ichida oshib boradi: 1-marta −50, 2-martadan boshlab har safar −100.
-          Uyga vazifani muddatida topshirmaslik ham xuddi shunday hisoblanadi. Darsga kela olmasangiz, sababini mentorga ayting —
-          &quot;sababli&quot; deb belgilansa coin olinmaydi. Balans 0 dan pastga tushmaydi.
+          {rules.lateAfterMin ? `Dars boshlanganidan ${rules.lateAfterMin} daqiqa o'tib kelgan o'quvchi "kechikkan" hisoblanadi. ` : ""}
+          {rules.absentLadder
+            ? `Sababsiz qoldirilgan dars uchun jarima oy ichida oshib boradi: 1-marta −${rules.ladder?.[0] ?? 50}, 2-martadan boshlab har safar −${rules.ladder?.[1] ?? 100}. `
+            : rules.absent < 0
+            ? `Sababsiz qoldirilgan har bir dars uchun ${formatCoinDelta(rules.absent)} coin. `
+            : ""}
+          Darsga kela olmasangiz, sababini mentorga ayting — &quot;sababli&quot; deb belgilansa coin olinmaydi. Balans 0 dan
+          pastga tushmaydi.
         </p>
       </div>
 

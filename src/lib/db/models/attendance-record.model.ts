@@ -17,6 +17,11 @@ export interface IAttendanceRecordData {
   balanceDelta?: number | null;
   /** XP ga haqiqiy ta'siri (jarima XP ni ham kamaytiradi). Eski yozuvlarda yo'q — max(coinsAwarded, 0) deb olinadi */
   xpDelta?: number | null;
+  /**
+   * QR/kod bilan kelganda vaqtga qarab belgilangan mukofot (holati shu bo'lib turganda amal qiladi).
+   * Ustoz holatni o'zgartirsa — oddiy qoida; qaytarsa — yana shu mukofot.
+   */
+  reward?: { status: AttendanceStatus; coins: number; xp: number } | null;
   notes?: string;
   createdAt?: Date | string;
   updatedAt?: Date | string;
@@ -72,6 +77,17 @@ const AttendanceRecordSchema = new Schema<IAttendanceRecord>(
     },
     xpDelta: {
       type: Number,
+      default: null,
+    },
+    reward: {
+      type: new Schema(
+        {
+          status: { type: String, enum: ["present", "late", "excused", "absent"], required: true },
+          coins: { type: Number, required: true },
+          xp: { type: Number, required: true },
+        },
+        { _id: false }
+      ),
       default: null,
     },
     notes: {

@@ -33,6 +33,8 @@ export async function ensurePenalty(params: {
   at: Date | string;
   /** Sababning boshi: "«Word» uyga vazifasi muddatida topshirilmagani uchun"; berilmasa umumiy matn */
   reasonBase?: string;
+  /** Dars qoldirish zinapoyasi (musbat sonlar, mentor sozlamasi); berilmasa — PENALTY_LADDER */
+  ladder?: readonly number[];
 }): Promise<{ penalty: IPenalty; created: boolean }> {
   const filter = { kind: params.kind, refId: params.refId, studentId: params.studentId };
   const existing = await Penalty.findOne(filter);
@@ -49,7 +51,12 @@ export async function ensurePenalty(params: {
       monthKey,
       no,
       // Uyga vazifa — har safar bir xil; dars qoldirish — oy ichida zinapoya (50 / 100)
-      wanted: params.kind === "homework" ? HOMEWORK_PENALTY : penaltyAmount(no),
+      wanted:
+        params.kind === "homework"
+          ? HOMEWORK_PENALTY
+          : params.ladder?.length
+          ? params.ladder[Math.min(no, params.ladder.length) - 1]
+          : penaltyAmount(no),
       applied: 0,
       reason: `${base} (${penaltyOrdinalLabel(monthKey, no)})`,
     });

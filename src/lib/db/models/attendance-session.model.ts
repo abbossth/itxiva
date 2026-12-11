@@ -28,6 +28,13 @@ export interface IAttendanceSessionData {
     absent: number;
     /** Sababsiz kelmaganga oy ichidagi zinapoya (−50 / −100) qo'llanadi; `absent` o'rniga */
     absentLadder?: boolean;
+    /** Ochilgan paytdagi mentor sozlamasi (src/lib/attendance/settings.ts). Eski darslarda yo'q */
+    presentXp?: number;
+    lateXp?: number;
+    ladder?: number[];
+    lateAfterMin?: number;
+    tiers?: { untilMin: number; coins: number; xp: number }[];
+    boost?: number;
   } | null;
   /** Kelmaganlarga jarima qo'llangan vaqt; null — hali yakunlanmagan */
   finalizedAt?: Date | string | null;
@@ -117,6 +124,15 @@ const AttendanceSessionSchema = new Schema<IAttendanceSession>(
           excused: { type: Number, required: true },
           absent: { type: Number, required: true },
           absentLadder: { type: Boolean, default: false },
+          presentXp: { type: Number },
+          lateXp: { type: Number },
+          ladder: { type: [Number], default: undefined },
+          lateAfterMin: { type: Number },
+          tiers: {
+            type: [new Schema({ untilMin: Number, coins: Number, xp: Number }, { _id: false })],
+            default: undefined,
+          },
+          boost: { type: Number },
         },
         { _id: false }
       ),

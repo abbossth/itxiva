@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Archive as ArchiveIcon, CalendarRange, Check, Palette, SlidersHorizontal, Sparkles, UserRoundPen, Wand2 } from "lucide-react";
+import { Archive as ArchiveIcon, CalendarCheck, CalendarRange, Check, Palette, SlidersHorizontal, Sparkles, UserRoundPen, Wand2 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArchiveView } from "@/components/mentor/archive-view";
 import { GamificationSettingsForm } from "@/components/mentor/gamification-settings-form";
 import { AmbienceSettingsForm } from "@/components/mentor/ambience-settings-form";
+import { AttendanceSettingsForm } from "@/components/mentor/attendance-settings-form";
 import type { ArchiveItem } from "@/actions/archive.actions";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useToast } from "@/components/ui/toast";
@@ -31,7 +32,7 @@ export function PlatformSettingsView({
   settings: AppSettingsData;
   yearOptions: string[];
   archive: ArchiveItem[];
-  initialTab?: "general" | "archive" | "gamification" | "ambience";
+  initialTab?: "general" | "archive" | "gamification" | "ambience" | "attendance";
 }) {
   const [tab, setTab] = useState<string>(initialTab);
   const router = useRouter();
@@ -76,6 +77,10 @@ export function PlatformSettingsView({
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="w-fit max-w-full">
           <TabsTrigger value="general">Umumiy</TabsTrigger>
+          <TabsTrigger value="attendance">
+            <CalendarCheck className="w-4 h-4 mr-1.5" />
+            Davomat
+          </TabsTrigger>
           <TabsTrigger value="gamification">
             <Sparkles className="w-4 h-4 mr-1.5" />
             Gamifikatsiya
@@ -94,6 +99,9 @@ export function PlatformSettingsView({
         </TabsContent>
         <TabsContent value="ambience">
           <AmbienceSettingsForm initial={settings.ambience} gamification={settings.gamification.enabled} />
+        </TabsContent>
+        <TabsContent value="attendance">
+          <AttendanceSettingsForm initial={settings.attendance} />
         </TabsContent>
         <TabsContent value="gamification">
           <GamificationSettingsForm initial={settings.gamification} />

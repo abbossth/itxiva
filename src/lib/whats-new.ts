@@ -29,6 +29,70 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-attendance-settings-2026-12-11",
+    date: "2026-12-11",
+    audience: "mentor",
+    badge: "Davomat",
+    title: "Davomat coini va XP — endi o'zingiz belgilaysiz",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚙️",
+        title: "Sozlamalar → Davomat",
+        text: "Kelgan, kechikkan va sababli uchun coin va XP, sababsiz qoldirish jarimasi (oy ichida oshib boruvchi yoki har safar bir xil) — hammasini o'zingiz kiritasiz. Davomat XP si endi kamroq: kelgan +15 XP (coin o'zgarmadi, +50).",
+      },
+      {
+        art: "emoji",
+        emoji: "⏰",
+        title: "Kelish vaqtiga qarab coin",
+        text: "Masalan: dars boshlanishigacha kelganga +70, 5 daqiqagacha +50, 15 daqiqadan keyin — avtomatik «kechikkan». QR/kod bilan o'tganlarga o'zi hisoblanadi, proyektorda «hozir kelganga +X coin» ko'rinadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🔥",
+        title: "Aksiya davri",
+        text: "Tanlangan kunlarda davomat coini ×1.5, ×2 yoki ×3. Yangi qoida keyingi ochiladigan darslardan amal qiladi — o'tgan darslar qayta hisoblanmaydi.",
+      },
+    ],
+    cta: { label: "Davomat sozlamalari", href: "/mentor/settings?tab=attendance" },
+  },
+  {
+    id: "mentor-arena-controls-2026-12-11",
+    date: "2026-12-11",
+    audience: "mentor",
+    badge: "Kiber arena",
+    title: "Kiber arenada o'quvchi endi «qotib» qolmaydi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎮",
+        title: "Yo'nalish tugmalari tuzatildi",
+        text: "Klaviatura tili almashtirilganda yoki oyna fokusni yo'qotganda «pastga» tugmasi yopishib qolib, o'quvchi xarita pastiga ketar va «tepaga» bosganda yurmasdi. Endi W/A/S/D har qanday tilda ishlaydi, telefonda joystik ham qotmaydi. Davomat proyektori ham sekin internetda qotmaydi.",
+      },
+    ],
+  },
+  {
+    id: "student-attendance-arena-2026-12-11",
+    date: "2026-12-11",
+    audience: "student",
+    badge: "Davomat",
+    title: "Darsga vaqtida keling — ko'proq coin! ⏰",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🪙",
+        title: "Davomat coini ustoz qoidasi bo'yicha",
+        text: "Ustoz davomat uchun coin va XP ni o'zi belgilaydi. Erta kelganlarga ko'proq coin berilishi mumkin — «Davomat» sahifasida hozir kelsangiz qancha olishingiz ko'rinadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🎮",
+        title: "Kiber arena: boshqaruv tuzatildi",
+        text: "Endi o'yinchi xarita pastida qotib qolmaydi: W/A/S/D klaviatura qaysi tilda bo'lmasin ishlaydi, telefonda joystik ham yopishib qolmaydi.",
+      },
+    ],
+  },
+  {
     id: "student-chat-redesign-2026-12-02",
     date: "2026-12-02",
     audience: "student",

@@ -11,6 +11,7 @@ import { gamificationSettingsSchema } from "@/lib/validations/gamification.schem
 import { ensureSystemQuests } from "@/lib/gamification/quests";
 import { parseAmbience, SEASON_MODES } from "@/lib/ambience";
 import { parseStudentGames } from "@/lib/live-game/student-games-config";
+import { parseAttendance } from "@/lib/attendance/settings";
 import type { ActionResult } from "./auth.actions";
 
 /** Joriy o'quv yili, chorak va asosiy rang — barcha foydalanuvchilar uchun */
@@ -88,4 +89,25 @@ export async function updateStudentGamesSettingsAction(input: unknown): Promise<
   revalidatePath("/mentor/live");
   revalidatePath("/live");
   return { success: true, message: studentGames.enabled ? "Saqlandi — o'quvchilar o'yin yarata oladi" : "Saqlandi — o'quvchilar o'yini o'chirildi" };
+}
+
+/** Davomat: kelgan/kechikkan/sababli coin va XP, jarima zinapoyasi, vaqtga qarab coin va aksiya davri */
+export async function updateAttendanceSettingsAction(input: unknown): Promise<ActionResult> {
+  const mentor = await requireMentor();
+  const raw = (input ?? {}) as Record<string, unknown>;
+  if (raw.boostFrom && raw.boostUntil && Date.parse(String(raw.boostUntil)) <= Date.parse(String(raw.boostFrom))) {
+    return { success: false, message: "Aksiya tugash vaqti boshlanishidan keyin bo'lishi kerak" };
+  }
+  const attendance = parseAttendance(raw);
+  if (attendance.lateAfterMin > 0 && attendance.tiers.some((t) => t.untilMin > attendance.lateAfterMin)) {
+    return { success: false, message: `Vaqt bosqichlari kechikish chegarasidan (${attendance.lateAfterMin} daqiqa) oshmasligi kerak` };
+  }
+  await connectToDatabase();
+  await AppSettings.updateOne({ key: "global" }, { $set: { attendance } }, { upsert: true });
+  forgetAppSettings();
+  await AuditLog.create({ actorId: mentor.userId, action: "UPDATE_SETTINGS", details: { attendance } });
+  revalidatePath("/attendance");
+  revalidatePath("/mentor/attendance");
+  revalidatePath("/mentor/groups", "layout");
+  return { success: true, message: "Davomat sozlamalari saqlandi — keyingi ochiladigan darslardan amal qiladi" };
 }

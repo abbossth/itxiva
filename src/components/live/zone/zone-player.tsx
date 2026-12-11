@@ -437,9 +437,10 @@ function ZoneRun({ gameId, z }: { gameId: string; z: PlayerZone }) {
     document.addEventListener("visibilitychange", onVis);
 
     const setKey = (e: KeyboardEvent, on: boolean) => {
-      const k = e.key.toLowerCase();
+      // Jismoniy tugma (e.code): klaviatura tili qanday bo'lmasin ishlaydi va tugma "yopishib" qolmaydi
+      const codes: Record<string, keyof typeof s.keys> = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" };
       const map: Record<string, keyof typeof s.keys> = { arrowup: "up", w: "up", arrowdown: "down", s: "down", arrowleft: "left", a: "left", arrowright: "right", d: "right" };
-      const dir = map[k];
+      const dir = codes[e.code] ?? map[e.key.toLowerCase()];
       if (!dir) return;
       e.preventDefault();
       s.keys[dir] = on;

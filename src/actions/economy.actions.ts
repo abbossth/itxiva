@@ -9,7 +9,7 @@ import { Quest } from "@/lib/db/models/quest.model";
 import { AttendanceSession } from "@/lib/db/models/attendance-session.model";
 import { requireMentor } from "@/lib/auth/guards";
 import { getAppSettings } from "@/lib/settings";
-import { ATTENDANCE_COINS } from "@/lib/attendance-status";
+
 import { COIN_TYPE_LABELS } from "@/lib/coin-types";
 import type { GamificationSettings } from "@/lib/gamification/config";
 
@@ -47,7 +47,7 @@ export async function getCoinEconomy(daysRaw: number): Promise<CoinEconomy> {
   await connectToDatabase();
   const days = [7, 30, 90].includes(daysRaw) ? daysRaw : 30;
   const since = new Date(Date.now() - days * 86_400_000);
-  const { gamification } = await getAppSettings();
+  const { gamification, attendance } = await getAppSettings();
 
   const [students, byType, spentRow, perStudent, products, groups, sessions, testsQuest] = await Promise.all([
     User.countDocuments({ role: "student", groupId: { $ne: null } }),
@@ -101,7 +101,7 @@ export async function getCoinEconomy(daysRaw: number): Promise<CoinEconomy> {
     warning: Boolean(cheapest && (perStudentMonthly === 0 || cheapest.price / perStudentMonthly > 3)),
     plan: {
       lessonsPerMonth,
-      attendanceCoins: ATTENDANCE_COINS.present,
+      attendanceCoins: attendance.present,
       loginDays: 20,
       loginCoins: gamification.dailyLoginCoins,
       dailyQuestDays: 10,

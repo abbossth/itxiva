@@ -18,6 +18,8 @@ export interface IAppSettings extends Document {
   ambience?: Record<string, unknown> | null;
   /** O'quvchilar yaratadigan jonli o'yinlar — `parseStudentGames` (src/lib/live-game/student-games-config.ts) */
   studentGames?: Record<string, unknown> | null;
+  /** Davomat coin/XP qoidalari — `parseAttendance` (src/lib/attendance/settings.ts) bilan o'qiladi */
+  attendance?: Record<string, unknown> | null;
   /** Bir martalik ma'lumot tuzatishlari (ID'lar) — qayta bajarilmasligi uchun */
   appliedFixes?: string[];
 }
@@ -32,6 +34,7 @@ const AppSettingsSchema = new Schema<IAppSettings>(
     gamification: { type: Schema.Types.Mixed, default: null },
     ambience: { type: Schema.Types.Mixed, default: null },
     studentGames: { type: Schema.Types.Mixed, default: null },
+    attendance: { type: Schema.Types.Mixed, default: null },
     appliedFixes: { type: [String], default: [] },
   },
   { timestamps: true }

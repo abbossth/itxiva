@@ -7,6 +7,7 @@ import { parseGamification, type GamificationSettings } from "@/lib/gamification
 import { parseAmbience, type AmbienceSettings } from "@/lib/ambience";
 import { parseStudentGames, type StudentGamesSettings } from "@/lib/live-game/student-games-config";
 import { isFresh } from "@/lib/utils";
+import { parseAttendance, type AttendanceSettings } from "@/lib/attendance/settings";
 
 export interface AppSettingsData {
   academicYear: string;
@@ -17,6 +18,8 @@ export interface AppSettingsData {
   gamification: GamificationSettings;
   ambience: AmbienceSettings;
   studentGames: StudentGamesSettings;
+  /** Davomat uchun coin va XP qoidalari */
+  attendance: AttendanceSettings;
 }
 
 const YEAR_RE = /^(\d{4})-(\d{4})$/;
@@ -80,5 +83,6 @@ async function loadAppSettings(): Promise<AppSettingsData> {
     gamification: parseGamification(doc?.gamification),
     ambience: parseAmbience(doc?.ambience),
     studentGames: parseStudentGames(doc?.studentGames),
+    attendance: parseAttendance(doc?.attendance),
   };
 }

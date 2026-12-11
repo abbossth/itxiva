@@ -51,12 +51,18 @@ export function StudentGamesPanel({ initialSettings, initialGames }: { initialSe
 
   // Kuzatuv: har 5 soniyada (yashirin tabda — yo'q)
   useEffect(() => {
+    // Oldingi so'rov tugamaguncha yangisi yuborilmaydi (server action'lar navbatda yig'ilib, saqlashni kechiktirmasin)
+    let busy = false;
     const tick = () => {
       setNowMs(Date.now());
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible" || busy) return;
+      busy = true;
       void getStudentGamesForMentorAction()
         .then((r) => r.success && setGames(r.data))
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          busy = false;
+        });
     };
     const first = setTimeout(tick, 0);
     const id = setInterval(tick, 5000);

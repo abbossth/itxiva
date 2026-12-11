@@ -5,7 +5,9 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { User } from "@/lib/db/models/user.model";
 import { Penalty, type PenaltyKind } from "@/lib/db/models/penalty.model";
 import { getCurrentUser } from "@/lib/auth/guards";
-import { HOMEWORK_PENALTY, monthKeyOf, penaltyAmount } from "@/lib/penalty-ladder";
+import { HOMEWORK_PENALTY, monthKeyOf } from "@/lib/penalty-ladder";
+import { getAppSettings } from "@/lib/settings";
+import { ladderAmount } from "@/lib/attendance/settings";
 
 // Jarima oynasi: o'quvchi saytga kirganda hali ko'rmagan jarimalari (sababsiz qoldirish, topshirilmagan vazifa)
 // balansdan qancha olingani va sababi bilan bir marta ko'rsatiladi.
@@ -55,6 +57,7 @@ export async function getUnseenPenaltiesAction(): Promise<PenaltyNotice | null> 
 
   const monthKey = monthKeyOf(new Date());
   const kinds = [...new Set(rows.map((r) => r.kind))];
+  const { attendance } = await getAppSettings();
   const [user, ...counts] = await Promise.all([
     User.findById(studentId).select("spendableBalance celebrationsEnabled").lean(),
     ...kinds.map((kind) => Penalty.countDocuments({ studentId, kind, monthKey, voidedAt: null })),
@@ -71,7 +74,16 @@ export async function getUnseenPenaltiesAction(): Promise<PenaltyNotice | null> 
     })),
     total: rows.reduce((sum, r) => sum + (r.applied ?? 0), 0),
     balance: user?.spendableBalance ?? 0,
-    next: Object.fromEntries(kinds.map((kind, i) => [kind, kind === "homework" ? HOMEWORK_PENALTY : penaltyAmount((counts[i] as number) + 1)])),
+    next: Object.fromEntries(
+      kinds.map((kind, i) => [
+        kind,
+        kind === "homework"
+          ? HOMEWORK_PENALTY
+          : attendance.absentLadder
+          ? ladderAmount(attendance.ladder, (counts[i] as number) + 1)
+          : attendance.absentFlat,
+      ])
+    ),
     effects: user?.celebrationsEnabled !== false,
   };
 }

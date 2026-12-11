@@ -7,6 +7,8 @@ import {
 import { StudentAttendanceView } from "@/components/attendance/student-attendance-view";
 import { getGroups } from "@/actions/group.actions";
 import { getNextLesson } from "@/lib/schedule";
+import { getAppSettings } from "@/lib/settings";
+import { rulesFromSettings } from "@/lib/attendance/settings";
 
 export const metadata = {
   title: "Davomat — ITXiva",
@@ -19,10 +21,11 @@ export default async function AttendancePage() {
     redirect("/mentor/attendance");
   }
 
-  const [activeSession, history, groups] = await Promise.all([
+  const [activeSession, history, groups, settings] = await Promise.all([
     getActiveAttendanceSessionForStudent(),
     getStudentAttendanceHistory(),
     getGroups(),
+    getAppSettings(),
   ]);
   const nextLesson = getNextLesson(groups[0]?.schedule);
 
@@ -31,6 +34,7 @@ export default async function AttendancePage() {
       activeSession={activeSession}
       history={history}
       nextLessonLabel={nextLesson?.label ?? null}
+      rules={rulesFromSettings(settings.attendance)}
     />
   );
 }

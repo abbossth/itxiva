@@ -5,7 +5,9 @@ import { CoinLedger } from "@/lib/db/models/coin-ledger.model";
 import { User } from "@/lib/db/models/user.model";
 import { Group } from "@/lib/db/models/group.model";
 import { AuditLog } from "@/lib/db/models/audit-log.model";
-import { ATTENDANCE_COINS, coinRulesOf } from "@/lib/attendance-status";
+import { coinRulesOf, type AttendanceCoinRules } from "@/lib/attendance-status";
+import { attendanceXp, checkInReward, ladderAmount, rulesFromSettings } from "@/lib/attendance/settings";
+import { getAppSettings } from "@/lib/settings";
 import { addDaysToKey, dateFromKey, isValidSchedule, toDateKey, type GroupSchedule } from "@/lib/schedule";
 import { notify } from "@/lib/notifications/notify";
 import { Penalty } from "@/lib/db/models/penalty.model";
@@ -79,6 +81,23 @@ async function moveCoins(
 }
 
 /**
+ * Yozuv hozirgi holatida qancha coin va XP olishi kerak (jarimadan tashqari).
+ * QR/kod bilan kelganda vaqtga qarab belgilangan mukofot (`reward`) holati o'zgarmaguncha amal qiladi.
+ */
+export function recordTarget(
+  rules: AttendanceCoinRules,
+  record: Pick<IAttendanceRecord, "status" | "reward">,
+  finalized: boolean
+): { coins: number; xp: number } {
+  // Yakunlanmagan darsda "kelmagan" hali jarima emas: mentor belgilab bo'lguncha kutiladi
+  if (record.status === "absent") return { coins: finalized ? rules.absent : Math.max(rules.absent, 0), xp: 0 };
+  const reward = record.reward && record.reward.status === record.status ? record.reward : null;
+  if (reward) return { coins: reward.coins, xp: Math.max(0, reward.xp) };
+  const coins = rules[record.status];
+  return { coins, xp: Math.max(0, attendanceXp(rules, record.status, coins)) };
+}
+
+/**
  * Yozuvning coin ta'sirini uning hozirgi holatiga moslaydi.
  * Yozuv o'zining haqiqiy ta'sirini saqlaydi (`coinsAwarded`, `balanceDelta`), shuning uchun holat necha marta
  * o'zgartirilmasin, coin yig'ilib ketmaydi va jarima bekor qilinganda aynan olingan miqdor qaytadi.
@@ -93,20 +112,17 @@ export async function settleRecordCoins(
   // Yakunlangan darsda sababsiz kelmaganga oy ichidagi zinapoya: −50 / −100 (tartib birinchi qo'llanganda belgilanadi)
   const penalized = record.status === "absent" && finalized && Boolean(rules.absentLadder);
   const penaltyRes = penalized
-    ? await ensurePenalty({ studentId: record.studentId, kind: "absence", refId: session._id, at: session.date })
+    ? await ensurePenalty({ studentId: record.studentId, kind: "absence", refId: session._id, at: session.date, ladder: rules.ladder })
     : null;
-  // Yakunlanmagan darsda "kelmagan" hali jarima emas: mentor belgilab bo'lguncha kutiladi
-  const target = penaltyRes
-    ? -penaltyRes.penalty.wanted
-    : record.status === "absent" && !finalized
-    ? Math.max(rules.absent, 0)
-    : rules[record.status];
+  const { coins: target, xp: xpTarget } = penaltyRes
+    ? { coins: -penaltyRes.penalty.wanted, xp: 0 }
+    : recordTarget(rules, record, finalized);
   const prevTotal = record.coinsAwarded ?? 0;
   const prevBalance = record.balanceDelta ?? prevTotal;
   // XP faqat mukofotda (kelgan/kechikkan); jarima (kelmagan) XP ga tegmaydi — avval olingan bo'lsa, qaytariladi
   const prevXp = record.xpDelta ?? Math.max(prevTotal, 0);
 
-  const moved = await moveCoins(record.studentId, target - prevTotal, target - prevBalance, Math.max(target, 0) - prevXp);
+  const moved = await moveCoins(record.studentId, target - prevTotal, target - prevBalance, xpTarget - prevXp);
   record.coinsAwarded = prevTotal + moved.dTotal;
   record.balanceDelta = prevBalance + moved.dBalance;
   record.xpDelta = prevXp + moved.dXp;
@@ -143,7 +159,7 @@ export async function settleRecordCoins(
       amount,
       reason,
       balance,
-      penalty: { wanted: penalty.wanted, no: penalty.no },
+      penalty: { wanted: penalty.wanted, no: penalty.no, next: rules.ladder?.length ? ladderAmount(rules.ladder, penalty.no + 1) : undefined },
     });
   } else if (!opts.silent && amount !== 0) {
     notify(record.studentId, "coins_changed", { amount, reason, balance: moved.balanceAfter });
@@ -185,6 +201,30 @@ export async function applyAttendanceStatus(
 
   const coinDelta = await settleRecordCoins(session, record, { silent: opts.silent });
   return { oldStatus, coinDelta };
+}
+
+/** Mentor sozlamasidagi joriy davomat qoidasi (yangi ochiladigan dars uchun "surat") */
+export async function currentAttendanceRules(at: Date = new Date()): Promise<AttendanceCoinRules> {
+  return rulesFromSettings((await getAppSettings()).attendance, at);
+}
+
+/** Darsning boshlanish vaqti: guruh jadvali bo'yicha; jadval bo'lmasa — sessiya ochilgan vaqt */
+export function lessonStartOf(
+  session: Pick<IAttendanceSession, "date" | "startTime">,
+  schedule: Partial<GroupSchedule> | null | undefined
+): Date {
+  return isValidSchedule(schedule) ? dateFromKey(toDateKey(session.date), schedule.startTime) : new Date(session.startTime);
+}
+
+/** QR/kod bilan kelgan o'quvchining holati va mukofoti (dars boshlanganidan necha daqiqa o'tganiga qarab) */
+export async function checkInRewardFor(
+  session: Pick<IAttendanceSession, "groupId" | "date" | "startTime" | "coinRules" | "defaultCoinsReward">,
+  at: Date = new Date()
+) {
+  const rules = coinRulesOf(session);
+  if (!rules.lateAfterMin && !rules.tiers?.length) return checkInReward(rules, null, at);
+  const group = await Group.findById(session.groupId).select("schedule").lean();
+  return checkInReward(rules, lessonStartOf(session, group?.schedule), at);
 }
 
 // Dars tugaganidan keyin sessiya shuncha vaqt ochiq qolishi mumkin
@@ -421,9 +461,10 @@ export async function reapplySessionCoins(
  * O'quvchilarga xabar yuborilmaydi; o'zgarish coin tarixida ko'rinadi.
  */
 export async function convertSessionToCurrentRules(sessionId: string | mongoose.Types.ObjectId): Promise<{ changed: number } | null> {
+  const rules = await currentAttendanceRules();
   const session = await AttendanceSession.findOneAndUpdate(
     { _id: sessionId, coinRules: null, status: "closed" },
-    { $set: { coinRules: ATTENDANCE_COINS, defaultCoinsReward: ATTENDANCE_COINS.present, finalizedAt: new Date() } },
+    { $set: { coinRules: rules, defaultCoinsReward: rules.present, finalizedAt: new Date() } },
     { returnDocument: "after" }
   );
   if (!session) return null;

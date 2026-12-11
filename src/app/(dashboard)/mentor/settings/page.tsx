@@ -15,7 +15,7 @@ export default async function PlatformSettingsPage({ searchParams }: { searchPar
       settings={settings}
       yearOptions={academicYearOptions(settings.academicYear)}
       archive={archive}
-      initialTab={tab === "archive" || tab === "gamification" || tab === "ambience" ? tab : "general"}
+      initialTab={tab === "archive" || tab === "gamification" || tab === "ambience" || tab === "attendance" ? tab : "general"}
     />
   );
 }
