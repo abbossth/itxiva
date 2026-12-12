@@ -2,7 +2,8 @@
 
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Heart, Maximize2, Minimize2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatNumberUz } from "@/lib/utils";
+import { isTeamAdventure, teamAdventureMetric } from "@/lib/live-game/team-adventures";
 import type { LiveGameMode } from "@/lib/db/models/live-game.model";
 import { MODE_THEMES, themeBackground } from "@/lib/live-game/themes";
 
@@ -253,4 +254,9 @@ function subscribeResize(cb: () => void) {
 /** Oyna balandligi (reyting qatorlari soni ekranga sig'ishi uchun) */
 export function useViewportHeight(): number {
   return useSyncExternalStore(subscribeResize, () => window.innerHeight, () => 900);
+}
+
+/** Jamoa natijasi jadvalda: sarguzashtda — maqsad (gol, qal'a HP, marra), boshqasida — a'zolar o'rtacha ochkosi */
+export function teamScoreLabel(mode: LiveGameMode, cells: number[], s: { team: number; average: number }): string {
+  return isTeamAdventure(mode) ? teamAdventureMetric(mode, cells, s.team) : formatNumberUz(s.average);
 }

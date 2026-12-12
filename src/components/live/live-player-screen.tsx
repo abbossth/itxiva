@@ -39,7 +39,7 @@ import { LobbyPush } from "./lobby-push";
 import { ModeIntro } from "./live-intro";
 import { TacticView } from "./live-tactics";
 import { isAdventure } from "@/lib/live-game/adventures";
-import { ImmersiveFrame, LETTERS, LiveShell, Lives, TEAM_STYLES, TILE_COLORS, TimerBadge, useCountdown } from "./live-ui";
+import { ImmersiveFrame, LETTERS, LiveShell, Lives, TEAM_STYLES, TILE_COLORS, TimerBadge, teamScoreLabel, useCountdown } from "./live-ui";
 import { cn, formatNumberUz } from "@/lib/utils";
 
 const POLL_MS = 1500;
@@ -708,7 +708,7 @@ function RevealView({
           {state.standings.map((s) => (
             <div key={s.team} className={cn("flex items-center justify-between rounded-xl px-3 py-2 text-sm font-bold ring-1", TEAM_STYLES[s.team]?.soft)}>
               <span>{s.name}</span>
-              <span className="font-mono">{formatNumberUz(s.average)}</span>
+              <span className="font-mono">{teamScoreLabel(state.mode, state.cells, s)}</span>
             </div>
           ))}
         </div>
@@ -804,7 +804,7 @@ function FinishedResult({ state }: { state: LivePlayerState }) {
                 {i === 0 ? "🏆 " : ""}
                 {s.name}
               </span>
-              <span className="font-mono">{formatNumberUz(s.average)}</span>
+              <span className="font-mono">{teamScoreLabel(state.mode, state.cells, s)}</span>
             </li>
           ))}
         </ol>

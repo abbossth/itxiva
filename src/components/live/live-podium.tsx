@@ -1,6 +1,7 @@
 "use client";
 
 import { isTeamMode } from "@/lib/live-game/modes";
+import { isTeamAdventure } from "@/lib/live-game/team-adventures";
 
 import { useEffect, useState } from "react";
 import { Crown, Users } from "lucide-react";
@@ -13,7 +14,7 @@ import { fireConfetti } from "@/lib/confetti";
 import { playDrumroll, playFireworksSound, playPodiumIntro, playPodiumReveal } from "@/lib/sound";
 import { liveMusic } from "@/lib/live-game/music";
 import { CharacterSvg } from "@/components/character/character-svg";
-import { TEAM_STYLES, useViewportHeight } from "./live-ui";
+import { TEAM_STYLES, teamScoreLabel, useViewportHeight } from "./live-ui";
 import { cn, formatNumberUz } from "@/lib/utils";
 
 // Final: g'oliblar sahnasi. Sahna chiroqlari aylanib turadi, ustunlar ustida — sirli siluetlar.
@@ -24,6 +25,8 @@ interface Place {
   key: string;
   name: string;
   score: number;
+  /** Ochko o'rniga ko'rsatiladigan natija (jamoaviy sarguzasht) */
+  label?: string;
   coins: number;
   /** Jamoaviyda: jamoa a'zolari */
   members?: { name: string; look: GameLook | null }[];
@@ -69,10 +72,12 @@ export function LivePodium({ state, sound, music }: { state: LiveHostState; soun
   const teamed = state.teamed || isTeamMode(state.mode);
   const places: Place[] =
     teamed
-      ? state.standings.filter((s) => s.average > 0).slice(0, 3).map((s) => ({
+      ? state.standings.filter((s) => (isTeamAdventure(state.mode) ? s.members > 0 : s.average > 0)).slice(0, 3).map((s) => ({
           key: `t${s.team}`,
           name: s.name,
           score: s.average,
+          // Sarguzashtda g'olib maqsad bo'yicha — shohsupada ham shu (gol, qal'a, marra)
+          label: isTeamAdventure(state.mode) ? teamScoreLabel(state.mode, state.cells, s) : undefined,
           coins: s.team === state.standings[0]?.team ? state.players.find((p) => p.team === s.team && p.coins > 0)?.coins ?? 0 : 0,
           members: state.players.filter((p) => p.team === s.team).map((p) => ({ name: p.name, look: p.look })),
           team: s.team,
@@ -218,7 +223,7 @@ export function LivePodium({ state, sound, music }: { state: LiveHostState; soun
                       <span className={cn("max-w-full truncate font-black", vh < 760 ? "text-base sm:text-xl" : big ? "text-xl sm:text-3xl" : "text-base sm:text-2xl")}>
                         <PremiumName name={p.name} style={p.style} />
                       </span>
-                      <span className="font-mono text-xs font-bold opacity-80 sm:text-base">{formatNumberUz(p.score)} ochko</span>
+                      <span className="font-mono text-xs font-bold opacity-80 sm:text-base">{p.label ?? `${formatNumberUz(p.score)} ochko`}</span>
                       {p.coins > 0 && <span className="mt-0.5 rounded-full bg-black/15 px-2.5 py-0.5 text-xs font-black sm:text-sm">+{p.coins} coin</span>}
                       {p.members && p.members.length > 0 && (
                         <span className="inline-flex max-w-full items-center gap-1 truncate text-[11px] opacity-80">

@@ -29,6 +29,36 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-team-adventure-result-2026-12-12",
+    date: "2026-12-12",
+    audience: "student",
+    badge: "Jonli o'yin",
+    title: "Jamoaviy o'yin natijasi endi tushunarli 🏆",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚽",
+        title: "G'olib nimaga qarab aniqlanadi — ko'rinib turadi",
+        text: "Arqon tortish, Qal'a qamali, Penalti va Orol xazinasida g'olib o'yin maqsadi bo'yicha aniqlanadi (g'alabalar, qal'a HP, gollar, marraga yetish). Avval natijada ochko ko'rsatilgani uchun «ochkosi ko'p jamoa yutqazdi» bo'lib ko'rinardi — endi har jamoa yonida aynan shu natija yoziladi.",
+      },
+    ],
+  },
+  {
+    id: "mentor-team-adventure-result-2026-12-12",
+    date: "2026-12-12",
+    audience: "mentor",
+    badge: "Jonli o'yin",
+    title: "Jamoaviy o'yin natijasi endi tushunarli 🏆",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚽",
+        title: "G'olib nimaga qarab aniqlanadi — ko'rinib turadi",
+        text: "Arqon tortish, Qal'a qamali, Penalti va Orol xazinasida g'olib o'yin maqsadi bo'yicha aniqlanadi (g'alabalar, qal'a HP, gollar, marraga yetish). Avval natijada ochko ko'rsatilgani uchun «ochkosi ko'p jamoa yutqazdi» bo'lib ko'rinardi — endi har jamoa yonida aynan shu natija yoziladi.",
+      },
+    ],
+  },
+  {
     id: "student-fixes-2026-12-12",
     date: "2026-12-12",
     audience: "student",

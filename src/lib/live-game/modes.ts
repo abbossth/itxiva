@@ -243,7 +243,8 @@ export function computeAwards<T extends RankablePlayer>(
   const played = players.filter((p) => p.score > 0 || (mode === "survival" && !p.eliminated));
   if (teamed) {
     const standings = teamStandingsFor(mode, played, teams, cells);
-    const winner = standings.find((s) => s.members > 0 && s.average > 0);
+    // Sarguzashtda g'olib maqsad bo'yicha (gol, qal'a, marra) — ochko o'rtachasi emas
+    const winner = standings.find((s) => s.members > 0 && (isTeamAdventure(mode) || s.average > 0));
     if (!winner) return [];
     return played.filter((p) => p.team === winner.team).map((p) => ({ id: p.id, place: 1, coins: prizes[0] ?? 0 }));
   }

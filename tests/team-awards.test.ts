@@ -23,3 +23,22 @@ describe("jamoaviy Kiber arena taqdirlash", () => {
     expect(awards.map((a) => [a.id, a.coins])).toEqual([["b1", 30], ["a1", 20], ["a2", 10]]);
   });
 });
+
+// Jamoaviy sarguzasht: g'olib maqsad bo'yicha (penaltida — gollar), ochko o'rtachasi emas; jadvalda ham shu ko'rsatiladi
+describe("jamoaviy sarguzasht: g'olib va natija yozuvi", () => {
+  it("penaltida gol ko'p urgan jamoa ochkosi kam bo'lsa ham g'olib; natijada gollar ko'rinadi", async () => {
+    const { teamStandingsFor } = await import("@/lib/live-game/modes");
+    const { teamAdventureMetric } = await import("@/lib/live-game/team-adventures");
+    const players = [
+      { id: "r1", score: 2320, eliminated: false, eliminatedAt: null, team: 0, joinedAt: 1 },
+      { id: "b1", score: 3040, eliminated: false, eliminatedAt: null, team: 1, joinedAt: 2 },
+    ];
+    const cells = [4, 2, 0, 0];
+    expect(teamStandingsFor("football", players, 2, cells).map((s) => s.team)).toEqual([0, 1]);
+    expect(computeAwards("football", players, [30], 2, cells).map((a) => a.id)).toEqual(["r1"]);
+    expect(teamAdventureMetric("football", cells, 0)).toBe("⚽ 4 gol");
+    expect(teamAdventureMetric("siege", [0, 640, 0, 0], 1)).toBe("🏰 640 HP");
+    expect(teamAdventureMetric("island", [36, 20, 0, 0, 1, 0, 0, 0], 0)).toBe("🏁 1-bo'lib yetdi");
+    expect(teamAdventureMetric("island", [36, 20, 0, 0, 1, 0, 0, 0], 1)).toBe("🏝 20/36 katak");
+  });
+});

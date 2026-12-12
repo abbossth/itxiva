@@ -101,6 +101,19 @@ export function teamAdventureRanking(mode: TeamAdventure, cells: number[], teams
   });
 }
 
+/**
+ * Jamoaning shu o'yindagi asosiy natijasi (g'olib aynan shu bo'yicha aniqlanadi) — natija jadvallarida ochko o'rniga.
+ * Ochko o'rtachasi ko'rsatilsa, «ochkosi kam jamoa g'olib» bo'lib ko'rinadi (masalan, penaltida gol ko'p urgan jamoa).
+ */
+export function teamAdventureMetric(mode: TeamAdventure, cells: number[], team: number): string {
+  const c = (i: number) => cells[i] ?? 0;
+  if (mode === "tug") return `💪 ${c(1 + team)} g'alaba`;
+  if (mode === "siege") return `🏰 ${Math.max(0, c(team))} HP`;
+  if (mode === "football") return `⚽ ${c(team)} gol`;
+  const finish = c(4 + team);
+  return finish > 0 ? `🏁 ${finish}-bo'lib yetdi` : `🏝 ${Math.min(ISLAND_LEN, c(team))}/${ISLAND_LEN} katak`;
+}
+
 export interface TeamAdvPlayer extends AdvPlayer {
   team: number;
 }
