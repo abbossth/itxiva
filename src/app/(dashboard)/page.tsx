@@ -14,6 +14,8 @@ import { InstallAppCard } from "@/components/pwa/install-app-card";
 import { monthBirthdays, todaysBirthdays } from "@/lib/birthdays";
 import { MonthBirthdaysCard } from "@/components/birthday/month-birthdays-card";
 import { toDateKey } from "@/lib/schedule";
+import { loadPracticeHomeSummary } from "@/actions/practice.actions";
+import { PracticeHomeCard } from "@/components/practice/practice-home-card";
 
 export const metadata = {
   title: "Bosh sahifa — ITXiva",
@@ -38,13 +40,14 @@ export default async function DashboardPage() {
       />
     );
   }
-  const [data, stats, quests, promos, daily, birthdays] = await Promise.all([
+  const [data, stats, quests, promos, daily, birthdays, practice] = await Promise.all([
     getStudentDashboard(),
     getStudentHomeStats(),
     getStudentQuestsData(),
     getActivePromos().catch(() => []),
     todaysDailyGame().catch(() => null),
     todaysBirthdays().catch(() => []),
+    loadPracticeHomeSummary().catch(() => null),
   ]);
   const birthdayPeople = birthdays
     .filter((p) => p.id !== session.userId)
@@ -60,6 +63,7 @@ export default async function DashboardPage() {
         <>
           <BirthdaysCard people={birthdayPeople} />
           <InstallAppCard />
+          <PracticeHomeCard summary={practice} />
           <DailyGameCard game={dailyInfo} />
           <PromoBoard promos={promos} role="student" />
         </>

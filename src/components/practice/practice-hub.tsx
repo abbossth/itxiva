@@ -1,0 +1,382 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import {
+  BookOpen,
+  Brain,
+  CheckCircle2,
+  ChevronRight,
+  Flame,
+  GraduationCap,
+  Loader2,
+  Lock,
+  Play,
+  RotateCcw,
+  Shuffle,
+  Sparkles,
+  Target,
+  Timer,
+  Trophy,
+} from "lucide-react";
+import Link from "@/components/ui/link";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { useToast } from "@/components/ui/toast";
+import { cn, formatDateTimeUz, formatDateUz } from "@/lib/utils";
+import { isLevelUnlocked, EXAM_CHOICE, EXAM_TEXT, EXAM_MINUTES, EXAM_PASS } from "@/lib/practice/engine";
+import { practiceCoachAction, startPracticeAction } from "@/actions/practice.actions";
+import type { AdviceView, HubTopic, PracticeHub as Hub } from "@/lib/practice/views";
+import type { PracticeAttemptKind, PracticeLevel } from "@/lib/practice/types";
+import { ReadinessRing, Stars, scoreTone } from "./stars";
+import { AdviceCard } from "./advice-card";
+
+const LEVEL_NAMES: Record<PracticeLevel, string> = { 1: "Tanishuv", 2: "Mustahkamlash", 3: "Imtihon darajasi" };
+
+export function PracticeHub({ hub }: { hub: Hub }) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [pending, startTransition] = useTransition();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<HubTopic | null>(null);
+  const [examOpen, setExamOpen] = useState(false);
+
+  const allTopics = hub.chapters.flatMap((c) => c.topics);
+  const nextTopic = hub.next ? allTopics.find((t) => t.id === hub.next!.topic) : null;
+  const goalPct = Math.min(100, Math.round((hub.today / hub.dailyGoal) * 100));
+
+  function start(kind: PracticeAttemptKind, topic?: string, level?: PracticeLevel) {
+    const key = `${kind}:${topic ?? ""}:${level ?? ""}`;
+    setBusy(key);
+    startTransition(async () => {
+      const r = await startPracticeAction({ kind, topic: topic ?? null, level: level ?? null });
+      if (!r.success || !r.data) {
+        toast.error(r.message || "Boshlab bo'lmadi");
+        setBusy(null);
+        return;
+      }
+      router.push(`/practice/${r.data.id}`);
+    });
+  }
+  const isBusy = (kind: string, topic?: string, level?: number) => pending && busy === `${kind}:${topic ?? ""}:${level ?? ""}`;
+
+  return (
+    <div className="space-y-5">
+      {/* Bosh blok: tayyorlik va asosiy tugmalar */}
+      <Card className="overflow-hidden border-0 bg-gradient-to-br from-teal-600 via-teal-700 to-indigo-800 text-white shadow-lg shadow-teal-900/20">
+        <div className="p-5 sm:p-6 flex flex-col md:flex-row gap-5 md:items-center">
+          <div className="flex items-center gap-4">
+            <ReadinessRing value={hub.readiness} label="tayyorlik" />
+            <div className="min-w-0">
+              <p className="text-xs uppercase tracking-wider font-bold text-teal-100/80">{hub.course.title}</p>
+              <h2 className="text-lg sm:text-xl font-black leading-tight mt-0.5">{hub.course.examTitle}ga tayyorgarlik</h2>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-sm text-teal-50/90">
+                <span className="inline-flex items-center gap-1" title="Ketma-ket kunlar">
+                  <Flame className={cn("w-4 h-4", hub.streak > 0 ? "text-orange-300" : "opacity-60")} />
+                  <b className="tabular-nums">{hub.streak}</b> kun
+                </span>
+                <span className="inline-flex items-center gap-1" title="Ishlangan savollar">
+                  <BookOpen className="w-4 h-4 opacity-80" />
+                  <b className="tabular-nums">{hub.seenQuestions}</b>/{hub.totalQuestions}
+                </span>
+                {hub.seenQuestions > 0 && (
+                  <span className="inline-flex items-center gap-1" title="To'g'ri javoblar ulushi">
+                    <Target className="w-4 h-4 opacity-80" />
+                    <b className="tabular-nums">{hub.accuracy}%</b>
+                  </span>
+                )}
+                {hub.bestExam !== null && (
+                  <span className="inline-flex items-center gap-1" title="Eng yaxshi imtihon sinovi">
+                    <Trophy className="w-4 h-4 text-amber-300" />
+                    <b className="tabular-nums">{hub.bestExam}</b> ball
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="md:ml-auto w-full md:w-72 space-y-1.5">
+            <div className="flex justify-between text-xs font-semibold text-teal-50/90">
+              <span>Bugungi maqsad</span>
+              <span className="tabular-nums">
+                {hub.today}/{hub.dailyGoal} javob {goalPct >= 100 && "✅"}
+              </span>
+            </div>
+            <div className="h-2.5 rounded-full bg-white/20 overflow-hidden">
+              <div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-orange-400 transition-all duration-700" style={{ width: `${goalPct}%` }} />
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 p-3 sm:p-4 pt-0 sm:pt-0">
+          {hub.active.length > 0 ? (
+            <HeroButton href={`/practice/${hub.active[0].id}`} icon={Play} title="Davom etish" sub={`${hub.active[0].title} · ${hub.active[0].answered}/${hub.active[0].total}`} primary />
+          ) : nextTopic && hub.next ? (
+            <HeroButton
+              onClick={() => start("stage", hub.next!.topic, hub.next!.level)}
+              loading={isBusy("stage", hub.next.topic, hub.next.level)}
+              icon={Play}
+              title={hub.seenQuestions === 0 ? "Boshlash" : "Keyingi bosqich"}
+              sub={`${nextTopic.emoji} ${nextTopic.short} · ${hub.next.level}-daraja`}
+              primary
+            />
+          ) : (
+            <HeroButton onClick={() => start("mix")} loading={isBusy("mix")} icon={Play} title="Mashq" sub="Hamma bosqichlar ochiq" primary />
+          )}
+          <HeroButton
+            onClick={() => start("review")}
+            loading={isBusy("review")}
+            disabled={hub.dueCount === 0}
+            icon={RotateCcw}
+            title="Xatolar ustida ishlash"
+            sub={hub.dueCount > 0 ? `${hub.dueCount} ta savol kutyapti` : "Hozircha takrorlash yo'q"}
+          />
+          <HeroButton onClick={() => start("mix")} loading={isBusy("mix")} icon={Shuffle} title="Aralash mashq" sub={hub.weakTopics.length > 0 ? "Zaif mavzulardan 12 ta" : "Barcha mavzulardan 12 ta"} />
+          <HeroButton onClick={() => setExamOpen(true)} icon={GraduationCap} title="Imtihon sinovi" sub={`${EXAM_CHOICE + EXAM_TEXT} savol · ${EXAM_MINUTES} daqiqa`} />
+        </div>
+      </Card>
+
+      <CoachCard enabled={hub.seenQuestions >= 10} />
+
+      {/* Mavzular yo'li */}
+      {hub.chapters.map((ch) => (
+        <section key={ch.chapter} className="space-y-2.5">
+          <h3 className="text-sm font-black uppercase tracking-wide text-slate-500 dark:text-slate-400 px-1">{ch.chapter}</h3>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {ch.topics.map((t) => (
+              <TopicCard key={t.id} topic={t} isNext={hub.next?.topic === t.id} onStart={(lvl) => start("stage", t.id, lvl)} busyLevel={pending && busy?.startsWith(`stage:${t.id}:`) ? Number(busy.split(":")[2]) : null} onSummary={() => setSheet(t)} />
+            ))}
+          </div>
+        </section>
+      ))}
+
+      {(hub.recent.length > 0 || hub.exams.length > 0) && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {hub.recent.length > 0 && (
+            <Card className="p-4 sm:p-5">
+              <h3 className="font-bold mb-3">So&apos;nggi mashqlar</h3>
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                {hub.recent.map((a) => (
+                  <li key={a.id}>
+                    <Link href={`/practice/${a.id}`} className="flex items-center gap-3 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 -mx-2 px-2 rounded-lg">
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold truncate">{a.title}</span>
+                        <span className="block text-xs text-slate-500">{formatDateTimeUz(a.at).replace(/, \d{4}/, "")}</span>
+                      </span>
+                      {a.kind === "exam" ? (
+                        <span className={cn("text-sm font-black tabular-nums", a.score >= EXAM_PASS ? "text-emerald-600" : "text-rose-600")}>{a.score} ball</span>
+                      ) : (
+                        <span className="flex flex-col items-end">
+                          <span className="text-sm font-bold tabular-nums">
+                            {a.correct}/{a.total}
+                          </span>
+                          {a.kind === "stage" && <Stars value={a.stars} size="xs" />}
+                        </span>
+                      )}
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+          {hub.exams.length > 0 && (
+            <Card className="p-4 sm:p-5">
+              <h3 className="font-bold mb-1">Imtihon sinovlari</h3>
+              <p className="text-xs text-slate-500 mb-3">O&apos;tish bali — {EXAM_PASS}. Har sinov oldingisidan yaxshiroq bo&apos;lsin!</p>
+              <ExamChart exams={hub.exams} />
+            </Card>
+          )}
+        </div>
+      )}
+
+      <BottomSheet isOpen={!!sheet} onClose={() => setSheet(null)} title={sheet ? `${sheet.emoji} ${sheet.title}` : ""}>
+        {sheet && (
+          <div className="space-y-4 pb-2">
+            <p className="text-sm text-slate-500">Imtihondan oldin eslab qolish kerak bo&apos;lgan asosiy faktlar:</p>
+            <ol className="space-y-2.5">
+              {sheet.summary.map((s, i) => (
+                <li key={i} className="flex gap-3 text-sm leading-relaxed">
+                  <span className="shrink-0 w-6 h-6 rounded-full bg-teal-500/10 text-teal-700 dark:text-teal-300 text-xs font-bold flex items-center justify-center">{i + 1}</span>
+                  <span>{s}</span>
+                </li>
+              ))}
+            </ol>
+            <Button className="w-full" onClick={() => { const t = sheet; setSheet(null); const lvl = ([1, 2, 3] as PracticeLevel[]).filter((l) => isLevelUnlocked(l, t.stars) && t.counts[l] > 0).find((l) => t.stars[l] < 3) ?? 1; start("stage", t.id, lvl); }}>
+              <Play className="w-4 h-4" /> Shu mavzudan mashq
+            </Button>
+          </div>
+        )}
+      </BottomSheet>
+
+      <BottomSheet isOpen={examOpen} onClose={() => setExamOpen(false)} title="🎓 Imtihon sinovi">
+        <div className="space-y-4 pb-2 text-sm">
+          <p>Haqiqiy imtihon formatida: barcha mavzulardan aralash savollar.</p>
+          <ul className="space-y-2">
+            <li className="flex gap-2"><CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" /> {EXAM_CHOICE} ta test (3 balldan) + {EXAM_TEXT} ta yozma savol (5 balldan) = 100 ball</li>
+            <li className="flex gap-2"><Timer className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" /> Vaqt: {EXAM_MINUTES} daqiqa. Vaqt tugasa — avtomatik yakunlanadi</li>
+            <li className="flex gap-2"><Brain className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" /> To&apos;g&apos;ri javob va izohlar faqat oxirida ko&apos;rsatiladi. Javobni yakunlashgacha o&apos;zgartirish mumkin</li>
+            <li className="flex gap-2"><Trophy className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" /> {EXAM_PASS}+ ball — o&apos;tdingiz{hub.settings.examCoins > 0 ? ` (kuniga bir marta +${hub.settings.examCoins} coin)` : ""}</li>
+          </ul>
+          <Button className="w-full" size="lg" isLoading={isBusy("exam")} onClick={() => start("exam")}>
+            Boshlash
+          </Button>
+        </div>
+      </BottomSheet>
+    </div>
+  );
+}
+
+function HeroButton({
+  icon: Icon,
+  title,
+  sub,
+  onClick,
+  href,
+  primary,
+  loading,
+  disabled,
+}: {
+  icon: typeof Play;
+  title: string;
+  sub: string;
+  onClick?: () => void;
+  href?: string;
+  primary?: boolean;
+  loading?: boolean;
+  disabled?: boolean;
+}) {
+  const cls = cn(
+    "group flex items-center gap-3 rounded-xl p-3 text-left transition-all min-h-[64px] active:scale-[0.98]",
+    primary ? "bg-white text-teal-800 shadow-md hover:shadow-lg" : "bg-white/10 hover:bg-white/20 text-white ring-1 ring-white/15",
+    disabled && "opacity-50 pointer-events-none"
+  );
+  const body = (
+    <>
+      <span className={cn("shrink-0 w-9 h-9 rounded-lg flex items-center justify-center", primary ? "bg-teal-600 text-white" : "bg-white/15")}>
+        {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Icon className="w-4 h-4" />}
+      </span>
+      <span className="min-w-0">
+        <span className="block text-sm font-black leading-tight">{title}</span>
+        <span className={cn("block text-[11px] leading-snug mt-0.5 line-clamp-2", primary ? "text-teal-700/80" : "text-white/75")}>{sub}</span>
+      </span>
+    </>
+  );
+  if (href) {
+    return (
+      <Link href={href} className={cls}>
+        {body}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" onClick={onClick} disabled={disabled || loading} className={cls}>
+      {body}
+    </button>
+  );
+}
+
+function TopicCard({ topic: t, isNext, onStart, busyLevel, onSummary }: { topic: HubTopic; isNext: boolean; onStart: (level: PracticeLevel) => void; busyLevel: number | null; onSummary: () => void }) {
+  const total = t.counts[1] + t.counts[2] + t.counts[3];
+  const done = ([1, 2, 3] as PracticeLevel[]).every((l) => t.stars[l] >= 3 || t.counts[l] === 0);
+  return (
+    <Card className={cn("p-4 flex flex-col gap-3 transition-shadow", isNext && "ring-2 ring-teal-500/60 shadow-md shadow-teal-500/10")}>
+      <div className="flex items-start gap-3">
+        <span className="text-2xl leading-none mt-0.5">{t.emoji}</span>
+        <div className="min-w-0 flex-1">
+          <h4 className="font-bold leading-snug text-[15px]">{t.title}</h4>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {total} savol{t.answered > 0 && ` · ${t.answered} ishlangan`}
+            {t.due > 0 && <span className="text-rose-600 dark:text-rose-400 font-semibold"> · {t.due} takror</span>}
+          </p>
+        </div>
+        <span className={cn("shrink-0 text-xs font-black rounded-lg px-2 py-1 tabular-nums", scoreTone(t.answered > 0 ? t.score : null))} title="Mavzu ko'rsatkichi">
+          {done ? "🏆" : t.answered > 0 ? `${t.score}%` : "yangi"}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-3 gap-1.5">
+        {([1, 2, 3] as PracticeLevel[]).map((lvl) => {
+          const open = isLevelUnlocked(lvl, t.stars);
+          const empty = t.counts[lvl] === 0;
+          return (
+            <button
+              key={lvl}
+              type="button"
+              disabled={!open || empty || busyLevel !== null}
+              onClick={() => onStart(lvl)}
+              title={open ? LEVEL_NAMES[lvl] : `Ochish uchun ${lvl - 1}-darajada kamida 1 yulduz oling`}
+              className={cn(
+                "relative flex flex-col items-center gap-1 rounded-xl border py-2 px-1 transition-all min-h-[56px]",
+                open && !empty
+                  ? "border-slate-200 dark:border-slate-700 hover:border-teal-400 hover:bg-teal-50 dark:hover:bg-teal-500/10 active:scale-95"
+                  : "border-dashed border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed",
+                isNext && open && t.stars[lvl] === 0 && "border-teal-400 bg-teal-50/60 dark:bg-teal-500/10"
+              )}
+            >
+              <span className="text-[11px] font-bold">{lvl}-daraja</span>
+              {busyLevel === lvl ? <Loader2 className="w-4 h-4 animate-spin text-teal-600" /> : open ? <Stars value={t.stars[lvl]} size="xs" /> : <Lock className="w-3.5 h-3.5" />}
+            </button>
+          );
+        })}
+      </div>
+
+      <button type="button" onClick={onSummary} className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline self-start">
+        <BookOpen className="w-3.5 h-3.5" /> Konspekt — asosiy faktlar
+      </button>
+    </Card>
+  );
+}
+
+function ExamChart({ exams }: { exams: { id: string; score: number; at: string }[] }) {
+  const list = [...exams].reverse().slice(-10);
+  return (
+    <div className="flex items-end gap-1.5 h-32">
+      {list.map((e) => (
+        <Link key={e.id} href={`/practice/${e.id}`} className="flex-1 flex flex-col items-center gap-1 group h-full justify-end" title={`${e.score} ball`}>
+          <span className="text-[10px] font-bold tabular-nums text-slate-600 dark:text-slate-300">{e.score}</span>
+          <span
+            className={cn("w-full rounded-t-md transition-all group-hover:brightness-110", e.score >= EXAM_PASS ? "bg-emerald-500" : "bg-rose-400")}
+            style={{ height: `${Math.max(4, e.score)}%` }}
+          />
+          <span className="text-[9px] text-slate-400 tabular-nums">{formatDateUz(e.at).split(",")[0]}</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function CoachCard({ enabled }: { enabled: boolean }) {
+  const [advice, setAdvice] = useState<AdviceView | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function load() {
+    setLoading(true);
+    setError(null);
+    const r = await practiceCoachAction();
+    setLoading(false);
+    if (r.data) setAdvice(r.data);
+    if (!r.success) setError(r.message || "AI javob bera olmadi");
+  }
+
+  if (advice) return <AdviceCard advice={advice} title="AI murabbiy: nimani o'qish kerak" error={error} />;
+  return (
+    <Card className="p-4 flex items-center gap-3 bg-gradient-to-r from-violet-50 to-fuchsia-50 dark:from-violet-500/10 dark:to-fuchsia-500/10 border-violet-200/60 dark:border-violet-500/20">
+      <span className="shrink-0 w-10 h-10 rounded-xl bg-violet-600 text-white flex items-center justify-center">
+        <Sparkles className="w-5 h-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="font-bold text-sm">AI murabbiy</p>
+        <p className="text-xs text-slate-600 dark:text-slate-400">
+          {enabled ? "Natijalaringizni tahlil qilib, imtihongacha qaysi mavzularni o'qish kerakligini aytadi." : "Kamida 10 ta savol ishlang — AI sizga shaxsiy reja tuzib beradi."}
+        </p>
+        {error && <p className="text-xs text-rose-600 mt-1">{error}</p>}
+      </div>
+      <Button size="sm" variant="outline" onClick={load} isLoading={loading} disabled={!enabled} className="shrink-0 border-violet-300 text-violet-700 dark:text-violet-300 dark:border-violet-500/40">
+        {loading ? "10–20 soniya…" : "Tahlil qilish"}
+      </Button>
+    </Card>
+  );
+}

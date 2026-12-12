@@ -17,6 +17,8 @@ export type CoinTransactionType =
   | "streak"
   | "badge"
   | "challenge"
+  // "Testlar" bo'limi (imtihonga tayyorgarlik mashqlari): bosqich yulduzlari va imtihon sinovi
+  | "practice"
   // XP ni eski reytingga (totalCoins) tenglashtirish: coin 0, faqat xp. Haftalik hisoblarga kirmaydi
   | "xp_align";
 
@@ -35,6 +37,7 @@ export const COIN_TRANSACTION_TYPES: CoinTransactionType[] = [
   "streak",
   "badge",
   "challenge",
+  "practice",
   "xp_align",
 ];
 

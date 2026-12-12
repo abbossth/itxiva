@@ -18,7 +18,7 @@ type Id = string | mongoose.Types.ObjectId;
  * XP faqat o'qish uchun: uyga vazifa, test/imtihon, darsga kelish va topshiriqlar. Boshqa mukofotlar (kirish, ustoz bonusi,
  * nishon, o'yin sovrini) faqat coin beradi — `xp` aniq berilmasa 0.
  */
-export const XP_EARNING_TYPES: ReadonlySet<CoinTransactionType> = new Set(["attendance", "quiz", "exam", "homework", "quest"]);
+export const XP_EARNING_TYPES: ReadonlySet<CoinTransactionType> = new Set(["attendance", "quiz", "exam", "homework", "quest", "practice"]);
 
 export interface AwardInput {
   studentId: Id;

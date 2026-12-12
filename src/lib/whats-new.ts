@@ -29,6 +29,62 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-practice-tests-2026-12-13",
+    date: "2026-12-13",
+    audience: "student",
+    badge: "Testlar",
+    title: "Yangi bo'lim: Testlar — imtihonga tayyorgarlik 🎯",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎯",
+        title: "500+ savol, bosqichma-bosqich",
+        text: "Menyuda yangi «Testlar» bo'limi paydo bo'ldi. Sinfingizning 1-chorak mavzulari bo'yicha 500 dan ortiq savol: A/B/C/D testlar va javobni o'zingiz yozadigan savollar. Har mavzuda 3 daraja bor: tanishuv → mustahkamlash → imtihon darajasi. Keyingi daraja 1 yulduz olganda ochiladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🧠",
+        title: "Xato qilsangiz — izoh va eslab qolish usuli",
+        text: "Har bir javobdan keyin nega to'g'ri yoki xato ekanini ko'rasiz. Xato qilgan savollaringiz «Xatolar ustida ishlash» ro'yxatiga tushadi va bir necha kundan keyin yana so'raladi — shunda yaxshi eslab qolasiz. Har mavzuning konspekti ham bor.",
+      },
+      {
+        art: "emoji",
+        emoji: "🎓",
+        title: "Imtihon sinovi va AI murabbiy",
+        text: "«Imtihon sinovi» — haqiqiy formatda: 25 ta test + 5 ta yozma savol, 45 daqiqa, 100 ball. Testdan keyin AI qaysi mavzularni o'qish kerakligini aytib beradi. Yangi yulduzlar va imtihon sinovidan o'tish uchun coin ham beriladi!",
+      },
+    ],
+    cta: { label: "Testlarni ochish", href: "/practice" },
+  },
+  {
+    id: "mentor-practice-tests-2026-12-13",
+    date: "2026-12-13",
+    audience: "mentor",
+    badge: "Testlar",
+    title: "Yangi bo'lim: Testlar — o'quvchilar imtihonga tayyorlanadi 📊",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎯",
+        title: "Har sinf uchun 500+ tayyor savol",
+        text: "O'quvchilar uchun «Testlar» bo'limi ochildi: 8-sinf (Computer Science), 9-sinf (Python) va 10–11-sinf (UI/UX) uchun 1-chorak mavzulari bo'yicha 500 dan ortiq savol. Mavzular 3 darajali bosqichlar, xatolarni takrorlash va 45 daqiqalik imtihon sinovi (25 test + 5 yozma, 100 ball).",
+      },
+      {
+        art: "emoji",
+        emoji: "📊",
+        title: "Kim nima qilyapti — hammasi ko'rinadi",
+        text: "«Testlar → Statistika» sahifasida guruh tanlang: har o'quvchining tayyorligi, ishlagan savollari, aniqligi, haftalik faolligi va imtihon sinovi ballari, o'quvchi × mavzu jadvali va eng ko'p xato qilinayotgan savollar. O'quvchini bosib, uning har bir testini savolma-savol ko'rish mumkin. «AI xulosa» tugmasi guruh qaysi mavzularda qiynalayotganini tahlil qiladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "✏️",
+        title: "Savollarni o'zingiz tahrirlang",
+        text: "«Testlar → Savollar banki» da istalgan savolni tahrirlash, o'chirish (yashirish) yoki yangisini qo'shish mumkin. Siz tahrirlagan savol bank yangilanganda ustidan yozilmaydi. Statistika sahifasi pastida bo'limni yopish va coin mukofotlarini sozlash mumkin.",
+      },
+    ],
+    cta: { label: "Statistikani ochish", href: "/mentor/practice" },
+  },
+  {
     id: "mentor-attendance-window-2026-12-12",
     date: "2026-12-12",
     audience: "mentor",

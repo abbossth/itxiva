@@ -63,6 +63,7 @@ export const MENTOR_LINKS: NavLink[] = [
   // Uyga vazifalar darsning bir qismi: tekshirish sahifalari (/mentor/homework/...) ham shu bo'limga kiradi
   { href: "/mentor/lessons", label: "Darslar", shortLabel: "Darslar", icon: BookOpen, primary: true, badge: "homework", badgeHref: "/mentor/homework", match: ["/mentor/homework"] },
   { href: "/mentor/exams", label: "Imtihonlar", shortLabel: "Imtihon", icon: GraduationCap, primary: true },
+  { href: "/mentor/practice", label: "Testlar", shortLabel: "Testlar", icon: ListChecks },
   { href: "/mentor/live", label: "Jonli o'yin", shortLabel: "O'yin", icon: Gamepad2 },
   { href: "/chat", label: "Chat", shortLabel: "Chat", icon: MessagesSquare, badge: "chat" },
   { href: "/mentor/quests", label: "Topshiriqlar", shortLabel: "Topshiriq", icon: Target, badge: "quests", badgeHref: "/mentor/quests/review", gamification: true, more: true },
@@ -89,6 +90,13 @@ export const MENTOR_SECTIONS: { label: string; tabs: NavTab[] }[] = [
       { href: "/mentor/quests", label: "Barcha topshiriqlar", icon: ListChecks, gamification: true },
       { href: "/mentor/quests/review", label: "Tekshiruv navbati", icon: Inbox, badge: "quests", gamification: true },
       { href: "/mentor/quests/badges", label: "Marralar va nishonlar", icon: Medal, gamification: true },
+    ],
+  },
+  {
+    label: "Testlar",
+    tabs: [
+      { href: "/mentor/practice", label: "Statistika", icon: BarChart3 },
+      { href: "/mentor/practice/questions", label: "Savollar banki", icon: ListChecks },
     ],
   },
   {
@@ -123,8 +131,10 @@ export const STUDENT_LINKS: NavLink[] = [
   { href: "/", label: "Bosh sahifa", shortLabel: "Bosh", icon: LayoutDashboard, primary: true },
   { href: "/lessons", label: "Darslarim", shortLabel: "Darslar", icon: BookOpen, primary: true, badge: "homework", badgeHref: "/homework", match: ["/homework", "/exams"] },
   { href: "/quests", label: "Topshiriqlar", shortLabel: "Topshiriq", icon: Target, gamification: true, primaryWithGamification: true, match: ["/achievements"] },
+  // Imtihon mavsumi: testlar mobil pastki panelda (Reyting "Yana" ichiga o'tdi)
+  { href: "/practice", label: "Testlar", shortLabel: "Testlar", icon: ListChecks, primary: true },
   { href: "/attendance", label: "Davomat", shortLabel: "Davomat", icon: QrCode, primary: true },
-  { href: "/leaderboard", label: "Reyting", shortLabel: "Reyting", icon: Trophy, primary: true, primaryWithGamification: false },
+  { href: "/leaderboard", label: "Reyting", shortLabel: "Reyting", icon: Trophy },
   { href: "/live", label: "Jonli o'yin", shortLabel: "O'yin", icon: Gamepad2, match: ["/live/"] },
   { href: "/chat", label: "Chat", shortLabel: "Chat", icon: MessagesSquare, badge: "chat" },
   { href: "/shop", label: "Coin do'koni", shortLabel: "Do'kon", icon: ShoppingBag, badge: "orders" },

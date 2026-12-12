@@ -50,8 +50,8 @@ export function ChatDock({ me, role }: { me: string; role: "mentor" | "student" 
   const isOpen = useRef(false);
 
   const onChatPage = pathname?.startsWith("/chat") ?? false;
-  // Jonli o'yin ekranida chalg'itmasin
-  const hidden = onChatPage || /^\/live\/[^/]+/.test(pathname ?? "");
+  // Jonli o'yin va test yechish paytida suzuvchi tugma chalg'itmaydi (test oynasining pastki paneli bilan ustma-ust ham tushmaydi)
+  const hidden = onChatPage || /^\/(live|practice)\/[^/]+/.test(pathname ?? "");
 
   useEffect(() => {
     isOpen.current = open;
