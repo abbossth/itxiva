@@ -39,6 +39,16 @@ describe("bosh sahifada e'lon", () => {
     expect(active[0]).toMatchObject({ title: "Telegram bot yasadim", author: "ali Valiyev", days: 2 });
   });
 
+  it("tez bir necha marta bosilsa — bitta e'lon va bitta to'lov", async () => {
+    const ali = await mkStudent("ali");
+    as(ali);
+    const res = await Promise.all([1, 2, 3].map(() => promo.createPromoAction(input)));
+    expect(res.filter((r) => r.success)).toHaveLength(1);
+    const price = 1000 - ((await User.findById(ali._id).lean())?.spendableBalance ?? 0);
+    expect(await Promo.countDocuments({ studentId: ali._id })).toBe(1);
+    expect(price).toBe((await Promo.findOne({ studentId: ali._id }).lean())?.price);
+  });
+
   it("noto'g'ri havola va yetmagan coin rad etiladi", async () => {
     const ali = await mkStudent("ali", 100);
     as(ali);

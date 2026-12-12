@@ -29,6 +29,36 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-fixes-2026-12-12",
+    date: "2026-12-12",
+    audience: "student",
+    badge: "Tuzatishlar",
+    title: "Imtihon va xaridlar yanada ishonchli 🛡️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🛡️",
+        title: "Nimalar tuzatildi",
+        text: "Imtihonni topshirgan paytingizda avtosaqlash javoblaringizni bosib ketmaydi. Do'konda, bosh sahifa e'lonida va Premium'da tugmani ikki marta tez bossangiz ham coin faqat bir marta yechiladi. Uy vazifasi bahosidan keyin coin tarixida to'g'ri balans ko'rinadi.",
+      },
+    ],
+  },
+  {
+    id: "mentor-fixes-2026-12-12",
+    date: "2026-12-12",
+    audience: "mentor",
+    badge: "Tuzatishlar",
+    title: "Bir vaqtda kelgan so'rovlar endi baholarni buzmaydi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🔧",
+        title: "Tuzatilgan xatolar",
+        text: "Imtihon: qoidabuzarlik bilan yopilgan (0 ball) urinish orqasidan kelgan «Topshirish» endi uni ochib yubormaydi, vaqt tugagach yuborilgan javoblar saqlanmaydi. Uy vazifasi: siz baholayotgan paytda o'quvchi qayta yuborsa, baho «yuborilgan»ga qaytib ketmaydi; coin tarixida balans to'g'ri yoziladi. Premium, seriya himoyasi va e'lonlarda ikki marta bosish xatolari tuzatildi.",
+      },
+    ],
+  },
+  {
     id: "student-live-sound-team-voice-2026-12-11",
     date: "2026-12-11",
     audience: "student",

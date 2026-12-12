@@ -6,7 +6,7 @@ import { User } from "@/lib/db/models/user.model";
 import { getCurrentUser, requireStudent } from "@/lib/auth/guards";
 import { awardCoins } from "@/lib/gamification/award";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { PREMIUM_DAYS, PREMIUM_PRICE, cleanStyle, daysLeft, extendPremium, isPremium, mergeStyle, storedStyle, type PremiumStyle } from "@/lib/premium";
+import { PREMIUM_DAYS, PREMIUM_PRICE, cleanStyle, daysLeft, isPremium, mergeStyle, storedStyle, type PremiumStyle } from "@/lib/premium";
 import { cleanLook, gameLook, type GameLook } from "@/lib/character/catalog";
 import type { ActionResult } from "./auth.actions";
 
@@ -56,7 +56,16 @@ export async function buyPremiumAction(): Promise<ActionResult<MyPremium>> {
     idempotencyKey: `premium:${session.userId}:${Math.floor(Date.now() / 10_000)}`,
   });
   if (!paid.ok) return { success: false, message: paid.reason === "insufficient" ? `Balansingizda yetarli coin yo'q (${PREMIUM_PRICE} coin kerak)` : "Foydalanuvchi topilmadi" };
-  await User.updateOne({ _id: session.userId }, { $set: { premiumUntil: extendPremium(u.premiumUntil) } });
+  // Faqat haqiqatda to'langanda va bazadagi joriy muddatdan uzaytiriladi (takroriy bosish bepul 30 kun bermasin,
+  // ikki xarid bir vaqtda kelsa ham ikkalasi qo'shiladi)
+  if (paid.applied) {
+    const now = new Date();
+    await User.updateOne(
+      { _id: session.userId },
+      [{ $set: { premiumUntil: { $add: [{ $max: [now, { $ifNull: ["$premiumUntil", now] }] }, PREMIUM_DAYS * 86_400_000] } } }],
+      { updatePipeline: true }
+    );
+  }
   const next = await load(session.userId);
   revalidatePath("/premium");
   return next ? { success: true, data: next } : { success: false, message: "Foydalanuvchi topilmadi" };

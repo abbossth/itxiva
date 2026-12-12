@@ -255,7 +255,11 @@ export async function submitHomeworkAction(input: unknown): Promise<ActionResult
     existing.autoGraded = false;
     existing.aiGrade = null;
     existing.offTopic = false;
-    await existing.save();
+    // Atomik: shu orada ustoz (yoki AI) baholagan bo'lsa — baho "yuborilgan"ga qaytib ketmaydi
+    const saved = await HomeworkSubmission.updateOne({ _id: existing._id, status: { $ne: "graded" } }, existing.$getChanges());
+    if (saved.matchedCount === 0) {
+      return { success: false, message: "Vazifa baholangan — qayta yuborib bo'lmaydi" };
+    }
     submissionId = existing._id.toString();
   } else {
     try {

@@ -135,6 +135,16 @@ export async function createPromoAction(input: PromoInput): Promise<ActionResult
   if (!user) return { success: false, message: `Balansingizda yetarli coin yo'q (${price} coin kerak)` };
   try {
     const promo = await Promo.create({ studentId: user._id, kind, title, text, link, emoji, color, days, price });
+    // Tez ikki bosish: ikkala so'rov ham "band emas"ni ko'rgan bo'lishi mumkin — eng birinchisi qoladi, qolgani qaytariladi
+    const rivals = await Promo.find({ studentId: user._id, $or: [{ status: "pending" }, { status: "approved", endsAt: { $gt: new Date() } }] })
+      .select("_id")
+      .sort({ _id: 1 })
+      .lean();
+    if (rivals.length > 1 && String(rivals[0]._id) !== String(promo._id)) {
+      await Promo.deleteOne({ _id: promo._id });
+      await User.updateOne({ _id: user._id }, { $inc: { spendableBalance: price } });
+      return { success: false, message: "Sizda kutilayotgan yoki hali ko'rinib turgan e'lon bor" };
+    }
     await CoinLedger.create({
       studentId: user._id,
       amount: -price,

@@ -67,9 +67,17 @@ export async function applyHomeworkGrade(p: {
   if (delta !== 0 || xpDelta !== 0) {
     const student = await User.findByIdAndUpdate(
       submission.studentId,
-      // XP ham coin bilan birga o'zgaradi: qayta baholashda kamaygan mukofot XP dan ham qaytariladi
-      { $inc: { totalCoins: delta, spendableBalance: delta, xp: xpDelta } },
-      { returnDocument: "after" }
+      // XP ham coin bilan birga o'zgaradi: qayta baholashda kamaygan mukofot XP dan ham qaytariladi (noldan pastga tushmaydi)
+      [
+        {
+          $set: {
+            totalCoins: { $add: [{ $ifNull: ["$totalCoins", 0] }, delta] },
+            spendableBalance: { $add: [{ $ifNull: ["$spendableBalance", 0] }, delta] },
+            xp: { $max: [0, { $add: [{ $ifNull: ["$xp", 0] }, xpDelta] }] },
+          },
+        },
+      ],
+      { returnDocument: "after", updatePipeline: true }
     );
     const title = lesson?.title ?? "dars";
     await CoinLedger.create({
@@ -82,7 +90,8 @@ export async function applyHomeworkGrade(p: {
         delta > 0
           ? `Uyga vazifa uchun${auto ? " (AI bahosi)" : ""}: ${title} (${p.score} ball)`
           : `Uyga vazifa bahosi o'zgartirildi: ${title} (${p.score} ball)`,
-      balanceAfter: student?.totalCoins ?? 0,
+      // Daftarda hamma joyda — sarflash mumkin bo'lgan balans
+      balanceAfter: student?.spendableBalance ?? 0,
     });
     if (xpDelta > 0) await syncLevel(submission.studentId);
   }

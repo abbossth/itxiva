@@ -276,13 +276,23 @@ export async function createOrderAction(productId: string, expectedPrice?: numbe
       : Promise.resolve();
 
   // 2. Coin yechish: shart va kamaytirish bitta atomik so'rovda (ikki marta bosishdan himoya)
+  // Himoya: chegara ham shu so'rovda tekshiriladi va himoya shu yerda qo'shiladi (tez ikki bosishda 2 tadan oshmaydi)
   const user = await User.findOneAndUpdate(
-    { _id: session.userId, role: "student", spendableBalance: { $gte: price } },
-    { $inc: { spendableBalance: -price } },
+    {
+      _id: session.userId,
+      role: "student",
+      spendableBalance: { $gte: price },
+      ...(isShield ? { streakShields: { $not: { $gte: MAX_STREAK_SHIELDS } } } : {}),
+    },
+    { $inc: { spendableBalance: -price, ...(isShield ? { streakShields: 1 } : {}) } },
     { returnDocument: "after" }
   );
   if (!user) {
     await releaseStock();
+    if (isShield) {
+      const me = await User.findById(session.userId).select("streakShields").lean();
+      if ((me?.streakShields ?? 0) >= MAX_STREAK_SHIELDS) return { success: false, message: `Sizda allaqachon ${MAX_STREAK_SHIELDS} ta himoya bor` };
+    }
     return { success: false, message: "Balansingizda yetarli coin yo'q" };
   }
 
@@ -296,7 +306,6 @@ export async function createOrderAction(productId: string, expectedPrice?: numbe
       // Himoya darhol beriladi — buyurtma "olingan" holatda yoziladi
       status: isShield ? "received" : "pending",
     });
-    if (isShield) await User.updateOne({ _id: user._id }, { $inc: { streakShields: 1 } });
     await CoinLedger.create({
       studentId: user._id,
       amount: -price,
@@ -307,7 +316,7 @@ export async function createOrderAction(productId: string, expectedPrice?: numbe
     });
   } catch (err) {
     // Buyurtma yozilmasa coin va zaxira qaytariladi
-    await User.updateOne({ _id: user._id }, { $inc: { spendableBalance: price } });
+    await User.updateOne({ _id: user._id }, { $inc: { spendableBalance: price, ...(isShield ? { streakShields: -1 } : {}) } });
     await releaseStock();
     throw err;
   }

@@ -142,3 +142,33 @@ describe("imtihon: to'liq ekran nazorati", () => {
     expect((await ExamSubmission.findOne({ examId }).lean())?.violations).toBe(0);
   });
 });
+
+describe("imtihon: bir vaqtda kelgan so'rovlar", () => {
+  it("topshirilgandan keyin kelgan qoralama javoblarni o'zgartirmaydi", async () => {
+    const { student, examId, answer } = await seed(1);
+    actAs(sessionFor(student));
+    await exams.startExamAttemptAction(examId);
+    expect((await exams.submitExamAction(answer("4"))).success).toBe(true);
+    expect((await exams.saveExamDraftAction(answer("3"))).success).toBe(false);
+    const [s] = await ExamSubmission.find({ examId }).lean();
+    expect(s.answers[0].value).toBe("4");
+    expect(s.totalScore).toBe(10);
+  });
+
+  it("vaqt tugagach qoidabuzarlik hodisasi javoblarni saqlamaydi — kech topshirishda oldingi qoralama baholanadi", async () => {
+    const { student, examId, answer } = await seed(1);
+    actAs(sessionFor(student));
+    await exams.startExamAttemptAction(examId);
+    await exams.saveExamDraftAction(answer("3"));
+    vi.useFakeTimers({ now: Date.now() + 40 * 60_000, toFake: ["Date"] });
+    try {
+      await exams.recordExamViolationAction({ ...answer("4"), kind: "tab_hidden" });
+      await exams.submitExamAction(answer("4"));
+    } finally {
+      vi.useRealTimers();
+    }
+    const [s] = await ExamSubmission.find({ examId }).lean();
+    expect(s.answers[0].value).toBe("3");
+    expect(s.totalScore).toBe(0);
+  });
+});

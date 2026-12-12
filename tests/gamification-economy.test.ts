@@ -46,6 +46,14 @@ describe("seriya himoyasi", () => {
     expect(notifyMentors).not.toHaveBeenCalled();
   });
 
+  it("bir vaqtda 4 marta bosilsa ham 2 tadan oshmaydi va ortiqchasi uchun coin yechilmaydi", async () => {
+    const { ali, shield } = await seed();
+    actAs(sessionFor(ali));
+    const res = await Promise.all([1, 2, 3, 4].map(() => shop.createOrderAction(String(shield._id))));
+    expect(res.filter((r) => r.success)).toHaveLength(2);
+    expect(await User.findById(ali._id).lean()).toMatchObject({ streakShields: 2, spendableBalance: 40 });
+  });
+
   it("gamifikatsiya o'chiq bo'lsa ko'rinmaydi va sotib olinmaydi", async () => {
     const { ali, shield } = await seed(false);
     actAs(sessionFor(ali));

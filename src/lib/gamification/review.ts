@@ -5,6 +5,7 @@ import { CertificateRegistry } from "@/lib/db/models/certificate-registry.model"
 import { User } from "@/lib/db/models/user.model";
 import { withTransaction } from "@/lib/db/transaction";
 import { formatDateUz } from "@/lib/utils";
+import { toDateKey } from "@/lib/schedule";
 import { awardCoins, syncLevel } from "./award";
 import { monthKey } from "./periods";
 import { questXp } from "./quests";
@@ -61,9 +62,8 @@ export async function systemChecks(
   }
 
   if (quest.guard?.dateAfterJoin && evidence.issuedAt && student.createdAt) {
-    const joined = new Date(student.createdAt);
-    joined.setHours(0, 0, 0, 0);
-    const ok = new Date(evidence.issuedAt) >= joined;
+    // Sanalar Toshkent kuni bo'yicha solishtiriladi ("YYYY-MM-DD" sana UTC yarim tunda saqlanadi; server soati UTC)
+    const ok = new Date(evidence.issuedAt).toISOString().slice(0, 10) >= toDateKey(student.createdAt);
     checks.push({
       key: "date",
       ok,

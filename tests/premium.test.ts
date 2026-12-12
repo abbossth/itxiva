@@ -33,8 +33,14 @@ describe("IT Xiva Premium", () => {
   it("150 coin evaziga 30 kun; qayta olinsa muddati uzayadi; coin yetmasa — olinmaydi", async () => {
     const { ali, vali } = await seed(400);
     as(ali);
+    // 10 soniyalik oyna boshida (test oyna chegarasida yiqilmasin)
+    vi.useFakeTimers({ now: Math.floor(Date.now() / 10_000) * 10_000 + 1000, toFake: ["Date"] });
     const first = await premium.buyPremiumAction();
     expect(first.success && first.data).toMatchObject({ active: true, daysLeft: 30, balance: 250 });
+    // Shu oynada qayta bosish: coin ham, muddat ham ikkinchi marta qo'shilmaydi (avval bepul +30 kun berardi)
+    const again = await premium.buyPremiumAction();
+    expect(again.success && again.data).toMatchObject({ daysLeft: 30, balance: 250 });
+    vi.useRealTimers();
     // keyingi 10 soniyalik oynada takroriy bosish bir marta yechiladi — vaqtni siljitamiz
     vi.useFakeTimers({ now: Date.now() + 20_000, toFake: ["Date"] });
     const second = await premium.buyPremiumAction();

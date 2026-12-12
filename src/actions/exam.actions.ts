@@ -570,12 +570,14 @@ export async function saveExamDraftAction(data: unknown): Promise<ActionState> {
       return { success: false, error: "Imtihon vaqti tugagan" };
     }
 
-    submission.answers = dropForeignFileKeys(
-      parsed.data.answers,
-      exam._id.toString(),
-      user.userId
-    ) as unknown as IExamAnswer[];
-    await submission.save();
+    // Atomik: shu payt "Topshirish" yoki qoidabuzarlik bilan yopilgan bo'lsa — qoralama topshirilgan javoblarni bosib ketmaydi
+    const saved = await ExamSubmission.updateOne(
+      { _id: submission._id, status: "in_progress" },
+      { $set: { answers: dropForeignFileKeys(parsed.data.answers, exam._id.toString(), user.userId) as unknown as IExamAnswer[] } }
+    );
+    if (saved.matchedCount === 0) {
+      return { success: false, error: "Imtihon allaqachon topshirilgan" };
+    }
 
     return { success: true };
   } catch (err: unknown) {
@@ -630,7 +632,11 @@ export async function submitExamAction(
     );
     const finalStatus = submission.status;
 
-    await submission.save();
+    // Atomik: shu orada qoidabuzarlik bilan yopilgan (0 ball) yoki boshqa oynadan topshirilgan bo'lsa — ustidan yozilmaydi
+    const saved = await ExamSubmission.updateOne({ _id: submission._id, status: "in_progress" }, submission.$getChanges());
+    if (saved.matchedCount === 0) {
+      return { success: false, error: "Imtihon allaqachon yakunlangan" };
+    }
     const aiPending = scheduleAiGrading(submission, exam);
 
     // Hamma topshirib bo'lgan bo'lsa, mentorga statistika darhol ketadi (aks holda — vaqt tugagach, kunlik tekshiruvda)
@@ -680,6 +686,10 @@ export async function recordExamViolationAction(
     const exam = await Exam.findById(parsed.data.examId);
     if (!exam) return { success: false, error: "Imtihon topilmadi" };
     const now = new Date();
+    // Vaqt tugagach kelgan javoblar saqlanmaydi (aks holda kech topshirishda shu javoblar baholanardi)
+    const current = await ExamSubmission.findOne({ examId: exam._id, studentId: user.userId, status: "in_progress" }).select("startedAt").lean();
+    if (!current) return { success: false, error: "Faol imtihon topilmadi" };
+    const inTime = now.getTime() <= getAttemptDeadline(current.startedAt, exam) + SUBMIT_GRACE_MS;
 
     // $inc bilan: bir vaqtda kelgan ikki hodisa ham alohida sanaladi
     const submission = await ExamSubmission.findOneAndUpdate(
@@ -687,7 +697,7 @@ export async function recordExamViolationAction(
       {
         $inc: { violations: 1 },
         $push: { violationLog: { kind, at: now } },
-        $set: { answers: dropForeignFileKeys(parsed.data.answers, exam._id.toString(), user.userId) },
+        ...(inTime ? { $set: { answers: dropForeignFileKeys(parsed.data.answers, exam._id.toString(), user.userId) } } : {}),
       },
       { returnDocument: "after" }
     );
