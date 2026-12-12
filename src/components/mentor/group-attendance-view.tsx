@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { ExternalLink, PencilLine, QrCode } from "lucide-react";
@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { AttendanceJournal } from "@/components/mentor/attendance-journal";
 import { startAttendanceSessionAction, createManualSessionAction } from "@/actions/attendance.actions";
-import { toDateKey, isLessonNow, getNextLesson, formatSchedule, type GroupSchedule } from "@/lib/schedule";
+import { toDateKey, isAttendanceWindow, getNextLesson, ATTENDANCE_OPEN_BEFORE_MIN, ATTENDANCE_OPEN_AFTER_MIN, formatSchedule, type GroupSchedule } from "@/lib/schedule";
 import { ATTENDANCE_STATUS_META, ATTENDANCE_STATUS_ORDER, coinRuleLabel, type AttendanceCoinRules } from "@/lib/attendance-status";
 import { formatTimeUz } from "@/lib/utils";
 
@@ -30,9 +30,15 @@ export function GroupAttendanceView({ groupId, schedule, activeSession, todaySes
   const todayKey = toDateKey();
 
   const [isStarting, setIsStarting] = useState(false);
-  // Davomat faqat dars vaqtida ochiladi (server ham shuni tekshiradi)
-  const canStart = isLessonNow(schedule);
-  const nextLesson = getNextLesson(schedule);
+  // Davomat dars boshlanishidan 20 daqiqa oldin → tugaganidan 20 daqiqa keyingacha ochiladi (server ham shuni tekshiradi).
+  // Sahifa ochiq turganda oyna ochilib/yopilishi uchun har 30 soniyada qayta hisoblanadi.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  const canStart = isAttendanceWindow(schedule, now);
+  const nextLesson = getNextLesson(schedule, now);
 
   // Qo'lda (QR'siz) davomat kiritish oynasi
   const [isManualOpen, setIsManualOpen] = useState(false);
@@ -127,7 +133,7 @@ export function GroupAttendanceView({ groupId, schedule, activeSession, todaySes
               : canStart
                 ? "Dars vaqti — QR va kod ekrani ochiladi."
                 : nextLesson
-                  ? `Faqat dars vaqtida ochiladi · keyingi dars: ${nextLesson.label}`
+                  ? `Dars boshlanishidan ${ATTENDANCE_OPEN_BEFORE_MIN} daqiqa oldin — tugaganidan ${ATTENDANCE_OPEN_AFTER_MIN} daqiqa keyingacha ochiladi · keyingi dars: ${nextLesson.label}`
                   : "Guruhga dars jadvali belgilanmagan."}
           </span>
           <span className="sm:ml-auto flex flex-wrap items-center gap-x-2.5 text-xs text-slate-600 dark:text-slate-400">

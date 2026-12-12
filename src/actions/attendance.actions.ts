@@ -18,7 +18,9 @@ import {
   toDateKey,
   addDaysToKey,
   isValidSchedule,
-  isLessonNow,
+  isAttendanceWindow,
+  ATTENDANCE_OPEN_BEFORE_MIN,
+  ATTENDANCE_OPEN_AFTER_MIN,
   getNextLesson,
   getTashkentParts,
 } from "@/lib/schedule";
@@ -81,7 +83,7 @@ function generateToken(): string {
 
 /**
  * Mentor guruh darsi uchun davomat sessiyasini ochadi.
- * Faqat jadvaldagi dars vaqtida (boshlanishidan 15 daqiqa oldin → tugashigacha) va bir darsga bir marta.
+ * Faqat jadvaldagi dars vaqtida (boshlanishidan 20 daqiqa oldin → tugaganidan 20 daqiqa keyingacha) va bir darsga bir marta.
  */
 export async function startAttendanceSessionAction(
   groupId: string
@@ -115,11 +117,11 @@ export async function startAttendanceSessionAction(
   if (!isValidSchedule(group.schedule)) {
     return { success: false, message: "Guruhga dars jadvali belgilanmagan. Avval jadvalni kiriting." };
   }
-  if (!isLessonNow(group.schedule)) {
+  if (!isAttendanceWindow(group.schedule)) {
     const next = getNextLesson(group.schedule);
     return {
       success: false,
-      message: `Davomat faqat dars vaqtida ochiladi.${next ? ` Keyingi dars: ${next.label}.` : ""}`,
+      message: `Davomat faqat dars vaqtida ochiladi (boshlanishidan ${ATTENDANCE_OPEN_BEFORE_MIN} daqiqa oldin — tugaganidan ${ATTENDANCE_OPEN_AFTER_MIN} daqiqa keyingacha).${next ? ` Keyingi dars: ${next.label}.` : ""}`,
     };
   }
 

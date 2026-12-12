@@ -180,6 +180,22 @@ export function isLessonNow(s: Partial<GroupSchedule> | null | undefined, now: D
   );
 }
 
+/** Davomat sessiyasini ochish mumkin bo'lgan oyna: dars boshlanishidan shuncha daqiqa oldin… */
+export const ATTENDANCE_OPEN_BEFORE_MIN = 20;
+/** …va dars tugaganidan keyin shuncha daqiqagacha */
+export const ATTENDANCE_OPEN_AFTER_MIN = 20;
+
+/** Hozir davomat sessiyasini ochish mumkinmi (dars boshlanishidan 20 daqiqa oldin → tugaganidan 20 daqiqa keyin) */
+export function isAttendanceWindow(s: Partial<GroupSchedule> | null | undefined, now: Date = new Date()) {
+  if (!isValidSchedule(s)) return false;
+  const { weekday, minutes } = getTashkentParts(now);
+  return (
+    s.days.includes(weekday) &&
+    minutes >= timeToMinutes(s.startTime) - ATTENDANCE_OPEN_BEFORE_MIN &&
+    minutes <= timeToMinutes(s.endTime) + ATTENDANCE_OPEN_AFTER_MIN
+  );
+}
+
 /** [fromKey, toKey] oralig'idagi barcha dars sanalari ("YYYY-MM-DD") */
 export function getLessonDatesInRange(
   s: Partial<GroupSchedule> | null | undefined,

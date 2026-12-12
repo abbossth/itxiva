@@ -68,9 +68,21 @@ describe("davomat: sessiyani ochish", () => {
     setNow("16:40", "08"); // payshanba — dars yo'q
     expect((await actions.startAttendanceSessionAction(gid)).success).toBe(false);
 
-    setNow("16:20"); // boshlanishidan 10 daqiqa oldin — mumkin
+    setNow("16:09"); // boshlanishidan 21 daqiqa oldin — hali erta
+    expect((await actions.startAttendanceSessionAction(gid)).success).toBe(false);
+
+    setNow("16:10"); // boshlanishidan 20 daqiqa oldin — mumkin
     expect((await actions.startAttendanceSessionAction(gid)).success).toBe(true);
     expect(await AttendanceSession.countDocuments()).toBe(1);
+  });
+
+  it("dars tugaganidan 20 daqiqa keyingacha ochiladi, undan keyin yo'q", async () => {
+    const { gid } = await setup();
+    setNow("18:21"); // tugaganidan 21 daqiqa keyin
+    expect((await actions.startAttendanceSessionAction(gid)).success).toBe(false);
+
+    setNow("18:20"); // tugaganidan 20 daqiqa keyin — mumkin
+    expect((await actions.startAttendanceSessionAction(gid)).success).toBe(true);
   });
 
   it("bir darsga ikkinchi sessiya ochilmaydi", async () => {

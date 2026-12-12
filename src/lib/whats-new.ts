@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-attendance-window-2026-12-12",
+    date: "2026-12-12",
+    audience: "mentor",
+    badge: "Davomat",
+    title: "Davomatni 20 daqiqa oldin va keyin ochish mumkin ⏰",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⏰",
+        title: "Davomat oynasi kengaydi",
+        text: "Davomat sessiyasini endi dars boshlanishidan 20 daqiqa oldin ochsa bo'ladi, dars tugaganidan keyin ham 20 daqiqagacha. «Davomatni boshlash» tugmasi sahifani yangilamasangiz ham o'z vaqtida yoqiladi.",
+      },
+    ],
+  },
+  {
     id: "student-team-adventure-result-2026-12-12",
     date: "2026-12-12",
     audience: "student",
