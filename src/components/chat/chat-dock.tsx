@@ -95,7 +95,7 @@ export function ChatDock({ me, role }: { me: string; role: "mentor" | "student" 
         timer = setTimeout(() => void tick(), UNREAD_POLL_MS);
         return;
       }
-      const d = await getJson<UnreadRes>("/api/chat/unread");
+      const d = await getJson<UnreadRes>(`/api/chat/unread${document.visibilityState === "visible" ? "?a=1" : ""}`);
       if (!alive) return;
       if (d) {
         setData(d);

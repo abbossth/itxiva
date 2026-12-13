@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
@@ -13,6 +13,8 @@ import {
   Lock,
   Play,
   RotateCcw,
+  Search,
+  X,
   Shuffle,
   Sparkles,
   Target,
@@ -34,6 +36,29 @@ import { AdviceCard } from "./advice-card";
 
 const LEVEL_NAMES: Record<PracticeLevel, string> = { 1: "Tanishuv", 2: "Mustahkamlash", 3: "Imtihon darajasi" };
 
+type TopicFilter = "all" | "progress" | "due" | "new" | "done";
+const LEVELS: PracticeLevel[] = [1, 2, 3];
+
+/** Mavzu holati: tugallangan (hamma darajada 3 yulduz), boshlangan, yangi */
+function topicDone(t: HubTopic): boolean {
+  return LEVELS.every((l) => t.stars[l] >= 3 || t.counts[l] === 0);
+}
+function topicStars(t: HubTopic): { got: number; max: number } {
+  const open = LEVELS.filter((l) => t.counts[l] > 0);
+  return { got: open.reduce((s, l) => s + t.stars[l], 0), max: open.length * 3 };
+}
+/** Mavzuda keyingi o'tish kerak bo'lgan daraja */
+export function bestLevel(t: HubTopic): PracticeLevel {
+  return LEVELS.filter((l) => isLevelUnlocked(l, t.stars) && t.counts[l] > 0).find((l) => t.stars[l] < 3) ?? 1;
+}
+function matchFilter(t: HubTopic, f: TopicFilter): boolean {
+  if (f === "progress") return t.answered > 0 && !topicDone(t);
+  if (f === "due") return t.due > 0;
+  if (f === "new") return t.answered === 0;
+  if (f === "done") return topicDone(t);
+  return true;
+}
+
 export function PracticeHub({ hub }: { hub: Hub }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -41,10 +66,20 @@ export function PracticeHub({ hub }: { hub: Hub }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [sheet, setSheet] = useState<HubTopic | null>(null);
   const [examOpen, setExamOpen] = useState(false);
+  const [filter, setFilter] = useState<TopicFilter>("all");
+  const [query, setQuery] = useState("");
 
   const allTopics = hub.chapters.flatMap((c) => c.topics);
   const nextTopic = hub.next ? allTopics.find((t) => t.id === hub.next!.topic) : null;
   const goalPct = Math.min(100, Math.round((hub.today / hub.dailyGoal) * 100));
+  const counts = useMemo(
+    () => Object.fromEntries((["all", "progress", "due", "new", "done"] as TopicFilter[]).map((f) => [f, allTopics.filter((t) => matchFilter(t, f)).length])) as Record<TopicFilter, number>,
+    [allTopics]
+  );
+  const q = query.trim().toLowerCase();
+  const chapters = hub.chapters
+    .map((c) => ({ ...c, all: c.topics, topics: c.topics.filter((t) => matchFilter(t, filter) && (!q || t.title.toLowerCase().includes(q) || t.short.toLowerCase().includes(q))) }))
+    .filter((c) => c.topics.length > 0);
 
   function start(kind: PracticeAttemptKind, topic?: string, level?: PracticeLevel) {
     const key = `${kind}:${topic ?? ""}:${level ?? ""}`;
@@ -67,10 +102,11 @@ export function PracticeHub({ hub }: { hub: Hub }) {
       <Card className="overflow-hidden border-0 bg-gradient-to-br from-teal-600 via-teal-700 to-indigo-800 text-white shadow-lg shadow-teal-900/20">
         <div className="p-5 sm:p-6 flex flex-col md:flex-row gap-5 md:items-center">
           <div className="flex items-center gap-4">
-            <ReadinessRing value={hub.readiness} label="tayyorlik" />
+            <span className="sm:hidden"><ReadinessRing value={hub.readiness} label="tayyor" size={84} stroke={8} /></span>
+            <span className="hidden sm:inline-flex"><ReadinessRing value={hub.readiness} label="tayyorlik" /></span>
             <div className="min-w-0">
               <p className="text-xs uppercase tracking-wider font-bold text-teal-100/80">{hub.course.title}</p>
-              <h2 className="text-lg sm:text-xl font-black leading-tight mt-0.5">{hub.course.examTitle}ga tayyorgarlik</h2>
+              <h2 className="text-base sm:text-xl font-black leading-tight mt-0.5">{hub.course.examTitle}ga tayyorgarlik</h2>
               <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-sm text-teal-50/90">
                 <span className="inline-flex items-center gap-1" title="Ketma-ket kunlar">
                   <Flame className={cn("w-4 h-4", hub.streak > 0 ? "text-orange-300" : "opacity-60")} />
@@ -109,7 +145,7 @@ export function PracticeHub({ hub }: { hub: Hub }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 p-3 sm:p-4 pt-0 sm:pt-0">
+        <div className="grid grid-cols-3 lg:grid-cols-4 gap-2 p-3 sm:p-4 pt-0 sm:pt-0 [&>*:first-child]:col-span-3 lg:[&>*:first-child]:col-span-1">
           {hub.active.length > 0 ? (
             <HeroButton href={`/practice/${hub.active[0].id}`} icon={Play} title="Davom etish" sub={`${hub.active[0].title} · ${hub.active[0].answered}/${hub.active[0].total}`} primary />
           ) : nextTopic && hub.next ? (
@@ -130,6 +166,7 @@ export function PracticeHub({ hub }: { hub: Hub }) {
             disabled={hub.dueCount === 0}
             icon={RotateCcw}
             title="Xatolar ustida ishlash"
+            badge={hub.dueCount > 0 ? hub.dueCount : undefined}
             sub={hub.dueCount > 0 ? `${hub.dueCount} ta savol kutyapti` : "Hozircha takrorlash yo'q"}
           />
           <HeroButton onClick={() => start("mix")} loading={isBusy("mix")} icon={Shuffle} title="Aralash mashq" sub={hub.weakTopics.length > 0 ? "Zaif mavzulardan 12 ta" : "Barcha mavzulardan 12 ta"} />
@@ -139,17 +176,87 @@ export function PracticeHub({ hub }: { hub: Hub }) {
 
       <CoachCard enabled={hub.seenQuestions >= 10} />
 
+      {/* Mavzular: qidiruv va filtrlar (yopishqoq panel) */}
+      <div className="sticky top-16 z-20 -mx-2 px-2 py-2 bg-bg/85 backdrop-blur-md">
+        <div className="flex gap-2 items-center">
+          <label className="relative w-32 focus-within:w-48 sm:w-64 sm:focus-within:w-64 shrink-0 transition-[width]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Qidirish"
+              aria-label="Mavzuni qidirish"
+              className="w-full h-9 sm:h-10 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-9 pr-9 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
+            />
+            {query && (
+              <button type="button" onClick={() => setQuery("")} aria-label="Tozalash" className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </label>
+          <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-1 px-1 pb-0.5" role="tablist" aria-label="Mavzular filtri">
+            {(
+              [
+                ["all", "Hammasi"],
+                ["progress", "Davom etilmoqda"],
+                ["due", "Takrorlash kerak"],
+                ["new", "Yangi"],
+                ["done", "Tugallangan"],
+              ] as [TopicFilter, string][]
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={filter === id}
+                onClick={() => setFilter(id)}
+                disabled={id !== "all" && counts[id] === 0}
+                className={cn(
+                  "shrink-0 inline-flex items-center gap-1.5 h-9 rounded-full px-3.5 text-[13px] font-bold transition-colors disabled:opacity-40",
+                  filter === id ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700 dark:hover:bg-slate-800"
+                )}
+              >
+                {label}
+                <span className={cn("tabular-nums text-[11px] rounded-full px-1.5", filter === id ? "bg-white/20 dark:bg-slate-900/10" : id === "due" && counts.due > 0 ? "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300" : "bg-slate-100 dark:bg-slate-800")}>{counts[id]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {chapters.length === 0 && (
+        <Card className="p-8 text-center space-y-2">
+          <p className="text-3xl">🔎</p>
+          <p className="font-bold">Hech narsa topilmadi</p>
+          <button type="button" className="text-sm font-semibold text-teal-700 dark:text-teal-400 hover:underline" onClick={() => { setQuery(""); setFilter("all"); }}>
+            Filtrni tozalash
+          </button>
+        </Card>
+      )}
+
       {/* Mavzular yo'li */}
-      {hub.chapters.map((ch) => (
+      {chapters.map((ch) => {
+        const st = ch.all.reduce((a, t) => { const x = topicStars(t); return { got: a.got + x.got, max: a.max + x.max }; }, { got: 0, max: 0 });
+        const pct = st.max ? Math.round((st.got / st.max) * 100) : 0;
+        return (
         <section key={ch.chapter} className="space-y-2.5">
-          <h3 className="text-sm font-black uppercase tracking-wide text-slate-500 dark:text-slate-400 px-1">{ch.chapter}</h3>
+          <div className="flex items-center gap-3 px-1">
+            <h3 className="text-sm font-black uppercase tracking-wide text-slate-500 dark:text-slate-400 truncate">{ch.chapter}</h3>
+            <span className="ml-auto shrink-0 inline-flex items-center gap-2 text-xs font-semibold text-slate-500 tabular-nums" title="Bobda yig'ilgan yulduzlar">
+              <span className="hidden sm:block w-24 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <span className="block h-full rounded-full bg-amber-400" style={{ width: `${pct}%` }} />
+              </span>
+              ⭐ {st.got}/{st.max}
+            </span>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {ch.topics.map((t) => (
               <TopicCard key={t.id} topic={t} isNext={hub.next?.topic === t.id} onStart={(lvl) => start("stage", t.id, lvl)} busyLevel={pending && busy?.startsWith(`stage:${t.id}:`) ? Number(busy.split(":")[2]) : null} onSummary={() => setSheet(t)} />
             ))}
           </div>
         </section>
-      ))}
+        );
+      })}
 
       {(hub.recent.length > 0 || hub.exams.length > 0) && (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -203,7 +310,7 @@ export function PracticeHub({ hub }: { hub: Hub }) {
                 </li>
               ))}
             </ol>
-            <Button className="w-full" onClick={() => { const t = sheet; setSheet(null); const lvl = ([1, 2, 3] as PracticeLevel[]).filter((l) => isLevelUnlocked(l, t.stars) && t.counts[l] > 0).find((l) => t.stars[l] < 3) ?? 1; start("stage", t.id, lvl); }}>
+            <Button className="w-full" onClick={() => { const t = sheet; setSheet(null); start("stage", t.id, bestLevel(t)); }}>
               <Play className="w-4 h-4" /> Shu mavzudan mashq
             </Button>
           </div>
@@ -237,7 +344,9 @@ function HeroButton({
   primary,
   loading,
   disabled,
+  badge,
 }: {
+  badge?: number;
   icon: typeof Play;
   title: string;
   sub: string;
@@ -248,18 +357,20 @@ function HeroButton({
   disabled?: boolean;
 }) {
   const cls = cn(
-    "group flex items-center gap-3 rounded-xl p-3 text-left transition-all min-h-[64px] active:scale-[0.98]",
+    "group flex rounded-xl p-3 transition-all min-h-[64px] active:scale-[0.98]",
+    primary ? "items-center gap-3 text-left" : "flex-col items-center justify-center gap-1.5 text-center sm:flex-row sm:justify-start sm:gap-3 sm:text-left",
     primary ? "bg-white text-teal-800 shadow-md hover:shadow-lg" : "bg-white/10 hover:bg-white/20 text-white ring-1 ring-white/15",
     disabled && "opacity-50 pointer-events-none"
   );
   const body = (
     <>
-      <span className={cn("shrink-0 w-9 h-9 rounded-lg flex items-center justify-center", primary ? "bg-teal-600 text-white" : "bg-white/15")}>
+      <span className={cn("relative shrink-0 w-9 h-9 rounded-lg flex items-center justify-center", primary ? "bg-teal-600 text-white" : "bg-white/15")}>
+        {badge !== undefined && <span className="sm:hidden absolute -top-1.5 -right-2 min-w-5 h-5 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center tabular-nums ring-2 ring-teal-700">{badge}</span>}
         {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Icon className="w-4 h-4" />}
       </span>
       <span className="min-w-0">
-        <span className="block text-sm font-black leading-tight">{title}</span>
-        <span className={cn("block text-[11px] leading-snug mt-0.5 line-clamp-2", primary ? "text-teal-700/80" : "text-white/75")}>{sub}</span>
+        <span className={cn("block font-black leading-tight", primary ? "text-sm" : "text-[12px] sm:text-sm")}>{title}</span>
+        <span className={cn("text-[11px] leading-snug mt-0.5 line-clamp-2", primary ? "block text-teal-700/80" : "hidden sm:block text-white/75")}>{sub}</span>
       </span>
     </>
   );
@@ -279,9 +390,10 @@ function HeroButton({
 
 function TopicCard({ topic: t, isNext, onStart, busyLevel, onSummary }: { topic: HubTopic; isNext: boolean; onStart: (level: PracticeLevel) => void; busyLevel: number | null; onSummary: () => void }) {
   const total = t.counts[1] + t.counts[2] + t.counts[3];
-  const done = ([1, 2, 3] as PracticeLevel[]).every((l) => t.stars[l] >= 3 || t.counts[l] === 0);
+  const done = topicDone(t);
+  const st = topicStars(t);
   return (
-    <Card className={cn("p-4 flex flex-col gap-3 transition-shadow", isNext && "ring-2 ring-teal-500/60 shadow-md shadow-teal-500/10")}>
+    <Card className={cn("p-4 flex flex-col gap-3 transition-all hover:shadow-md", isNext && "ring-2 ring-teal-500/60 shadow-md shadow-teal-500/10", done && "bg-gradient-to-br from-amber-50/70 to-white dark:from-amber-500/5 dark:to-surface")}>
       <div className="flex items-start gap-3">
         <span className="text-2xl leading-none mt-0.5">{t.emoji}</span>
         <div className="min-w-0 flex-1">
@@ -316,15 +428,32 @@ function TopicCard({ topic: t, isNext, onStart, busyLevel, onSummary }: { topic:
               )}
             >
               <span className="text-[11px] font-bold">{lvl}-daraja</span>
+              <span className="sr-only">{LEVEL_NAMES[lvl]}</span>
               {busyLevel === lvl ? <Loader2 className="w-4 h-4 animate-spin text-teal-600" /> : open ? <Stars value={t.stars[lvl]} size="xs" /> : <Lock className="w-3.5 h-3.5" />}
             </button>
           );
         })}
       </div>
 
-      <button type="button" onClick={onSummary} className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline self-start">
-        <BookOpen className="w-3.5 h-3.5" /> Konspekt — asosiy faktlar
-      </button>
+      <div className="flex items-center gap-2 mt-auto">
+        <button type="button" onClick={onSummary} className="inline-flex items-center gap-1.5 h-9 rounded-lg px-2.5 -ml-1 text-xs font-semibold text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-500/10">
+          <BookOpen className="w-3.5 h-3.5" /> Konspekt
+        </button>
+        <span className="ml-auto text-[11px] font-semibold text-slate-400 tabular-nums" title="Yig'ilgan yulduzlar">
+          ⭐ {st.got}/{st.max}
+        </span>
+        <button
+          type="button"
+          onClick={() => onStart(bestLevel(t))}
+          disabled={busyLevel !== null}
+          className={cn(
+            "inline-flex items-center gap-1 h-9 rounded-lg px-3 text-xs font-black transition-all active:scale-95",
+            isNext || t.due > 0 ? "bg-teal-600 text-white hover:bg-teal-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          )}
+        >
+          {done ? "Takrorlash" : t.answered > 0 ? "Davom" : "Boshlash"} <ChevronRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
     </Card>
   );
 }

@@ -37,10 +37,13 @@ describe("yangiliklar chatga post qilinadi", () => {
     const rooms = await core.listRooms(v);
     const general = rooms.find((r) => r.kind === "general")!;
     expect(general.lastText).toContain("📢");
-    const msgs = await core.loadMessages(general.id, {});
+    const msgs = await core.loadMessages(general.id, { limit: 100 });
     const posts = msgs.filter((m) => m.news);
-    expect(posts.map((m) => m.news!.id)).toEqual(due.map((n) => n.id));
-    expect(posts[0]).toMatchObject({ senderName: "IT Xiva", news: { title: due[0].title, slides: due[0].slides } });
+    // Oxirgi sahifa (100 tagacha) — eng yangi yangiliklar, eskisidan yangisiga tartibda
+    expect(posts.map((m) => m.news!.id)).toEqual(due.slice(-posts.length).map((n) => n.id));
+    expect(await ChatMessage.countDocuments({ news: { $ne: null } })).toBe(due.length);
+    const first = due[due.length - posts.length];
+    expect(posts[0]).toMatchObject({ senderName: "IT Xiva", news: { title: first.title, slides: first.slides } });
 
     // Yangi jarayon (deploy) — qayta post qilinmaydi; xabarlar o'chib ketgan bo'lsa ham
     await ChatMessage.deleteMany({});

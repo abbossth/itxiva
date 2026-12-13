@@ -29,6 +29,107 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-chat-online-2026-12-13",
+    date: "2026-12-13",
+    audience: "student",
+    badge: "Chat",
+    title: "Chatda kim onlayn — endi ko'rinadi 🟢",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🟢",
+        title: "Onlayn va oxirgi faollik",
+        text: "Shaxsiy suhbatlarda do'stingiz onlayn bo'lsa, rasmida yashil nuqta chiqadi. Aks holda «5 daqiqa oldin faol edi» yoki «kecha 21:40 da faol edi» deb yoziladi. Guruh chatlarida sarlavha ostida «16 a'zo · 4 onlayn» ko'rinadi. Shu yozuvni bossangiz, a'zolar ro'yxati ochiladi: kim onlayn, kim oxirgi marta qachon kirgan.",
+      },
+      {
+        art: "emoji",
+        emoji: "🗑️",
+        title: "Suhbatni o'chirish",
+        text: "Suhbat ichidagi «⋮» menyusidan: «Tarixni tozalash» — xabarlar faqat sizda yo'qoladi. Shaxsiy chatni «faqat o'zimdan» yoki «ikkalamizdan ham» o'chirish mumkin. O'zingiz yaratgan guruhni barcha a'zolardan butunlay o'chira olasiz. Boshqa guruhdan esa shunchaki chiqib ketasiz.",
+      },
+    ],
+    cta: { label: "Chatni ochish", href: "/chat" },
+  },
+  {
+    id: "student-practice-ui-2026-12-13",
+    date: "2026-12-13",
+    audience: "student",
+    badge: "Testlar",
+    title: "Testlar bo'limi qulayroq bo'ldi ✨",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "✨",
+        title: "Tezroq topish, qulayroq ishlash",
+        text: "Mavzularni qidirish va «Davom etilmoqda / Takrorlash kerak / Yangi / Tugallangan» filtrlari qo'shildi. Har bobda yig'ilgan yulduzlar ko'rinadi, har mavzuda «Boshlash/Davom» tugmasi bor. Imtihon sinovida savolni «keyinroq qaytaman» deb belgilash va «javobsiz savolga o'tish» mumkin. Kompyuterda 1–4 tugmalari bilan javob berasiz. Natijada esa «Xatolar ustida ishlash» tugmasi bor.",
+      },
+    ],
+    cta: { label: "Testlarni ochish", href: "/practice" },
+  },
+  {
+    id: "mentor-chat-online-2026-12-13",
+    date: "2026-12-13",
+    audience: "mentor",
+    badge: "Chat",
+    title: "Chat: onlayn holat va suhbatni o'chirish",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🟢",
+        title: "Kim onlayn — guruhlarda ham",
+        text: "Chatda onlayn o'quvchilar yashil nuqta bilan belgilanadi. Guruh sarlavhasida «N a'zo · M onlayn» yoziladi, uni bossangiz a'zolar ro'yxati va har birining oxirgi faolligi chiqadi. Umumiy chatda — hozir onlayn bo'lganlar. O'quvchilar shaxsiy chatni o'zidan yoki ikkala tomondan, o'zi yaratgan guruhni esa hammadan o'chira oladi. Shaxsiy chatni ikkala tomondan o'chirish xavfsizlik jurnaliga (kim, qachon, qaysi suhbat) yoziladi.",
+      },
+    ],
+    cta: { label: "Chatni ochish", href: "/chat" },
+  },
+  {
+    id: "mentor-practice-ui-2026-12-13",
+    date: "2026-12-13",
+    audience: "mentor",
+    badge: "Testlar",
+    title: "Testlar: o'quvchilar uchun qulayroq dizayn",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "✨",
+        title: "Telefon va kompyuterda qulayroq",
+        text: "O'quvchilarning «Testlar» sahifasiga mavzu qidiruvi, filtrlar va bob progressi qo'shildi. Imtihon sinovida savolni belgilab, keyin qaytish mumkin, sahifani tasodifan yopishdan ogohlantiriladi. Kompyuterda klaviatura bilan javob beriladi. Natija sahifasida ball halqasi va «Xatolar ustida ishlash» tugmasi bor.",
+      },
+    ],
+  },
+  {
+    id: "student-practice-1000-2026-12-13",
+    date: "2026-12-13",
+    audience: "student",
+    badge: "Testlar",
+    title: "Testlarda endi 1000+ savol 🚀",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🚀",
+        title: "Savollar ikki baravar ko'paydi",
+        text: "«Testlar» bo'limida har sinf uchun endi 1000 dan ortiq savol bor. Yangi savollarning ko'pi hayotiy vaziyatlar haqida: «Dastur nimani chiqaradi?», «Bu qaysi tamoyil?», «Qaysi xato yuz beradi?». Bosqichlar, imtihon sinovi va aralash mashqlarda savollar endi kamroq takrorlanadi. Har savolda izoh va «Eslab qol» maslahati bor.",
+      },
+    ],
+    cta: { label: "Testlarni ochish", href: "/practice" },
+  },
+  {
+    id: "mentor-practice-1000-2026-12-13",
+    date: "2026-12-13",
+    audience: "mentor",
+    badge: "Testlar",
+    title: "Testlar banki: har sinfga 1000+ savol 📚",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📚",
+        title: "Savollar banki kengaytirildi",
+        text: "8-sinf (CS), 9-sinf (Python) va 10–11-sinf (UI/UX) uchun savollar soni 1000 dan oshdi. Qo'shilganlar: kod natijasini topish (Python savollarining javoblari Python'da ishga tushirib tekshirilgan), vaziyatli savollar, birlik va grid hisoblari. O'quvchilarning avvalgi natijalari va siz tahrirlagan savollar saqlanib qoladi. Yangi savollarni «Testlar → Savollar banki» da ko'rish va tahrirlash mumkin.",
+      },
+    ],
+    cta: { label: "Savollar banki", href: "/mentor/practice/questions" },
+  },
+  {
     id: "student-practice-tests-2026-12-13",
     date: "2026-12-13",
     audience: "student",

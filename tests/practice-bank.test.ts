@@ -6,8 +6,8 @@ import { isTextAnswerCorrect, normalizeAnswer, starsFor, isLevelUnlocked, nextBo
 // "Testlar" savollar banki va sof mantiq: har kurs uchun kamida 500 savol, kalitlar noyob, variantlar to'g'ri tuzilgan.
 
 describe("savollar banki", () => {
-  it("har bir kursda kamida 500 ta savol", () => {
-    for (const c of PRACTICE_COURSES) expect(bankFor(c.id).length, c.id).toBeGreaterThanOrEqual(500);
+  it("har bir kursda kamida 1000 ta savol", () => {
+    for (const c of PRACTICE_COURSES) expect(bankFor(c.id).length, c.id).toBeGreaterThanOrEqual(1000);
   });
 
   it("kalitlar va savol matnlari kurs ichida noyob", () => {

@@ -10,7 +10,7 @@ import { useToast } from "@/components/ui/toast";
 import { createChatGroupAction, openDirectChatAction, type ChatPerson } from "@/actions/chat.actions";
 import type { ChatRoomItem } from "@/lib/chat/core";
 import { PeoplePicker } from "./people-picker";
-import { RoomAvatar, RoomTitle, chatListTime } from "./chat-ui";
+import { OnlineDot, RoomAvatar, RoomTitle, chatListTime, isOnlineNow, useNow } from "./chat-ui";
 import { RoomView, getJson } from "./room-view";
 import { enablePush } from "@/lib/push-client";
 
@@ -76,6 +76,7 @@ export function ChatApp({
   const [dialog, setDialog] = useState<null | "dm" | "group">(null);
   const [query, setQuery] = useState("");
   const [perm, askPerm] = useNotifyPermission();
+  const now = useNow();
 
   // Tab almashganda oldingi (sekin) so'rov javobi yangi ro'yxatni bosib ketmasin — faqat oxirgisi qo'llanadi
   const roomsSeq = useRef(0);
@@ -144,7 +145,8 @@ export function ChatApp({
   };
 
   const showList = compact ? !active : true;
-  const showRoom = compact ? Boolean(active) : true;
+  // Telefonda: ro'yxat yoki suhbat — bittasi; kompyuterda (md+) ikkalasi yonma-yon
+  const showRoom = Boolean(active);
 
   return (
     <div
@@ -250,7 +252,10 @@ export function ChatApp({
                 active === r.id ? "bg-teal-50 dark:bg-teal-500/10" : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
               )}
             >
-              <RoomAvatar room={r} />
+              <span className="relative shrink-0">
+                <RoomAvatar room={r} />
+                {r.kind === "dm" && !r.watching && isOnlineNow(r.peer?.lastActiveAt, now) && <OnlineDot />}
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2">
                   <span className={cn("flex min-w-0 items-center gap-1 text-[15px] text-slate-900 dark:text-slate-100", r.unread ? "font-bold" : "font-semibold")}>
@@ -289,7 +294,10 @@ export function ChatApp({
             compact={compact}
             onBack={() => setActive(null)}
             onChanged={() => void loadRooms()}
-            onLeft={() => setActive(null)}
+            onLeft={() => {
+              setActive(null);
+              void loadRooms();
+            }}
           />
         ) : active && rooms === null ? (
           <div className="flex flex-1 items-center justify-center text-sm text-slate-500">Yuklanmoqda…</div>

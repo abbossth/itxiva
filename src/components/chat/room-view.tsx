@@ -21,7 +21,6 @@ import {
   Play,
   Reply,
   Send,
-  Settings,
   Shield,
   ShieldCheck,
   Smile,
@@ -70,7 +69,8 @@ import { AnimatedEmoji, AnimatedSticker } from "./animated-sticker";
 import { ChatGif } from "./chat-gif";
 import { NewsPost } from "./news-post";
 import { PremiumName } from "@/components/premium/premium-name";
-import { RoomAvatar, RoomTitle, chatDayLabel, sameChatDay, uploadRoomAvatar } from "./chat-ui";
+import { OnlineDot, RoomAvatar, RoomTitle, chatDayLabel, sameChatDay, uploadRoomAvatar, useNow } from "./chat-ui";
+import { DeleteChatModal, RoomMenu, RoomPeopleModal, presenceLine, roomMenuItems, type RoomPresenceInfo } from "./room-extras";
 import { Initials, PeoplePicker } from "./people-picker";
 
 // Bitta suhbat. Tezlik uchun: birinchi ochilishda faqat oxirgi 30 ta xabar, yuqoriga aylantirganda yana 30 tadan;
@@ -95,6 +95,7 @@ type MsgRes = {
   mutedUntil: string | null;
   kind: ChatRoomItem["kind"];
   ownerId: string | null;
+  presence: RoomPresenceInfo | null;
 };
 
 export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T | null> {
@@ -247,6 +248,10 @@ export function RoomView({
   const [whoRead, setWhoRead] = useState<ChatMessageItem | null>(null);
   const [report, setReport] = useState<ChatMessageItem | null>(null);
   const [info, setInfo] = useState(false);
+  const [people, setPeople] = useState(false);
+  const [removing, setRemoving] = useState<null | "clear" | "remove">(null);
+  const [presence, setPresence] = useState<RoomPresenceInfo | null>(null);
+  const now = useNow(20_000);
   const [stickers, setStickers] = useState(false);
   /** ":" suggestions: q === "" — popular stickers; q — emoji matching the word */
   const [colon, setColon] = useState<{ start: number; q: string } | null>(null);
@@ -297,12 +302,14 @@ export function RoomView({
       const q = new URLSearchParams({ room: room.id });
       if (lastId.current) q.set("after", lastId.current);
       if (since.current) q.set("since", String(since.current));
+      if (document.visibilityState === "visible") q.set("a", "1");
       const d = await getJson<MsgRes>(`/api/chat/messages?${q}`, ctrl.signal);
       busy = false;
       if (!alive) return;
       if (d) {
         since.current = d.now;
         setMeta({ canWrite: d.canWrite, mutedUntil: d.mutedUntil, kind: d.kind, ownerId: d.ownerId });
+        if (d.presence) setPresence(d.presence);
         setReaders(d.readers);
         setTypingList((prev) => {
           // Pastda turgan bo'lsa — paydo bo'lgan "yozmoqda" pufakchasi ko'rinsin
@@ -802,16 +809,28 @@ export function RoomView({
             />
           </label>
         ) : (
-          <RoomAvatar room={room} size="sm" />
+          <span className="relative shrink-0">
+            <RoomAvatar room={room} size="sm" />
+            {room.kind === "dm" && presenceLine(room, presence, now)?.online && <OnlineDot size="sm" />}
+          </span>
         )}
         <div className="min-w-0 flex-1">
           <p className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-slate-800 dark:text-slate-100">
             <RoomTitle room={room} className="min-w-0" />
             {room.kind === "dm" && room.peer?.role === "mentor" && <span className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Ustoz</span>}
           </p>
-          <p className={cn("truncate text-xs", typing.length ? "font-semibold text-teal-600" : "text-slate-500")}>
-            {typing.length ? (room.kind === "dm" ? <TypingText /> : <>{typing.join(", ")} <TypingText /></>) : room.watching ? "Kuzatuv rejimi — siz a'zo emassiz" : room.subtitle}
-          </p>
+          {(() => {
+            const line = presenceLine(room, presence, now);
+            const body = typing.length ? (room.kind === "dm" ? <TypingText /> : <>{typing.join(", ")} <TypingText /></>) : room.watching ? "Kuzatuv rejimi — siz a'zo emassiz" : line?.text ?? room.subtitle;
+            const cls = cn("block max-w-full truncate text-left text-xs", typing.length || line?.online ? "font-semibold text-teal-600 dark:text-teal-400" : "text-slate-500");
+            return room.kind !== "dm" && !typing.length ? (
+              <button type="button" onClick={() => setPeople(true)} className={cn(cls, "cursor-pointer hover:underline")} title="A'zolar va kim onlayn">
+                {body}
+              </button>
+            ) : (
+              <p className={cls}>{body}</p>
+            );
+          })()}
         </div>
         {!room.watching && (
           <button
@@ -834,15 +853,14 @@ export function RoomView({
             {muted ? <BellOff className="h-[18px] w-[18px]" /> : <Bell className="h-[18px] w-[18px]" />}
           </button>
         )}
-        {(room.kind === "custom" || room.kind === "dm") && (
-          <button
-            onClick={() => setInfo(true)}
-            aria-label={room.kind === "dm" ? "Suhbat sozlamalari" : "Guruh sozlamalari"}
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            <Settings className="h-[18px] w-[18px]" />
-          </button>
-        )}
+        <RoomMenu
+          items={roomMenuItems(room, me, role, {
+            people: () => setPeople(true),
+            settings: () => setInfo(true),
+            clear: () => setRemoving("clear"),
+            remove: () => setRemoving("remove"),
+          })}
+        />
       </header>
 
       <div
@@ -853,7 +871,7 @@ export function RoomView({
           if (el.scrollTop < 80) void loadOlder();
           if (menu) setMenu(null);
         }}
-        className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain bg-slate-50 px-3 py-3 dark:bg-slate-950/40"
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain chat-wallpaper px-3 py-3"
       >
         {messages && hasMore && messages.length >= PAGE && <p className="mb-2 text-center text-[11px] text-slate-400">Oldingi xabarlar uchun tepaga aylantiring</p>}
         {messages === null && (
@@ -1077,9 +1095,9 @@ export function RoomView({
                   }}
                   rows={1}
                   maxLength={2000}
-                  placeholder="Xabar… (@ — kimnidir belgilash)"
+                  placeholder={room.kind === "dm" ? "Xabar yozing…" : "Xabar… (@ — belgilash)"}
                   aria-label="Xabar"
-                  className="max-h-32 min-h-[40px] flex-1 resize-none rounded-[20px] border border-slate-200 bg-slate-50 px-4 py-2 text-sm leading-6 outline-none transition-colors focus:border-teal-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:focus:bg-slate-900"
+                  className="max-h-32 min-h-[40px] min-w-0 flex-1 resize-none placeholder:truncate rounded-[20px] border border-slate-200 bg-slate-50 px-4 py-2 text-sm leading-6 outline-none transition-colors focus:border-teal-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:focus:bg-slate-900"
                 />
                 {text.trim() ? (
                   <Button type="submit" size="icon" isLoading={sending} aria-label="Yuborish" className="rounded-full">
@@ -1208,6 +1226,28 @@ export function RoomView({
 
       <ReportModal m={report} onClose={() => setReport(null)} />
 
+      {people && <RoomPeopleModal room={room} me={me} onClose={() => setPeople(false)} />}
+      {removing && (
+        <DeleteChatModal
+          room={room}
+          me={me}
+          role={role}
+          mode={removing}
+          onClose={() => setRemoving(null)}
+          onDone={(r) => {
+            setRemoving(null);
+            if (r === "cleared") {
+              // Ko'rinib turgan xabarlar ham darhol yo'qoladi; keyingilari odatdagidek keladi
+              setMessages([]);
+              setHasMore(false);
+              onChanged();
+              return;
+            }
+            onChanged();
+            onLeft();
+          }}
+        />
+      )}
       {info && (
         <RoomInfo
           room={room}

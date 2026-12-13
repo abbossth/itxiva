@@ -41,10 +41,11 @@ export function topicWriter(course: PracticeCourseId, topic: string): TopicWrite
 }
 
 /** Bir mavzu savollarini yozish: `fill` ichida c()/w() chaqiriladi */
-export function topic(course: PracticeCourseId, id: string, fill: (t: TopicWriter, rand: () => number) => void): BankQuestion[] {
+export function topic(course: PracticeCourseId, id: string, fill: (t: TopicWriter, rand: () => number) => void, salt = ""): BankQuestion[] {
   const t = topicWriter(course, id);
-  // Har mavzuning generatorlari o'z urug'iga ega — bank har safar aynan bir xil chiqadi
-  const seed = [...`${course}.${id}`].reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) | 0, 7);
+  // Har mavzuning generatorlari o'z urug'iga ega — bank har safar aynan bir xil chiqadi.
+  // salt — bir mavzu uchun ikkinchi fayldagi generatorlar boshqa tasodifiy ketma-ketlik olishi uchun.
+  const seed = [...`${course}.${id}${salt}`].reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) | 0, 7);
   fill(t, seededRandom(seed));
   return t.list;
 }
@@ -85,4 +86,57 @@ export function distinct(correct: string, wrongs: string[], fallback: () => stri
 /** Kod bloki (savol matnida ``` bilan ajratiladi) */
 export function code(src: string): string {
   return "```\n" + src.replace(/^\n+|\s+$/g, "") + "\n```";
+}
+
+/** Ro'yxatdan `n` ta har xil element (asl ro'yxat o'zgarmaydi) */
+export function sample<T>(rand: () => number, list: readonly T[], n: number): T[] {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a.slice(0, n);
+}
+
+export interface Pair {
+  /** Atama (masalan, «Ctrl+C») */
+  a: string;
+  /** Uning ma'nosi (masalan, «nusxalash») */
+  b: string;
+  /** Qo'shimcha izoh (bo'lmasa «a — b.» yoziladi) */
+  why?: string;
+}
+
+/**
+ * Juftliklar jadvalidan ikki yo'nalishli savollar: «a nima?» (variantlar — boshqa b lar) va «b qaysi?» (variantlar — boshqa a lar).
+ * Xato variantlar shu jadvalning boshqa qatorlaridan olinadi, shuning uchun ular doim mavzuga oid va ishonarli.
+ */
+export function pairQuestions(
+  t: TopicWriter,
+  rand: () => number,
+  items: Pair[],
+  opts: { fwd?: (p: Pair) => string; back?: (p: Pair) => string; levels?: [PracticeLevel, PracticeLevel]; tip?: string },
+): void {
+  const [lf, lb] = opts.levels ?? [1, 2];
+  for (const p of items) {
+    const why = p.why ?? `${p.a} — ${p.b}.`;
+    if (opts.fwd) {
+      const wrong = sample(rand, items.filter((x) => x.b !== p.b).map((x) => x.b), 3);
+      if (wrong.length === 3) t.c(lf, opts.fwd(p), [p.b, wrong[0], wrong[1], wrong[2]], why, opts.tip);
+    }
+    if (opts.back) {
+      const wrong = sample(rand, items.filter((x) => x.a !== p.a).map((x) => x.a), 3);
+      if (wrong.length === 3) t.c(lb, opts.back(p), [p.a, wrong[0], wrong[1], wrong[2]], why, opts.tip);
+    }
+  }
+}
+
+/** Toifaga ajratish: har bir misol uchun «Bu qaysi …?» savoli; variantlar — barcha toifalar */
+export function classify(t: TopicWriter, rand: () => number, level: PracticeLevel, prompt: (x: string) => string, cats: string[], items: [string, string, string][], tip?: string) {
+  for (const [x, cat, why] of items) {
+    const others = sample(rand, cats.filter((c) => c !== cat), 3);
+    const opts = [cat, ...others];
+    if (opts.length < 2) continue;
+    t.c(level, prompt(x), opts as [string, string, string, string], why, tip);
+  }
 }

@@ -1,0 +1,125 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import mongoose from "mongoose";
+import { actAs, clearDb, guardsMock, sessionFor, startDb, stopDb } from "./helpers";
+
+// Chat: onlayn holat, «o'zimdan o'chirish», shaxsiy suhbatni ikkala tomondan o'chirish, a'zolar ro'yxati.
+
+vi.mock("@/lib/auth/guards", () => guardsMock);
+vi.mock("next/navigation", () => ({ unstable_rethrow: vi.fn() }));
+vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: () => ({ allowed: true, remaining: 99, resetInSeconds: 1 }), resetRateLimit: vi.fn() }));
+vi.mock("@/lib/notifications/notify", () => ({ notifyMany: vi.fn(), notifyMentors: vi.fn(), notifyUser: vi.fn() }));
+vi.mock("@/lib/push", () => ({ sendPush: vi.fn(async () => 1), pushPublicKey: () => null }));
+
+const { User } = await import("@/lib/db/models/user.model");
+const { Group } = await import("@/lib/db/models/group.model");
+const { ChatMessage, ChatRoom, ChatRead } = await import("@/lib/db/models/chat.model");
+const chat = await import("@/actions/chat.actions");
+const core = await import("@/lib/chat/core");
+const presence = await import("@/lib/chat/presence");
+
+beforeAll(startDb);
+afterAll(stopDb);
+beforeEach(async () => {
+  await clearDb();
+  presence.resetPresenceThrottle();
+});
+
+async function seed() {
+  const g = await Group.create({ name: "XSH-25I0802", grade: 8 });
+  const mk = (login: string, fullName: string, role: "student" | "mentor" = "student") => User.create({ login, fullName, role, passwordHash: "x", groupId: role === "student" ? g._id : null });
+  const mentor = await mk("ustoz", "Abbos Ustoz", "mentor");
+  const ali = await mk("ali", "Ali Valiyev");
+  const vali = await mk("vali", "Vali Karimov");
+  const guli = await mk("guli", "Guli Saidova");
+  const v = (u: typeof ali) => ({ userId: String(u._id), role: u.role, groupId: u.groupId ? String(u.groupId) : null, fullName: u.fullName });
+  return { g, mentor, ali, vali, guli, v };
+}
+const as = (u: Parameters<typeof sessionFor>[0]) => actAs(sessionFor(u));
+
+describe("chat: onlayn holat", () => {
+  it("touchPresence vaqtni yozadi (45 s da bir marta); suhbatdosh va guruh holati", async () => {
+    const { ali, vali, guli, v } = await seed();
+    await presence.touchPresence(String(ali._id));
+    const first = (await User.findById(ali._id).lean())!.lastActiveAt;
+    expect(first).toBeTruthy();
+    await presence.touchPresence(String(ali._id));
+    expect(new Date((await User.findById(ali._id).lean())!.lastActiveAt!).getTime()).toBe(new Date(first!).getTime());
+
+    as(vali);
+    const dm = await chat.openDirectChatAction(String(ali._id));
+    if (!dm.success) throw new Error(dm.error);
+    const room = (await ChatRoom.findById(dm.data.roomId).lean())!;
+    const p = await presence.roomPresence(room, String(vali._id));
+    expect(p.peerLastActive).toBeTruthy();
+    expect(presence.isOnline(p.peerLastActive)).toBe(true);
+    // Ro'yxatda ham suhbatdoshning faolligi bor
+    const listed = (await core.listRooms(v(vali))).find((r) => r.id === dm.data.roomId)!;
+    expect(listed.peer?.lastActiveAt).toBeTruthy();
+
+    // Guli uzoq vaqt oldin faol bo'lgan — onlayn emas
+    await User.updateOne({ _id: guli._id }, { $set: { lastActiveAt: new Date(Date.now() - 10 * 60_000) } });
+    const group = (await core.listRooms(v(ali))).find((r) => r.kind === "group")!;
+    as(ali);
+    const people = await chat.getRoomPeopleAction(group.id);
+    if (!people.success) throw new Error(people.error);
+    expect(people.data.total).toBe(3);
+    expect(people.data.online).toBe(1);
+    expect(people.data.people[0].name).toBe("Ali Valiyev"); // onlaynlar tepada
+    expect(people.data.people.find((x) => x.name === "Guli Saidova")?.online).toBe(false);
+  });
+});
+
+describe("chat: suhbatni o'chirish", () => {
+  it("o'zimdan: menga xabarlar ko'rinmaydi, suhbatdoshda qoladi; yangi xabar kelsa suhbat qaytadi", async () => {
+    const { ali, vali, v } = await seed();
+    as(ali);
+    const dm = await chat.openDirectChatAction(String(vali._id));
+    if (!dm.success) throw new Error(dm.error);
+    await chat.sendChatMessageAction(dm.data.roomId, "Eski xabar");
+    expect((await core.listRooms(v(ali))).some((r) => r.id === dm.data.roomId)).toBe(true);
+
+    // Xabar vaqti o'chirishdan aniq oldin bo'lsin
+    await ChatMessage.updateMany({}, { $set: { createdAt: new Date(Date.now() - 5000) } });
+    await ChatRoom.updateOne({ _id: dm.data.roomId }, { $set: { lastMessageAt: new Date(Date.now() - 5000) } });
+    expect((await chat.clearChatForMeAction(dm.data.roomId)).success).toBe(true);
+    expect((await core.listRooms(v(ali))).some((r) => r.id === dm.data.roomId)).toBe(false);
+    expect((await core.listRooms(v(vali))).some((r) => r.id === dm.data.roomId)).toBe(true);
+    const read = (await ChatRead.findOne({ userId: ali._id, roomId: dm.data.roomId }).lean())!;
+    const minId = mongoose.Types.ObjectId.createFromTime(Math.floor(read.clearedAt!.getTime() / 1000) + 1);
+    // Xabarlar o'chirilmagan, faqat menga ko'rinmaydi
+    expect(await core.loadMessages(dm.data.roomId, { minId })).toHaveLength(0);
+    expect(await core.loadMessages(dm.data.roomId, {})).toHaveLength(1);
+
+    // Vali yangi xabar yozsa — suhbat Alida yana paydo bo'ladi
+    await ChatRoom.updateOne({ _id: dm.data.roomId }, { $set: { lastMessageAt: new Date(Date.now() + 2000) } });
+    expect((await core.listRooms(v(ali))).some((r) => r.id === dm.data.roomId)).toBe(true);
+  });
+
+  it("ikkalamizdan: faqat ishtirokchi o'chira oladi, xabarlar va suhbat butunlay ketadi", async () => {
+    const { ali, vali, guli } = await seed();
+    as(ali);
+    const dm = await chat.openDirectChatAction(String(vali._id));
+    if (!dm.success) throw new Error(dm.error);
+    await chat.sendChatMessageAction(dm.data.roomId, "salom");
+    as(guli);
+    expect((await chat.deleteDirectChatAction(dm.data.roomId)).success).toBe(false);
+    as(vali);
+    expect((await chat.deleteDirectChatAction(dm.data.roomId)).success).toBe(true);
+    expect(await ChatRoom.exists({ _id: dm.data.roomId })).toBeNull();
+    expect(await ChatMessage.countDocuments({ roomId: dm.data.roomId })).toBe(0);
+  });
+
+  it("guruhni faqat egasi hammadan o'chiradi; a'zo faqat chiqadi", async () => {
+    const { ali, vali, guli } = await seed();
+    as(ali);
+    const g = await chat.createChatGroupAction("Robototexnika", [String(vali._id), String(guli._id)]);
+    if (!g.success) throw new Error(g.error);
+    as(vali);
+    expect((await chat.deleteChatGroupAction(g.data.roomId)).success).toBe(false);
+    expect((await chat.leaveChatGroupAction(g.data.roomId)).success).toBe(true);
+    expect((await ChatRoom.findById(g.data.roomId).lean())!.members.map(String)).not.toContain(String(vali._id));
+    as(ali);
+    expect((await chat.deleteChatGroupAction(g.data.roomId)).success).toBe(true);
+    expect(await ChatRoom.exists({ _id: g.data.roomId })).toBeNull();
+  });
+});

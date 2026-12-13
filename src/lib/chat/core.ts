@@ -118,7 +118,7 @@ export interface ChatRoomItem {
   /** Rasmini o'zgartira oladimi (guruh egasi/admini; o'quv guruhi va umumiy chat — ustoz) */
   canEditAvatar: boolean;
   /** Shaxsiy xabarda suhbatdosh: Premium ism uslubi va personaji (ro'yxat va sarlavhada) */
-  peer: { id: string; role: "mentor" | "student"; style: NameStyle | null; look: GameLook | null } | null;
+  peer: { id: string; role: "mentor" | "student"; style: NameStyle | null; look: GameLook | null; lastActiveAt: string | null } | null;
 }
 
 /** O'zgartirish huquqi: custom — egasi/admini yoki ustoz; o'quv guruhi va umumiy — faqat ustoz */
@@ -128,10 +128,13 @@ export function canEditRoomAvatar(room: Pick<IChatRoom, "kind" | "ownerId" | "ad
   return room.kind === "custom" && isGroupAdmin(room, v.userId);
 }
 
-async function unreadCounts(rooms: IChatRoom[], userId: string, mutedOut?: Set<string>): Promise<Map<string, number>> {
+async function unreadCounts(rooms: IChatRoom[], userId: string, mutedOut?: Set<string>, clearedOut?: Map<string, Date>): Promise<Map<string, number>> {
   const reads = await ChatRead.find({ userId: oid(userId), roomId: { $in: rooms.map((r) => r._id) } }).lean();
   const readOf = new Map(reads.map((r) => [String(r.roomId), r.lastReadId]));
-  for (const r of reads) if (r.muted) mutedOut?.add(String(r.roomId));
+  for (const r of reads) {
+    if (r.muted) mutedOut?.add(String(r.roomId));
+    if (r.clearedAt) clearedOut?.set(String(r.roomId), new Date(r.clearedAt));
+  }
   const fresh = objectIdAt(new Date(Date.now() - FRESH_DAYS * 86_400_000));
   const out = new Map<string, number>();
   // Bazaga faqat o'qilgan joydan keyin yangi xabar bo'lgan xonalar uchun boriladi (oxirgi xabar vaqti va o'qilgan
@@ -186,7 +189,7 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
   const groups = await Group.find({ _id: { $in: groupIds } }).select("name shortName grade").lean();
   const groupName = new Map(groups.map((g) => [String(g._id), groupShortName(g)]));
   const peopleIds = [...new Set(rooms.filter((r) => r.kind === "dm").flatMap((r) => r.members.map(String)))];
-  const people = await User.find({ _id: { $in: peopleIds } }).select("fullName role groupId premiumUntil premiumStyle character level").lean();
+  const people = await User.find({ _id: { $in: peopleIds } }).select("fullName role groupId premiumUntil premiumStyle character level lastActiveAt").lean();
   const personName = new Map(people.map((p) => [String(p._id), p.fullName]));
   const personOf = new Map(people.map((p) => [String(p._id), p]));
   const nowMs = Date.now();
@@ -200,10 +203,18 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
       role: p.role === "mentor" ? "mentor" : "student",
       style: isPremium(p.premiumUntil, nowMs) ? nameStyleOf(cleanStyle(p.premiumStyle)) : null,
       look: p.role === "student" ? gameLook(cleanLook(raw, p.character?.owned ?? [], lvl, p.character?.power ?? 0, raw?.color), lvl) : null,
+      lastActiveAt: p.lastActiveAt ? new Date(p.lastActiveAt).toISOString() : null,
     };
   };
   const muted = new Set<string>();
-  const unread = opts.watch ? new Map<string, number>() : await unreadCounts(rooms, v.userId, muted);
+  const cleared = new Map<string, Date>();
+  const unread = opts.watch ? new Map<string, number>() : await unreadCounts(rooms, v.userId, muted, cleared);
+  // «O'zimdan o'chirilgan» shaxsiy suhbat yangi xabar kelguncha ro'yxatda ko'rinmaydi
+  const clearedBefore = (r: IChatRoom) => {
+    const c = cleared.get(String(r._id));
+    return Boolean(c) && (!r.lastMessageAt || new Date(r.lastMessageAt).getTime() <= c!.getTime());
+  };
+  rooms = rooms.filter((r) => !(r.kind === "dm" && clearedBefore(r)));
   // "yozmoqda…" — bitta so'rov bilan hamma xonalar uchun
   const typers = opts.watch || !opts.typing
     ? []
@@ -238,7 +249,7 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
       kind: r.kind,
       title,
       subtitle,
-      lastText: r.lastMessage && alive(r.lastMessageAt) ? `${r.lastMessage.senderName}: ${r.lastMessage.text}`.slice(0, 120) : null,
+      lastText: r.lastMessage && alive(r.lastMessageAt) && !clearedBefore(r) ? `${r.lastMessage.senderName}: ${r.lastMessage.text}`.slice(0, 120) : null,
       lastAt: r.lastMessageAt ? new Date(r.lastMessageAt).toISOString() : null,
       unread: unread.get(String(r._id)) ?? 0,
       watching: Boolean(opts.watch),
@@ -472,7 +483,7 @@ async function hideDeletedQuotes(items: ChatMessageItem[]): Promise<ChatMessageI
   return items.map((m) => (m.replyTo && gone.has(m.replyTo.id) ? { ...m, replyTo: { ...m.replyTo, text: "", deleted: true } } : m));
 }
 
-export async function loadMessages(roomId: Id, opts: { after?: string | null; before?: string | null; limit?: number }): Promise<ChatMessageItem[]> {
+export async function loadMessages(roomId: Id, opts: { after?: string | null; before?: string | null; limit?: number; minId?: mongoose.Types.ObjectId | null }): Promise<ChatMessageItem[]> {
   return withSenders(await hideDeletedQuotes(await loadMessagesRaw(roomId, opts)));
 }
 
@@ -505,21 +516,26 @@ export async function popularMedia(limit = 24): Promise<{ key: string; count: nu
   return rows.filter((r) => isSticker(r.key) || isPremiumSticker(r.key) || isGif(r.key)).map((r) => ({ key: r.key, count: r.count }));
 }
 
-async function loadMessagesRaw(roomId: Id, opts: { after?: string | null; before?: string | null; limit?: number }): Promise<ChatMessageItem[]> {
+async function loadMessagesRaw(roomId: Id, opts: { after?: string | null; before?: string | null; limit?: number; minId?: mongoose.Types.ObjectId | null }): Promise<ChatMessageItem[]> {
   const limit = Math.min(100, Math.max(1, opts.limit ?? 50));
+  // minId — «o'zimdan o'chirilgan» joy: undan oldingi xabarlar bu foydalanuvchiga ko'rinmaydi
+  const floor = (id?: mongoose.Types.ObjectId | null) => (opts.minId && (!id || String(opts.minId) > String(id)) ? opts.minId : id ?? null);
   if (opts.after && mongoose.isValidObjectId(opts.after)) {
-    const list = await ChatMessage.find({ roomId: oid(roomId), _id: { $gt: oid(opts.after) } }).sort({ _id: 1 }).limit(limit).lean();
+    const list = await ChatMessage.find({ roomId: oid(roomId), _id: { $gt: floor(oid(opts.after)) } }).sort({ _id: 1 }).limit(limit).lean();
     return list.map((m) => toItem(m));
   }
   const filter: Record<string, unknown> = { roomId: oid(roomId) };
-  if (opts.before && mongoose.isValidObjectId(opts.before)) filter._id = { $lt: oid(opts.before) };
+  const range: Record<string, unknown> = {};
+  if (opts.before && mongoose.isValidObjectId(opts.before)) range.$lt = oid(opts.before);
+  if (opts.minId) range.$gt = opts.minId;
+  if (Object.keys(range).length) filter._id = range;
   const list = await ChatMessage.find(filter).sort({ _id: -1 }).limit(limit).lean();
   return list.reverse().map((m) => toItem(m));
 }
 
 /** `since` dan keyin o'zgargan (reaksiya, o'chirish) xabarlar — ochiq suhbatni yangilash uchun */
-export async function loadChanged(roomId: Id, since: Date): Promise<ChatMessageItem[]> {
-  const list = await ChatMessage.find({ roomId: oid(roomId), changedAt: { $gt: since } }).sort({ changedAt: 1 }).limit(100).lean();
+export async function loadChanged(roomId: Id, since: Date, minId?: mongoose.Types.ObjectId | null): Promise<ChatMessageItem[]> {
+  const list = await ChatMessage.find({ roomId: oid(roomId), changedAt: { $gt: since }, ...(minId ? { _id: { $gt: minId } } : {}) }).sort({ changedAt: 1 }).limit(100).lean();
   return withSenders(await hideDeletedQuotes(list.map((m) => toItem(m))));
 }
 

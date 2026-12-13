@@ -15,7 +15,7 @@ export function PracticeHomeCard({ summary }: { summary: PracticeHomeSummary | n
           <h2 className="text-lg font-black">{fresh ? "Imtihonga tayyorgarlikni boshlang! 🚀" : `Imtihonga tayyorlik: ${summary.readiness}%`}</h2>
           <p className="mt-0.5 text-sm text-white/85">
             {fresh
-              ? "500+ savol, 3 darajali bosqichlar, xatolar ustida ishlash va haqiqiy formatdagi imtihon sinovi."
+              ? "1000+ savol, 3 darajali bosqichlar, xatolar ustida ishlash va haqiqiy formatdagi imtihon sinovi."
               : summary.due > 0
                 ? `${summary.due} ta savol takrorlashni kutyapti — xatolarni tuzatish uchun eng yaxshi vaqt.`
                 : `${summary.seen} ta savol ishlangan. Davom eting — har kuni 20 ta savol!`}

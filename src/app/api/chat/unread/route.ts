@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { listRooms } from "@/lib/chat/core";
+import { touchPresence } from "@/lib/chat/presence";
 
 // Saytdagi bildirishnoma uchun (har ~20 s): o'qilmaganlar soni va eng so'nggi o'qilmagan suhbat
 export const dynamic = "force-dynamic";
@@ -10,9 +11,11 @@ const NO_STORE = { "Cache-Control": "no-store" };
 const cache = new Map<string, { at: number; data: unknown }>();
 const CACHE_MS = 5000;
 
-export async function GET() {
+export async function GET(req: Request) {
   const user = await getCurrentUser();
   if (!user || user.mustChangePassword) return NextResponse.json({ success: false }, { status: 401, headers: NO_STORE });
+  // Sahifa ko'rinib turgan bo'lsa (?a=1) — foydalanuvchi onlayn
+  if (new URL(req.url).searchParams.get("a") === "1") void touchPresence(user.userId);
   const hit = cache.get(user.userId);
   if (hit && Date.now() - hit.at < CACHE_MS) return NextResponse.json({ success: true, data: hit.data }, { headers: NO_STORE });
   try {

@@ -31,7 +31,7 @@ export function PracticeResult({ view, mentor = false, backHref }: { view: Runne
   const [advice, setAdvice] = useState<AdviceView>(r.advice);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
-  const [onlyWrong, setOnlyWrong] = useState(false);
+  const [show, setShow] = useState<"all" | "wrong" | "right">("all");
   const played = useRef(false);
 
   const isExam = view.kind === "exam";
@@ -57,9 +57,9 @@ export function PracticeResult({ view, mentor = false, backHref }: { view: Runne
     if (!res.success) setAiError(res.message || "AI javob bera olmadi");
   }
 
-  function again(level?: PracticeLevel) {
+  function again(level?: PracticeLevel, kind: RunnerView["kind"] = view.kind) {
     startTransition(async () => {
-      const res = await startPracticeAction({ kind: view.kind, topic: view.topic, level: level ?? view.level });
+      const res = await startPracticeAction(kind === "review" ? { kind: "review", topic: null, level: null } : { kind, topic: view.topic, level: level ?? view.level });
       if (!res.success || !res.data) {
         toast.error(res.message || "Boshlab bo'lmadi");
         return;
@@ -69,8 +69,9 @@ export function PracticeResult({ view, mentor = false, backHref }: { view: Runne
   }
 
   const nextLevel = view.kind === "stage" && view.level && view.level < 3 && r.stars >= 1 ? ((view.level + 1) as PracticeLevel) : null;
-  const shown = view.questions.filter((q) => !onlyWrong || !q.feedback?.correct);
+  const shown = view.questions.filter((q) => (show === "all" ? true : show === "wrong" ? !q.feedback?.correct : !!q.feedback?.correct));
   const wrongCount = view.questions.filter((q) => !q.feedback?.correct).length;
+  const rightCount = view.questions.length - wrongCount;
 
   return (
     <div className="max-w-3xl mx-auto space-y-4 pb-16">
@@ -89,7 +90,7 @@ export function PracticeResult({ view, mentor = false, backHref }: { view: Runne
         {isExam ? (
           <>
             <p className="text-sm font-semibold text-slate-500">Imtihon sinovi natijasi</p>
-            <p className={cn("text-6xl font-black tabular-nums", r.passed ? "text-emerald-600" : "text-rose-600")}>{r.score}</p>
+            <ScoreRing value={r.score ?? 0} good={!!r.passed} pass={EXAM_PASS} />
             <p className="text-sm text-slate-500">100 balldan · o&apos;tish bali {EXAM_PASS}</p>
             <p className="text-sm text-slate-600 dark:text-slate-300 tabular-nums">
               Test: <b>{view.questions.filter((q) => q.type === "choice" && q.feedback?.correct).length}</b>/{view.questions.filter((q) => q.type === "choice").length} · Yozma:{" "}
@@ -99,7 +100,7 @@ export function PracticeResult({ view, mentor = false, backHref }: { view: Runne
           </>
         ) : (
           <>
-            {view.kind === "stage" ? <Stars value={r.stars} size="lg" className="justify-center" /> : <p className="text-5xl">{pct >= 80 ? "🎉" : pct >= 50 ? "👍" : "💪"}</p>}
+            {view.kind === "stage" ? <Stars value={r.stars} size="lg" className="justify-center" /> : <ScoreRing value={pct} good={pct >= 80} suffix="%" />}
             <p className="text-2xl font-black">{headline(view.kind, r.stars, pct)}</p>
             <p className="text-slate-500">
               <b className="text-slate-900 dark:text-slate-100 tabular-nums">{r.correct}</b> / {r.total} to&apos;g&apos;ri ({pct}%)
@@ -117,6 +118,11 @@ export function PracticeResult({ view, mentor = false, backHref }: { view: Runne
             {nextLevel && (
               <Button onClick={() => again(nextLevel)} isLoading={pending}>
                 {nextLevel}-darajaga o&apos;tish <ArrowRight className="w-4 h-4" />
+              </Button>
+            )}
+            {wrongCount > 0 && view.kind !== "review" && (
+              <Button variant="outline" onClick={() => again(undefined, "review")} isLoading={false} disabled={pending} title="Xato qilingan savollarni qayta ishlash">
+                <RotateCcw className="w-4 h-4" /> Xatolar ustida ishlash
               </Button>
             )}
             {view.kind !== "review" && (
@@ -166,10 +172,30 @@ export function PracticeResult({ view, mentor = false, backHref }: { view: Runne
       {/* Savollar tahlili */}
       <div className="flex items-center gap-2 pt-2">
         <h3 className="font-bold flex-1">Savollar tahlili</h3>
-        {wrongCount > 0 && wrongCount < view.questions.length && (
-          <button type="button" onClick={() => setOnlyWrong((v) => !v)} className={cn("text-xs font-semibold rounded-lg px-2.5 py-1.5", onlyWrong ? "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300")}>
-            Faqat xatolar ({wrongCount})
-          </button>
+        {wrongCount > 0 && rightCount > 0 && (
+          <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-bold" role="tablist" aria-label="Savollar filtri">
+            {(
+              [
+                ["all", `Hammasi ${view.questions.length}`],
+                ["wrong", `Xatolar ${wrongCount}`],
+                ["right", `To'g'ri ${rightCount}`],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={show === id}
+                onClick={() => setShow(id)}
+                className={cn(
+                  "rounded-lg px-2.5 py-1.5 transition-colors tabular-nums",
+                  show === id ? (id === "wrong" ? "bg-rose-500 text-white" : id === "right" ? "bg-emerald-500 text-white" : "bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white") : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         )}
       </div>
       <div className="space-y-3">
@@ -236,4 +262,46 @@ function headline(kind: RunnerView["kind"], stars: number, pct: number): string 
   if (kind === "stage") return stars === 3 ? "Mukammal! 🏆" : stars === 2 ? "Zo'r natija!" : stars === 1 ? "Bosqich o'tildi!" : "Yana bir urinib ko'ring";
   if (kind === "review") return pct >= 80 ? "Xatolar tuzatildi!" : "Takrorlash davom etadi";
   return pct >= 80 ? "Ajoyib!" : pct >= 50 ? "Yaxshi!" : "Mashq qilishda davom eting";
+}
+
+/** Natija halqasi: ball yoki foiz, o'tish chizig'i bilan */
+function ScoreRing({ value, good, pass, suffix = "" }: { value: number; good: boolean; pass?: number; suffix?: string }) {
+  const size = 132;
+  const stroke = 11;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(100, value));
+  const passAngle = pass !== undefined ? (pass / 100) * 2 * Math.PI - Math.PI / 2 : null;
+  return (
+    <div className="relative mx-auto" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} className="fill-none stroke-slate-100 dark:stroke-slate-800" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - v / 100)}
+          className={cn("fill-none transition-[stroke-dashoffset] duration-1000", good ? "stroke-emerald-500" : v >= 50 ? "stroke-amber-400" : "stroke-rose-500")}
+          style={{ animation: "practice-ring 1.1s ease-out both", ["--ring-c" as string]: c }}
+        />
+      </svg>
+      {passAngle !== null && (
+        <span
+          className="absolute w-1 h-4 rounded-full bg-slate-400 dark:bg-slate-500"
+          style={{ left: size / 2 + Math.cos(passAngle) * r - 2, top: size / 2 + Math.sin(passAngle) * r - 8, transform: `rotate(${(passAngle * 180) / Math.PI + 90}deg)` }}
+          title={`O'tish bali ${pass}`}
+        />
+      )}
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className={cn("text-4xl font-black tabular-nums leading-none", good ? "text-emerald-600" : v >= 50 ? "text-amber-600" : "text-rose-600")}>
+          {value}
+          {suffix && <span className="text-xl">{suffix}</span>}
+        </span>
+        {pass !== undefined && <span className="text-[11px] font-semibold text-slate-400 mt-1">/ 100 ball</span>}
+      </div>
+    </div>
+  );
 }

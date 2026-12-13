@@ -125,6 +125,8 @@ export interface IChatRead {
   notifiedAt?: Date | null;
   /** Suhbat ovozsiz: push, Telegram va sahifadagi xabarnoma kelmaydi, menyu nishonida sanalmaydi */
   muted?: boolean;
+  /** «O'zimdan o'chirish»: shu vaqtgacha bo'lgan xabarlar bu foydalanuvchiga ko'rinmaydi (shaxsiy suhbat yangi xabar kelguncha ro'yxatdan yashiriladi) */
+  clearedAt?: Date | null;
 }
 
 const ChatReadSchema = new Schema<IChatRead>({
@@ -134,6 +136,7 @@ const ChatReadSchema = new Schema<IChatRead>({
   seenAt: { type: Date, default: null },
   notifiedAt: { type: Date, default: null },
   muted: { type: Boolean, default: false },
+  clearedAt: { type: Date, default: null },
 });
 ChatReadSchema.index({ userId: 1, roomId: 1 }, { unique: true });
 // "Kim o'qidi" — suhbat bo'yicha

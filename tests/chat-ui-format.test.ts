@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { chatDayLabel, chatListTime, sameChatDay } from "@/components/chat/chat-ui";
+import { chatDayLabel, chatListTime, presenceText, sameChatDay } from "@/components/chat/chat-ui";
 import { canEditRoomAvatar } from "@/lib/chat/core";
 import mongoose from "mongoose";
 
@@ -37,5 +37,18 @@ describe("chat: guruh rasmini kim o'zgartiradi", () => {
     expect(canEditRoomAvatar({ kind: "group", ownerId: null, admins: [] }, { userId: "s", role: "student" })).toBe(false);
     expect(canEditRoomAvatar({ kind: "group", ownerId: null, admins: [] }, { userId: "m", role: "mentor" })).toBe(true);
     expect(canEditRoomAvatar({ kind: "dm", ownerId: null, admins: [] }, { userId: "m", role: "mentor" })).toBe(false);
+  });
+});
+
+describe("chat: onlayn holat yozuvi", () => {
+  it("onlayn, daqiqalar, bugun, kecha, sana", () => {
+    const now = new Date("2026-12-13T16:30:00+05:00").getTime();
+    expect(presenceText(new Date(now - 30_000).toISOString(), now)).toBe("onlayn");
+    expect(presenceText(new Date(now - 100_000).toISOString(), now)).toBe("hozirgina faol edi");
+    expect(presenceText(new Date(now - 7 * 60_000).toISOString(), now)).toBe("7 daqiqa oldin faol edi");
+    expect(presenceText("2026-12-13T09:05:00+05:00", now)).toBe("bugun 09:05 da faol edi");
+    expect(presenceText("2026-12-12T22:10:00+05:00", now)).toBe("kecha 22:10 da faol edi");
+    expect(presenceText("2026-12-01T10:00:00+05:00", now)).toBe("1-dekabr faol edi");
+    expect(presenceText(null, now)).toBe("yaqinda faol bo'lmagan");
   });
 });

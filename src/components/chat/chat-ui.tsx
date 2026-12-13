@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Globe, Users, UsersRound } from "lucide-react";
 import type { ChatRoomItem } from "@/lib/chat/core";
 import { CharacterSvg } from "@/components/character/character-svg";
@@ -65,6 +66,53 @@ export function RoomAvatar({ room, size = "md", className }: { room: Pick<ChatRo
     );
   }
   return <Initials name={room.title} mentor={room.kind === "general" || room.peer?.role === "mentor"} icon={ROOM_ICON[room.kind]} size={size === "md" ? "md" : "sm"} className={cn(size === "md" && "!h-12 !w-12", className)} />;
+}
+
+/** «Onlayn» chegarasi (serverdagi ONLINE_MS bilan bir xil) */
+export const ONLINE_WINDOW_MS = 90_000;
+
+export function isOnlineNow(lastActiveAt: string | null | undefined, now: number): boolean {
+  return Boolean(lastActiveAt) && now - new Date(lastActiveAt!).getTime() < ONLINE_WINDOW_MS;
+}
+
+/** «onlayn», «5 daqiqa oldin faol edi», «bugun 14:20 da faol edi», «kecha …», «12-dekabr faol edi» */
+export function presenceText(lastActiveAt: string | null | undefined, now: number): string {
+  if (!lastActiveAt) return "yaqinda faol bo'lmagan";
+  const t = new Date(lastActiveAt).getTime();
+  const diff = now - t;
+  if (diff < ONLINE_WINDOW_MS) return "onlayn";
+  if (diff < 2 * 60_000) return "hozirgina faol edi";
+  if (diff < 60 * 60_000) return `${Math.floor(diff / 60_000)} daqiqa oldin faol edi`;
+  const a = parts(new Date(t));
+  const n = parts(new Date(now));
+  const days = dayNo(n) - dayNo(a);
+  if (days <= 0) return `bugun ${a.time} da faol edi`;
+  if (days === 1) return `kecha ${a.time} da faol edi`;
+  return `${a.d}-${MONTHS[a.m]}${a.y !== n.y ? ` ${a.y}` : ""} faol edi`;
+}
+
+/** Avatar burchagidagi yashil nuqta */
+export function OnlineDot({ size = "md", className }: { size?: "sm" | "md"; className?: string }) {
+  return (
+    <span
+      aria-label="onlayn"
+      className={cn(
+        "absolute bottom-0 right-0 block rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900",
+        size === "md" ? "h-3.5 w-3.5" : "h-2.5 w-2.5",
+        className
+      )}
+    />
+  );
+}
+
+/** Joriy vaqt (har 30 s yangilanadi) — «N daqiqa oldin» yozuvlari va onlayn nuqtalar uchun */
+export function useNow(stepMs = 30_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), stepMs);
+    return () => clearInterval(id);
+  }, [stepMs]);
+  return now;
 }
 
 /** Suhbat nomi: shaxsiy xabarda Premium o'quvchining shrifti va galochkasi */

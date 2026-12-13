@@ -6,6 +6,7 @@ import { ChatRoom } from "@/lib/db/models/chat.model";
 import { User } from "@/lib/db/models/user.model";
 import { canRead, canWrite, loadChanged, loadMessages, markRead, markSeen, roomReaders, typingIn } from "@/lib/chat/core";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { clearedAtOf, roomPresence, touchPresence } from "@/lib/chat/presence";
 
 // Xabarlar: ?room=ID&after=ID — yangilari (har ~2,5 s), ?before=ID — eskiroq tarix. Ko'rilgan joy o'qilgan deb belgilanadi.
 export const dynamic = "force-dynamic";
@@ -27,9 +28,14 @@ export async function GET(req: NextRequest) {
     const v = { userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName };
     if (!room || !canRead(room, v)) return NextResponse.json({ success: false, error: "Suhbat topilmadi" }, { status: 404, headers: NO_STORE });
     // Birinchi ochilishda — oxirgi 30 ta, keyin faqat yangilari; eskilari yuqoriga aylantirganda 30 tadan
-    const messages = await loadMessages(room._id, { after: p.get("after"), before: p.get("before"), limit: 30 });
+    if (p.get("a") === "1") void touchPresence(user.userId);
+    // «O'zimdan o'chirilgan» joydan oldingi xabarlar ko'rsatilmaydi
+    const clearedAt = await clearedAtOf(String(room._id), user.userId);
+    const minId = clearedAt ? mongoose.Types.ObjectId.createFromTime(Math.floor(clearedAt.getTime() / 1000) + 1) : null;
+    const messages = await loadMessages(room._id, { after: p.get("after"), before: p.get("before"), limit: 30, minId });
     const sinceRaw = Number(p.get("since"));
-    const changed = Number.isFinite(sinceRaw) && sinceRaw > 0 ? await loadChanged(room._id, new Date(sinceRaw)) : [];
+    const changed = Number.isFinite(sinceRaw) && sinceRaw > 0 ? await loadChanged(room._id, new Date(sinceRaw), minId) : [];
+    const presence = p.get("before") ? null : await roomPresence(room, user.userId);
     const last = messages[messages.length - 1];
     if (!p.get("before") && canWrite(room, v)) {
       if (last) await markRead(room._id, user.userId, last.id);
@@ -43,7 +49,7 @@ export async function GET(req: NextRequest) {
       if (me?.chatMutedUntil && new Date(me.chatMutedUntil).getTime() > Date.now()) mutedUntil = new Date(me.chatMutedUntil).toISOString();
     }
     return NextResponse.json(
-      { success: true, data: { messages, changed, now: Date.now(), readers, typing, canWrite: canWrite(room, v), mutedUntil, kind: room.kind, ownerId: room.ownerId ? String(room.ownerId) : null } },
+      { success: true, data: { messages, changed, now: Date.now(), readers, typing, canWrite: canWrite(room, v), mutedUntil, kind: room.kind, ownerId: room.ownerId ? String(room.ownerId) : null, presence } },
       { headers: NO_STORE }
     );
   } catch (err) {

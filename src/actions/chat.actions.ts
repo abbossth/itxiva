@@ -6,7 +6,8 @@
 import mongoose from "mongoose";
 import { unstable_rethrow } from "next/navigation";
 import { connectToDatabase } from "@/lib/db/connect";
-import { ChatMessage, ChatRoom } from "@/lib/db/models/chat.model";
+import { ChatMessage, ChatRead, ChatRoom } from "@/lib/db/models/chat.model";
+import { forgetClearedAt, isOnline, ONLINE_MS } from "@/lib/chat/presence";
 import { User } from "@/lib/db/models/user.model";
 import { Group } from "@/lib/db/models/group.model";
 import { AuditLog } from "@/lib/db/models/audit-log.model";
@@ -614,5 +615,90 @@ export async function muteChatUserAction(userId: string, hours: number): Promise
     return { success: true, data: { until: until ? until.toISOString() : null } };
   } catch (err) {
     return errorOf(err, "Taqiq qo'yib bo'lmadi");
+  }
+}
+
+/** «O'zimdan o'chirish»: shu paytgacha bo'lgan xabarlar faqat menga ko'rinmaydi (boshqalarda qoladi). Shaxsiy suhbat ro'yxatdan yashiriladi */
+export async function clearChatForMeAction(roomId: string): Promise<Result<{ cleared: boolean }>> {
+  try {
+    const v = await viewer();
+    if (!v) return fail("Tizimga kiring");
+    if (!validId(roomId)) return fail("Suhbat topilmadi");
+    await connectToDatabase();
+    const room = await ChatRoom.findById(roomId).lean();
+    if (!room || !canRead(room, v)) return fail("Suhbat topilmadi");
+    // Mentor kuzatayotgan (a'zo bo'lmagan) suhbat uchun emas
+    if ((room.kind === "dm" || room.kind === "custom") && !room.members.some((m) => String(m) === v.userId)) return fail("Siz bu suhbat a'zosi emassiz");
+    const now = new Date();
+    await ChatRead.updateOne(
+      { userId: oid(v.userId), roomId: room._id },
+      { $set: { clearedAt: now, lastReadId: mongoose.Types.ObjectId.createFromTime(Math.floor(now.getTime() / 1000) + 1) } },
+      { upsert: true }
+    );
+    forgetClearedAt(String(room._id), v.userId);
+    return { success: true, data: { cleared: true } };
+  } catch (err) {
+    return errorOf(err, "Suhbatni o'chirib bo'lmadi");
+  }
+}
+
+/** Shaxsiy suhbatni ikkala tomondan butunlay o'chirish (istalgan ishtirokchi — Telegram'dagi kabi) */
+export async function deleteDirectChatAction(roomId: string): Promise<Result<{ deleted: boolean }>> {
+  try {
+    const v = await viewer();
+    if (!v) return fail("Tizimga kiring");
+    if (!validId(roomId)) return fail("Suhbat topilmadi");
+    const rate = checkRateLimit(`chat_dm_delete_${v.userId}`, 10, 10 * 60_000);
+    if (!rate.allowed) return fail("Juda tez — birozdan keyin urinib ko'ring");
+    await connectToDatabase();
+    const room = await ChatRoom.findById(roomId).lean();
+    if (!room || room.kind !== "dm" || !room.members.some((m) => String(m) === v.userId)) return fail("Suhbat topilmadi");
+    const removed = await ChatMessage.deleteMany({ roomId: room._id });
+    await ChatRead.deleteMany({ roomId: room._id });
+    await ChatRoom.deleteOne({ _id: room._id });
+    forgetClearedAt(String(room._id));
+    // Xavfsizlik: kim, qaysi suhbatni o'chirgani qayd qilinadi (shikoyatlar AuditLog'da alohida saqlanadi)
+    await AuditLog.create({ actorId: v.userId, action: "CHAT_DELETE_DM", details: { roomId: room._id, members: room.members, messages: removed.deletedCount ?? 0 } });
+    return { success: true, data: { deleted: true } };
+  } catch (err) {
+    return errorOf(err, "Suhbatni o'chirib bo'lmadi");
+  }
+}
+
+export interface ChatPresencePerson {
+  id: string;
+  name: string;
+  role: "mentor" | "student";
+  lastActiveAt: string | null;
+  online: boolean;
+}
+
+/** Suhbat a'zolari va ularning onlayn holati (umumiy chatda — faqat hozir onlayn bo'lganlar) */
+export async function getRoomPeopleAction(roomId: string): Promise<Result<{ people: ChatPresencePerson[]; total: number; online: number; onlyOnline: boolean }>> {
+  try {
+    const v = await viewer();
+    if (!v) return fail("Tizimga kiring");
+    if (!validId(roomId)) return fail("Suhbat topilmadi");
+    await connectToDatabase();
+    const room = await ChatRoom.findById(roomId).lean();
+    if (!room || !canRead(room, v)) return fail("Suhbat topilmadi");
+    const since = new Date(Date.now() - ONLINE_MS);
+    let filter: Record<string, unknown>;
+    let onlyOnline = false;
+    if (room.kind === "dm" || room.kind === "custom") filter = { _id: { $in: room.members } };
+    else if (room.kind === "group") filter = { role: "student", groupId: room.groupId };
+    else {
+      filter = { lastActiveAt: { $gt: since } };
+      onlyOnline = true;
+    }
+    const users = await User.find(filter).select("fullName role lastActiveAt").sort({ lastActiveAt: -1 }).limit(onlyOnline ? 100 : 200).lean();
+    const now = Date.now();
+    const people = users
+      .map((u) => ({ id: String(u._id), name: u.fullName, role: u.role, lastActiveAt: u.lastActiveAt ? new Date(u.lastActiveAt).toISOString() : null, online: isOnline(u.lastActiveAt, now) }))
+      .sort((a, b) => Number(b.online) - Number(a.online) || (b.lastActiveAt ?? "").localeCompare(a.lastActiveAt ?? "") || a.name.localeCompare(b.name));
+    const total = onlyOnline ? await User.estimatedDocumentCount() : people.length;
+    return { success: true, data: { people, total, online: people.filter((p) => p.online).length, onlyOnline } };
+  } catch (err) {
+    return errorOf(err, "A'zolarni olib bo'lmadi");
   }
 }
