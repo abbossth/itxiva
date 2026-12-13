@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-ux-options-review-2026-12-13",
+    date: "2026-12-13",
+    audience: "mentor",
+    badge: "Testlar",
+    title: "UI/UX savollarining variantlari qo'lda tekshirildi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🔍",
+        title: "387 ta UI/UX savoli qayta ko'rib chiqildi",
+        text: "Yangi yozilgan UI/UX variantlari birma-bir tekshirildi. 11 ta savolda variant tuzatildi: ba'zi noto'g'ri variantlar qisman to'g'ri deb ham tushunilishi mumkin edi (masalan, «kutubxonada ro'yxatdan o'tish» pain point sifatida, usability testda «dizaynni 1–10 baholash», brend rangi uchun «Component va Instance»), bittasida kichik harf javobni bildirib qo'yardi, bittasida grammatik xato bor edi. Endi har savolda faqat bitta aniq to'g'ri javob bor va to'g'ri javob uzunligidan bilinmaydi.",
+      },
+    ],
+  },
+  {
     id: "student-tests-fair-options-2026-12-13",
     date: "2026-12-13",
     audience: "student",
