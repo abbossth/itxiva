@@ -29,6 +29,38 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-chat-reactions-2026-12-14",
+    date: "2026-12-14",
+    audience: "student",
+    badge: "Chat",
+    title: "Reaksiyalar yangilandi 🎉",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎉",
+        title: "Ko'proq va kattaroq emoji",
+        text: "Endi 8 ta tezkor reaksiya va «+» tugmasi ostida yana 36 ta emoji bor. Reaksiya qo'yganingizda emojilar xabar ustidan uchib chiqadi. Kompyuterda xabar yonidagi 🙂 tugmasi bilan menyusiz ham reaksiya qo'yasiz, telefonda esa xabarni bosib turing. Yangi xabarlar ham endi silliq paydo bo'ladi.",
+      },
+    ],
+    cta: { label: "Chatni ochish", href: "/chat" },
+  },
+  {
+    id: "mentor-chat-reactions-2026-12-14",
+    date: "2026-12-14",
+    audience: "mentor",
+    badge: "Chat",
+    title: "Chat reaksiyalari kengaydi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎉",
+        title: "44 ta reaksiya, animatsiya bilan",
+        text: "8 ta tezkor reaksiya (👍 ❤️ 😂 😮 😢 🔥 🎉 👏) va «+» ostida yana 36 ta: ✅ ❌ 💯 🏆 💡 📚 va boshqalar — vazifani tekshirib belgilash uchun qulay. Reaksiya qo'yilganda animatsiya chiqadi, xabar yonidagi 🙂 tugmasi bilan tezroq qo'yiladi.",
+      },
+    ],
+    cta: { label: "Chatni ochish", href: "/chat" },
+  },
+  {
     id: "student-chat-forward-2026-12-14",
     date: "2026-12-14",
     audience: "student",

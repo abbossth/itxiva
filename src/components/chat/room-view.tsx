@@ -21,6 +21,7 @@ import {
   MoreVertical,
   Pause,
   Play,
+  Plus,
   Reply,
   Send,
   Shield,
@@ -65,6 +66,7 @@ import {
 import type { ChatMessageItem, ChatReader, ChatRoomItem } from "@/lib/chat/core";
 import { STICKER_PACKS } from "@/lib/chat/stickers";
 import { PASTE_MAX } from "@/components/anti-cheat/paste-limit";
+import { QUICK_REACTIONS, REACTION_GROUPS } from "@/lib/chat/reactions";
 import { GIFS, PREMIUM_STICKERS, isGif, isPremiumSticker, searchEmoji } from "@/lib/chat/media-catalog";
 import { bubbleOf } from "@/lib/premium";
 import { AnimatedEmoji, AnimatedSticker } from "./animated-sticker";
@@ -91,7 +93,6 @@ function staggerOf(list: ChatMessageItem[]): Record<string, number> {
   return out;
 }
 const IMAGE_MAX_SIDE = 1600;
-const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🔥"];
 
 type MsgRes = {
   messages: ChatMessageItem[];
@@ -219,6 +220,7 @@ async function prepareImage(file: File): Promise<PendingImage> {
 type MenuState = { m: ChatMessageItem; x: number; y: number } | null;
 type Action =
   | { t: "menu"; m: ChatMessageItem; x: number; y: number }
+  | { t: "pick"; m: ChatMessageItem; x: number; y: number }
   | { t: "react"; m: ChatMessageItem; emoji: string }
   | { t: "jump"; id: string }
   | { t: "reply"; m: ChatMessageItem }
@@ -270,6 +272,10 @@ export function RoomView({
   const [whoRead, setWhoRead] = useState<ChatMessageItem | null>(null);
   const [report, setReport] = useState<ChatMessageItem | null>(null);
   const [forwarding, setForwarding] = useState<ChatMessageItem | null>(null);
+  /** Hover «😊» tugmasidan ochilgan reaksiya tanlagich */
+  const [picker, setPicker] = useState<{ m: ChatMessageItem; x: number; y: number } | null>(null);
+  /** Reaksiya qo'yilganda xabar ustidan uchib chiqadigan emojilar */
+  const [burst, setBurst] = useState<{ id: string; emoji: string; n: number } | null>(null);
   const [info, setInfo] = useState(false);
   const [people, setPeople] = useState(false);
   const [removing, setRemoving] = useState<null | "clear" | "remove">(null);
@@ -360,6 +366,11 @@ export function RoomView({
             left--;
           }
           if (unreadAnchor) setFirstUnread(unreadAnchor);
+        }
+        if (!first) {
+          // Yangi kelgan xabarlar ham silliq paydo bo'ladi
+          const fresh = d.messages.filter((m) => !m.deleted);
+          if (fresh.length) setStagger((prev) => ({ ...prev, ...Object.fromEntries(fresh.map((m) => [m.id, 0])) }));
         }
         if (!first && !stick.current) {
           const fresh = d.messages.filter((m) => m.senderId !== me && !m.deleted).length;
@@ -464,6 +475,7 @@ export function RoomView({
   const append = (m: ChatMessageItem) => {
     stick.current = true;
     if (!lastId.current || m.id > lastId.current) lastId.current = m.id;
+    setStagger((prev) => ({ ...prev, [m.id]: 0 }));
     setMessages((prev) => ((prev ?? []).some((x) => x.id === m.id) ? prev : [...(prev ?? []), m]));
     setReply(null);
     scrollDown();
@@ -777,6 +789,11 @@ export function RoomView({
     };
     const mineNow = m.reactions.find((r) => r.users.includes(me))?.emoji;
     const next = mineNow === emoji ? null : emoji;
+    if (next) {
+      const n = ++burstSeq;
+      setBurst({ id: m.id, emoji: next, n });
+      setTimeout(() => setBurst((b) => (b?.n === n ? null : b)), 1000);
+    }
     setMessages((prev) => (prev ?? []).map((x) => (x.id === m.id ? { ...x, reactions: apply(x.reactions, next) } : x)));
     const r = await toggleChatReactionAction(m.id, emoji);
     if (!r.success) toast.error(r.error);
@@ -798,7 +815,10 @@ export function RoomView({
     actRef.current = (a) => {
       if (a.t === "menu") {
         if (a.m.deleted) return;
-        setMenu({ m: a.m, x: Math.min(a.x, window.innerWidth - 232), y: Math.max(8, Math.min(a.y, window.innerHeight - 430)) });
+        setMenu({ m: a.m, x: Math.max(8, Math.min(a.x, window.innerWidth - 368)), y: Math.max(8, Math.min(a.y, window.innerHeight - 460)) });
+      } else if (a.t === "pick") {
+        if (a.m.deleted) return;
+        setPicker({ m: a.m, x: a.x, y: a.y });
       } else if (a.t === "react") void react(a.m, a.emoji);
       else if (a.t === "jump") jump(a.id);
       else if (a.t === "reply") {
@@ -1010,6 +1030,7 @@ export function RoomView({
                 tail={lastOfRun}
                 gapTop={firstOfRun && !newDay}
                 read={mine && readersOf(m, readers).length > 0}
+                burst={burst?.id === m.id ? burst : null}
                 onAction={onAction}
               />
             </div>
@@ -1241,6 +1262,34 @@ export function RoomView({
       )}
 
       {/* O'ng tugma / uzoq bosish menyusi */}
+      {picker && (
+        <>
+          <div
+            className="fixed inset-0 z-[60]"
+            onClick={() => setPicker(null)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setPicker(null);
+            }}
+          />
+          <div
+            ref={keepInView}
+            role="dialog"
+            aria-label="Reaksiya tanlash"
+            className="fixed z-[61] w-[22rem] max-w-[calc(100vw-16px)] overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200 animate-in fade-in zoom-in-95 dark:bg-slate-800 dark:ring-slate-700"
+            style={{ left: Math.max(8, picker.x - 160), top: Math.max(8, picker.y - 64) }}
+            onKeyDown={(e) => e.key === "Escape" && setPicker(null)}
+          >
+            <ReactionPicker
+              current={picker.m.reactions.find((r) => r.users.includes(me))?.emoji ?? null}
+              onPick={(e) => {
+                setPicker(null);
+                void react(picker.m, e);
+              }}
+            />
+          </div>
+        </>
+      )}
       {menu && (
         <>
           <div
@@ -1253,26 +1302,18 @@ export function RoomView({
           />
           <div
             role="menu"
-            className="fixed z-[61] w-56 overflow-hidden rounded-2xl bg-white text-sm shadow-2xl ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700"
+            ref={keepInView}
+            className="fixed z-[61] w-[22rem] max-w-[calc(100vw-16px)] overflow-hidden rounded-2xl bg-white text-sm shadow-2xl ring-1 ring-slate-200 animate-in fade-in zoom-in-95 dark:bg-slate-800 dark:ring-slate-700"
             style={{ left: Math.max(8, menu.x), top: Math.max(8, menu.y) }}
           >
-            <div className="flex justify-between border-b border-slate-100 px-2 py-1.5 dark:border-slate-700">
-              {REACTIONS.map((e) => (
-                <button
-                  key={e}
-                  onClick={() => {
-                    setMenu(null);
-                    void react(menu.m, e);
-                  }}
-                  aria-label={`Reaksiya ${e}`}
-                  className={cn(
-                    "cursor-pointer rounded-full p-1 text-xl transition-transform hover:scale-125",
-                    menu.m.reactions.some((r) => r.emoji === e && r.users.includes(me)) && "bg-teal-100 dark:bg-teal-500/20"
-                  )}
-                >
-                  {e}
-                </button>
-              ))}
+            <div className="border-b border-slate-100 dark:border-slate-700">
+              <ReactionPicker
+                current={menu.m.reactions.find((r) => r.users.includes(me))?.emoji ?? null}
+                onPick={(e) => {
+                  setMenu(null);
+                  void react(menu.m, e);
+                }}
+              />
             </div>
             <div className="p-1">
               {menuItems(menu.m).map((it) => (
@@ -1453,6 +1494,7 @@ const Bubble = memo(function Bubble({
   tail,
   gapTop,
   read,
+  burst,
   onAction,
 }: {
   m: ChatMessageItem;
@@ -1462,6 +1504,8 @@ const Bubble = memo(function Bubble({
   tail: boolean;
   gapTop: boolean;
   read: boolean;
+  /** Hozirgina qo'yilgan reaksiya — xabar ustidan uchib chiqadi */
+  burst?: { emoji: string; n: number } | null;
   onAction: (a: Action) => void;
 }) {
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1520,28 +1564,12 @@ const Bubble = memo(function Bubble({
   // Platforma yangiligi: markazda rasm + matnli karta (IT Xiva nomidan)
   if (m.news && !m.deleted)
     return (
-      <div id={`msg-${m.id}`} className="my-3 flex flex-col items-center gap-1">
+      <div id={`msg-${m.id}`} className="relative my-3 flex flex-col items-center gap-1">
         <div {...handlers} className="w-full max-w-[22rem]">
           <NewsPost card={m.news} stamp={<span className="text-[10px] text-slate-400">{timeOf(m.at)}</span>} />
         </div>
-        {m.reactions.length > 0 && (
-          <div className="-mt-2 flex flex-wrap justify-center gap-1">
-            {m.reactions.map((r) => (
-              <button
-                key={r.emoji}
-                type="button"
-                onClick={() => onAction({ t: "react", m, emoji: r.emoji })}
-                className={cn(
-                  "relative z-[1] flex cursor-pointer items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-xs shadow-sm",
-                  r.users.includes(me) ? "border-teal-300 bg-teal-50 dark:border-teal-600 dark:bg-teal-500/20" : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"
-                )}
-              >
-                {r.emoji}
-                {r.users.length > 1 && <span className="font-semibold text-slate-600 dark:text-slate-300">{r.users.length}</span>}
-              </button>
-            ))}
-          </div>
-        )}
+        {burst && <ReactionBurst burst={burst} />}
+        {m.reactions.length > 0 && <ReactionChips m={m} me={me} onAction={onAction} className="-mt-2 justify-center" />}
       </div>
     );
 
@@ -1550,10 +1578,11 @@ const Bubble = memo(function Bubble({
       {mine && !m.deleted && (
         <>
           <MenuButton onOpen={(x, y) => onAction({ t: "menu", m, x, y })} />
+          <ReactButton onOpen={(x, y) => onAction({ t: "pick", m, x, y })} />
           <ReplyButton onReply={() => onAction({ t: "reply", m })} />
         </>
       )}
-      <div className={cn("flex min-w-0 max-w-[78%] flex-col", mine ? "items-end" : "items-start")}>
+      <div className={cn("relative flex min-w-0 max-w-[78%] flex-col", mine ? "items-end" : "items-start")}>
         <div
           {...handlers}
           className={cn(
@@ -1655,28 +1684,13 @@ const Bubble = memo(function Bubble({
             </p>
           )}
         </div>
-        {m.reactions.length > 0 && (
-          <div className={cn("-mt-1.5 flex flex-wrap gap-1 px-1", mine ? "justify-end" : "justify-start")}>
-            {m.reactions.map((r) => (
-              <button
-                key={r.emoji}
-                type="button"
-                onClick={() => onAction({ t: "react", m, emoji: r.emoji })}
-                className={cn(
-                  "relative z-[1] flex cursor-pointer items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-xs shadow-sm",
-                  r.users.includes(me) ? "border-teal-300 bg-teal-50 dark:border-teal-600 dark:bg-teal-500/20" : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"
-                )}
-              >
-                {r.emoji}
-                {r.users.length > 1 && <span className="font-semibold text-slate-600 dark:text-slate-300">{r.users.length}</span>}
-              </button>
-            ))}
-          </div>
-        )}
+        {m.reactions.length > 0 && <ReactionChips m={m} me={me} onAction={onAction} className={cn("-mt-1.5 px-1", mine ? "justify-end" : "justify-start")} />}
+        {burst && <ReactionBurst burst={burst} />}
       </div>
       {!mine && !m.deleted && (
         <>
           <ReplyButton onReply={() => onAction({ t: "reply", m })} />
+          <ReactButton onOpen={(x, y) => onAction({ t: "pick", m, x, y })} />
           <MenuButton onOpen={(x, y) => onAction({ t: "menu", m, x, y })} />
         </>
       )}
@@ -1740,6 +1754,142 @@ function VoicePlayer({ id, duration, mine }: { id: string; duration: number; min
         <span className="text-[11px] tabular-nums opacity-80">{mmss(playing || pos ? pos : duration)}</span>
       </div>
     </div>
+  );
+}
+
+/** Menyu/popover ekrandan chiqib ketmasin: o'lchami o'zgarganda ham (masalan, «+» bilan kengaysa) joyi tuzatiladi */
+function keepInView(el: HTMLElement | null) {
+  if (!el) return;
+  const fit = () => {
+    const r = el.getBoundingClientRect();
+    el.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - r.width - 8))}px`;
+    el.style.top = `${Math.max(8, Math.min(r.top, window.innerHeight - r.height - 8))}px`;
+  };
+  fit();
+  const ro = new ResizeObserver(fit);
+  ro.observe(el);
+  return () => ro.disconnect();
+}
+
+/** Reaksiya tanlash: 8 ta tezkor emoji (kattaroq, birin-ketin chiqadi) va «+» bilan to'liq ro'yxat */
+function ReactionPicker({ current, onPick }: { current: string | null; onPick: (emoji: string) => void }) {
+  const [all, setAll] = useState(false);
+  const opt = (e: string, i: number, big: boolean) => (
+    <button
+      key={e}
+      type="button"
+      onClick={() => onPick(e)}
+      aria-label={`Reaksiya ${e}`}
+      aria-pressed={current === e}
+      style={{ animationDelay: `${Math.min(i, 10) * 22}ms` }}
+      className={cn(
+        "reaction-opt flex shrink-0 cursor-pointer items-center justify-center rounded-full leading-none transition-transform duration-150 hover:-translate-y-0.5 hover:scale-[1.3] focus-visible:scale-[1.2] focus-visible:outline-none active:scale-95",
+        big ? "h-9 w-9 text-[25px]" : "h-9 w-full text-[22px]",
+        current === e ? "bg-teal-100 ring-2 ring-teal-400/70 dark:bg-teal-500/25" : "hover:bg-slate-100 dark:hover:bg-slate-700/70"
+      )}
+    >
+      {e}
+    </button>
+  );
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-0.5 overflow-x-auto px-1.5 py-1.5 [scrollbar-width:none]">
+        {QUICK_REACTIONS.map((e, i) => opt(e, i, true))}
+        <button
+          type="button"
+          onClick={() => setAll((v) => !v)}
+          aria-label={all ? "Kamroq reaksiya" : "Barcha reaksiyalar"}
+          aria-expanded={all}
+          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-700 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
+        >
+          <Plus className={cn("h-5 w-5 transition-transform duration-200", all && "rotate-45")} />
+        </button>
+      </div>
+      {all && (
+        <div className="max-h-56 overflow-y-auto border-t border-slate-100 px-2 pb-2 dark:border-slate-700">
+          {REACTION_GROUPS.map((g) => (
+            <div key={g.title}>
+              <p className="px-1 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">{g.title}</p>
+              <div className="grid grid-cols-9 gap-0.5">{g.emojis.map((e, i) => opt(e, i, false))}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Xabar ostidagi reaksiyalar: kattaroq, paydo bo'lganda «sakraydi», soni o'zgarganda ham */
+function ReactionChips({ m, me, onAction, className }: { m: ChatMessageItem; me: string; onAction: (a: Action) => void; className?: string }) {
+  return (
+    <div className={cn("flex flex-wrap gap-1", className)}>
+      {m.reactions.map((r) => {
+        const on = r.users.includes(me);
+        return (
+          <button
+            key={r.emoji}
+            type="button"
+            onClick={() => onAction({ t: "react", m, emoji: r.emoji })}
+            aria-pressed={on}
+            aria-label={`${r.emoji} — ${r.users.length}`}
+            title={on ? "Reaksiyani olib tashlash" : "Shu reaksiyani qo'yish"}
+            className={cn(
+              "reaction-pop relative z-[1] flex h-7 cursor-pointer items-center gap-1 rounded-full border px-2 text-[15px] leading-none shadow-sm transition-transform hover:scale-110 active:scale-95",
+              on ? "border-teal-400 bg-teal-50 dark:border-teal-500 dark:bg-teal-500/20" : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"
+            )}
+          >
+            <span>{r.emoji}</span>
+            {r.users.length > 1 && (
+              <span key={r.users.length} className="reaction-pop text-xs font-bold tabular-nums text-slate-600 dark:text-slate-300">
+                {r.users.length}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Reaksiya qo'yilganda xabar ustidan 5 ta emoji yelpig'ich bo'lib uchib chiqadi */
+/** Har bir uchish animatsiyasining raqami (bir xil emoji qayta qo'yilsa ham qaytadan boshlansin) */
+let burstSeq = 0;
+const BURST = [
+  { dx: -34, rot: -24 },
+  { dx: -16, rot: -10 },
+  { dx: 0, rot: 0 },
+  { dx: 16, rot: 10 },
+  { dx: 34, rot: 24 },
+];
+function ReactionBurst({ burst }: { burst: { emoji: string; n: number } }) {
+  return (
+    <span key={burst.n} aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 z-20 flex justify-center">
+      {BURST.map((p, i) => (
+        <span
+          key={i}
+          className="reaction-burst absolute text-2xl"
+          style={{ "--dx": `${p.dx}px`, "--rot": `${p.rot}deg`, animationDelay: `${i * 45}ms` } as React.CSSProperties}
+        >
+          {burst.emoji}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function ReactButton({ onOpen }: { onOpen: (x: number, y: number) => void }) {
+  return (
+    <button
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        onOpen(r.left + r.width / 2, r.top);
+      }}
+      aria-label="Reaksiya qo'yish"
+      title="Reaksiya"
+      className="mb-1 hidden cursor-pointer rounded-full p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-200 focus:opacity-100 group-hover:opacity-100 dark:hover:bg-slate-800 md:block"
+    >
+      <Smile className="h-4 w-4" />
+    </button>
   );
 }
 

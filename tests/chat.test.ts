@@ -535,7 +535,9 @@ describe("chat: xabarni uzatish", () => {
     // Ali 9.2 chatiga yoza olmaydi
     as(ali);
     expect(await chat.forwardChatMessageAction(msg.data.id, [g92.id])).toMatchObject({ success: false });
-    expect(await chat.forwardChatMessageAction(msg.data.id, [general.id, g82.id, g92.id, general.id, g82.id, g92.id].map((x, i) => (i < 3 ? x : `${x.slice(0, -1)}${i}`)))).toMatchObject({ success: false });
+    const { Types } = await import("mongoose");
+    const six = [general.id, g82.id, g92.id, ...[1, 2, 3].map(() => new Types.ObjectId().toString())];
+    expect(await chat.forwardChatMessageAction(msg.data.id, six)).toMatchObject({ success: false, error: expect.stringContaining("5 ta") });
   });
 
   it("o'quvchi uzun matnni uzata olmaydi, mentor uzata oladi", async () => {

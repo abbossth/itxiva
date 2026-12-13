@@ -4,6 +4,7 @@
 // chiqish, nomini o'zgartirish), foydalanuvchi qidirish, mentor taqiqi. Ro'yxat va xabarlar — /api/chat/* (GET).
 
 import mongoose from "mongoose";
+import { isReaction } from "@/lib/chat/reactions";
 import { unstable_rethrow } from "next/navigation";
 import { connectToDatabase } from "@/lib/db/connect";
 import { ChatMessage, ChatRead, ChatRoom } from "@/lib/db/models/chat.model";
@@ -503,14 +504,13 @@ export async function deleteChatGroupAction(roomId: string): Promise<Result<{ de
   }
 }
 
-const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🔥"];
 
 /** Reaksiya qo'yish/olib tashlash (bir odam — bitta reaksiya; xuddi shunisi qayta bosilsa olinadi) */
 export async function toggleChatReactionAction(messageId: string, emoji: string): Promise<Result<{ emoji: string | null }>> {
   try {
     const v = await viewer();
     if (!v) return fail("Tizimga kiring");
-    if (!validId(messageId) || !REACTIONS.includes(emoji)) return fail("Noto'g'ri reaksiya");
+    if (!validId(messageId) || typeof emoji !== "string" || !isReaction(emoji)) return fail("Noto'g'ri reaksiya");
     const rate = checkRateLimit(`chat_react_${v.userId}`, 60, 60_000);
     if (!rate.allowed) return fail("Juda tez");
     await connectToDatabase();
