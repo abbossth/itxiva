@@ -12,7 +12,7 @@ import { getDownloadPresignedUrl, uploadBuffer } from "@/lib/storage/r2";
 // POST (multipart): room, kind = "voice" | "image", file, voice uchun duration, rasm uchun width/height/caption/replyTo.
 // GET ?m=<xabar id> — ruxsat tekshirilib, vaqtinchalik (10 daqiqalik) havolaga yo'naltiriladi.
 // Guruh rasmi: POST kind = "avatar" (file; bo'sh bo'lsa — o'chiriladi), GET ?room=<id> — chat/avatar/ ostida (o'chmaydi).
-// Fayllar chat/voice/ va chat/img/ ostida; 7 kundan keyin kunlik cron o'chiradi (xabarlar ham 7 kunda o'chadi).
+// Fayllar chat/voice/ va chat/img/ ostida; 30 kundan keyin kunlik cron o'chiradi (xabarlar ham 30 kunda o'chadi).
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "no-store" };
 

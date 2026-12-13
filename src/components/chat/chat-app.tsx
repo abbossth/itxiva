@@ -318,7 +318,7 @@ export function ChatApp({
             </div>
             <p className="mt-4 flex max-w-xs items-start gap-1.5 text-left text-[11px] leading-snug text-slate-400">
               <Shield className="mt-0.5 h-3 w-3 shrink-0" />
-              Xabarlar 7 kundan keyin o&apos;chadi. Xavfsizlik uchun ustozlar barcha suhbatlarni ko&apos;ra oladi.
+              Xabarlar 1 oy (30 kun) saqlanadi, keyin o&apos;chadi. Xavfsizlik uchun ustozlar barcha suhbatlarni ko&apos;ra oladi.
             </p>
           </div>
         )}

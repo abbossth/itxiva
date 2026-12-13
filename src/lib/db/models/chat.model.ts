@@ -110,8 +110,9 @@ const ChatMessageSchema = new Schema<IChatMessage>(
 );
 ChatMessageSchema.index({ roomId: 1, _id: -1 });
 ChatMessageSchema.index({ roomId: 1, changedAt: 1 }, { partialFilterExpression: { changedAt: { $type: "date" } } });
-/** Xabarlar 7 kundan keyin avtomatik o'chadi (MongoDB TTL — baza o'zi, taxminan bir daqiqa ichida o'chiradi) */
-export const CHAT_MESSAGE_TTL_DAYS = 7;
+/** Xabarlar 30 kundan (1 oy) keyin avtomatik o'chadi (MongoDB TTL — baza o'zi, taxminan bir daqiqa ichida o'chiradi).
+ *  Bazadagi mavjud indeks muddati `ensureChatTtl()` bilan shu qiymatga keltiriladi. */
+export const CHAT_MESSAGE_TTL_DAYS = 30;
 ChatMessageSchema.index({ createdAt: 1 }, { expireAfterSeconds: CHAT_MESSAGE_TTL_DAYS * 86_400 });
 
 export interface IChatRead {
@@ -180,7 +181,7 @@ export const ChatTyping: Model<IChatTyping> = mongoose.models.ChatTyping || mong
 export const ChatMediaStat: Model<IChatMediaStat> = mongoose.models.ChatMediaStat || mongoose.model<IChatMediaStat>("ChatMediaStat", ChatMediaStatSchema);
 
 /**
- * Qaysi yangilik e'loni chatga post qilingan (xabarlar 7 kunda o'chadi, bu belgi esa qoladi —
+ * Qaysi yangilik e'loni chatga post qilingan (xabarlar CHAT_MESSAGE_TTL_DAYS kunda o'chadi, bu belgi esa qoladi —
  * e'lon qayta post qilinmaydi). Doimiy, kichik kolleksiya.
  */
 export interface IChatNewsPost {
@@ -191,4 +192,33 @@ const ChatNewsPostSchema = new Schema<IChatNewsPost>({
   newsId: { type: String, required: true, unique: true },
   at: { type: Date, required: true },
 });
+/**
+ * TTL indeksining muddati bazada qurilgan paytdagi qiymatda qoladi (mongoose mavjud indeksni o'zgartirmaydi).
+ * Jarayon boshida bir marta tekshiriladi: muddat CHAT_MESSAGE_TTL_DAYS dan farq qilsa — collMod bilan yangilanadi,
+ * u ruxsat etilmasa indeks qayta quriladi. Xabarlarning o'ziga tegmaydi.
+ */
+let ttlSync: Promise<void> | null = null;
+export function ensureChatTtl(): Promise<void> {
+  ttlSync ??= (async () => {
+    const coll = ChatMessage.collection;
+    const want = CHAT_MESSAGE_TTL_DAYS * 86_400;
+    const indexes = await coll.indexes().catch(() => []);
+    const idx = indexes.find((i) => i.key && Object.keys(i.key).length === 1 && i.key.createdAt === 1);
+    if (idx?.name && idx.expireAfterSeconds === want) return;
+    if (idx?.name) {
+      try {
+        await coll.db.command({ collMod: coll.collectionName, index: { name: idx.name, expireAfterSeconds: want } });
+        return;
+      } catch {
+        await coll.dropIndex(idx.name);
+      }
+    }
+    await coll.createIndex({ createdAt: 1 }, { expireAfterSeconds: want });
+  })().catch((err) => {
+    console.error("Chat TTL sync error:", err);
+    ttlSync = null;
+  });
+  return ttlSync;
+}
+
 export const ChatNewsPost: Model<IChatNewsPost> = mongoose.models.ChatNewsPost || mongoose.model<IChatNewsPost>("ChatNewsPost", ChatNewsPostSchema);

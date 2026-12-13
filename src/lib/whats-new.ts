@@ -29,6 +29,44 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-chat-month-2026-12-13",
+    date: "2026-12-13",
+    audience: "student",
+    badge: "Chat",
+    title: "Chat xabarlari endi 1 oy saqlanadi 💬",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🗓️",
+        title: "7 kun emas — 30 kun",
+        text: "Chatdagi xabarlar, rasmlar va ovozli xabarlar endi 1 oy (30 kun) saqlanadi, keyin avtomatik o'chadi. Avval ular 7 kunda o'chib ketardi.",
+      },
+      {
+        art: "emoji",
+        emoji: "⬆️",
+        title: "Xabarlar birin-ketin ochiladi",
+        text: "Suhbat ochilganda butun tarix birdaniga yuklanmaydi: oxirgi xabarlar pastdan tepaga birin-ketin paydo bo'ladi. Eskiroq xabarlarni ko'rish uchun tepaga aylantiring — ular ham qismma-qism yuklanadi.",
+      },
+    ],
+    cta: { label: "Chatni ochish", href: "/chat" },
+  },
+  {
+    id: "mentor-chat-month-2026-12-13",
+    date: "2026-12-13",
+    audience: "mentor",
+    badge: "Chat",
+    title: "Chat 1 oy saqlanadi, xabarlar qismma-qism ochiladi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🗓️",
+        title: "Saqlash muddati — 30 kun",
+        text: "Chat xabarlari (rasm va ovozli xabarlar bilan) endi 7 kun emas, 30 kun saqlanadi. Muddat bazada avtomatik yangilanadi; hozir bazada turgan xabarlar ham 30 kungacha qoladi. Suhbat ochilganda oxirgi 30 ta xabar birin-ketin paydo bo'ladi, eskilari tepaga aylantirganda 30 tadan yuklanadi.",
+      },
+    ],
+    cta: { label: "Chatni ochish", href: "/chat" },
+  },
+  {
     id: "mentor-ux-options-review-2026-12-13",
     date: "2026-12-13",
     audience: "mentor",

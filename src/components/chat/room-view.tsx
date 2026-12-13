@@ -82,6 +82,12 @@ const POLL_HIDDEN_MS = 10_000;
 const TYPING_PING_MS = 3000;
 const VOICE_MAX_S = 120;
 const PAGE = 30;
+/** Paketdagi xabarlarning paydo bo'lish navbati: eng yangisi (pastdagisi) birinchi; 16 tadan keyingilari bir vaqtda */
+function staggerOf(list: ChatMessageItem[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  list.forEach((m, i) => (out[m.id] = Math.min(list.length - 1 - i, 16)));
+  return out;
+}
 const IMAGE_MAX_SIDE = 1600;
 const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🔥"];
 
@@ -282,6 +288,9 @@ export function RoomView({
   const since = useRef<number>(0);
   const stick = useRef(true);
   const olderBusy = useRef(false);
+  /** Paketda kelgan xabarlar birin-ketin paydo bo'ladi: id → navbatdagi o'rni (pastdagisi birinchi) */
+  const [stagger, setStagger] = useState<Record<string, number>>({});
+  const [olderLoading, setOlderLoading] = useState(false);
   const lastPing = useRef(0);
   const kick = useRef<() => void>(() => {});
   const recorder = useRef<{ mr: MediaRecorder; chunks: Blob[]; start: number; timer: ReturnType<typeof setInterval> | undefined; cancel: boolean } | null>(null);
@@ -318,6 +327,7 @@ export function RoomView({
         });
         const first = lastId.current === null;
         if (first && d.messages.length < PAGE) setHasMore(false);
+        if (first) setStagger((prev) => ({ ...prev, ...staggerOf(d.messages) }));
         if (d.messages.length || d.changed.length) {
           if (d.messages.length) lastId.current = d.messages[d.messages.length - 1].id;
           const changed = new Map(d.changed.map((m) => [m.id, m]));
@@ -403,12 +413,15 @@ export function RoomView({
     const first = messages?.[0]?.id;
     if (!first || olderBusy.current || !hasMore) return;
     olderBusy.current = true;
+    setOlderLoading(true);
     const el = listRef.current;
     const prevH = el?.scrollHeight ?? 0;
     const d = await getJson<MsgRes>(`/api/chat/messages?room=${room.id}&before=${first}`);
     olderBusy.current = false;
+    setOlderLoading(false);
     if (!d) return;
     if (d.messages.length < PAGE) setHasMore(false);
+    setStagger((prev) => ({ ...prev, ...staggerOf(d.messages) }));
     setMessages((prev) => [...d.messages.filter((m) => !m.deleted), ...(prev ?? [])]);
     // Ko'rib turgan joy siljimasin
     requestAnimationFrame(() => {
@@ -873,7 +886,18 @@ export function RoomView({
         }}
         className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain chat-wallpaper px-3 py-3"
       >
-        {messages && hasMore && messages.length >= PAGE && <p className="mb-2 text-center text-[11px] text-slate-400">Oldingi xabarlar uchun tepaga aylantiring</p>}
+        {messages && hasMore && messages.length >= PAGE && (
+          <p className="mb-2 flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-400">
+            {olderLoading ? (
+              <>
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-transparent dark:border-slate-600 dark:border-t-transparent" />
+                Oldingi xabarlar yuklanmoqda…
+              </>
+            ) : (
+              "Oldingi xabarlar uchun tepaga aylantiring"
+            )}
+          </p>
+        )}
         {messages === null && (
           <div className="space-y-3 py-2">
             {[40, 64, 52, 30].map((w, i) => (
@@ -896,8 +920,9 @@ export function RoomView({
           const mine = m.senderId === me;
           const firstOfRun = newDay || !prev || prev.senderId !== m.senderId;
           const lastOfRun = !next || next.senderId !== m.senderId || !sameChatDay(next.at, m.at);
+          const order = stagger[m.id];
           return (
-            <div key={m.id}>
+            <div key={m.id} className={order === undefined ? undefined : "chat-msg-in"} style={order === undefined ? undefined : { animationDelay: `${order * 35}ms` }}>
               {newDay && (
                 <p className="my-3 text-center">
                   <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-500 shadow-sm dark:bg-slate-800/80">{chatDayLabel(m.at)}</span>

@@ -8,7 +8,7 @@ import { awardQuizPlaces } from "@/lib/quiz-places";
 import { recoverLostCoins } from "@/lib/coin-recovery";
 import { rollForwardLessons } from "@/lib/lesson-plan";
 import { deleteObjectsOlderThan } from "@/lib/storage/r2";
-import { CHAT_MESSAGE_TTL_DAYS } from "@/lib/db/models/chat.model";
+import { CHAT_MESSAGE_TTL_DAYS, ensureChatTtl } from "@/lib/db/models/chat.model";
 
 // Vercel Cron kuniga bir marta chaqiradi (vercel.json). Vercel so'rovga
 // `Authorization: Bearer <CRON_SECRET>` sarlavhasini o'zi qo'shadi.
@@ -57,7 +57,8 @@ export async function GET(req: NextRequest) {
       console.error("Lesson roll-forward error:", error);
       return null;
     });
-    // Chat ovozli xabarlari va rasmlari: xabarlarning o'zi 7 kunda bazadan o'chadi (TTL), fayllari shu yerda
+    // Chat ovozli xabarlari va rasmlari: xabarlarning o'zi CHAT_MESSAGE_TTL_DAYS (30) kunda bazadan o'chadi (TTL), fayllari shu yerda
+    await ensureChatTtl();
     const chatCutoff = new Date(Date.now() - CHAT_MESSAGE_TTL_DAYS * 86_400_000);
     const chatVoiceDeleted = await Promise.all([deleteObjectsOlderThan("chat/voice/", chatCutoff), deleteObjectsOlderThan("chat/img/", chatCutoff)])
       .then(([a, b]) => a + b)

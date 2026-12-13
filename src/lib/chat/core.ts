@@ -4,7 +4,7 @@ import { cleanStyle, isPremium, nameStyleOf, type NameStyle, type PremiumStyle }
 import { cleanLook, gameLook, type GameLook } from "@/lib/character/catalog";
 import mongoose from "mongoose";
 import { connectToDatabase } from "@/lib/db/connect";
-import { CHAT_MESSAGE_TTL_DAYS, ChatMediaStat, ChatMessage, ChatRead, ChatRoom, ChatTyping, type IChatRoom } from "@/lib/db/models/chat.model";
+import { CHAT_MESSAGE_TTL_DAYS, ChatMediaStat, ensureChatTtl, ChatMessage, ChatRead, ChatRoom, ChatTyping, type IChatRoom } from "@/lib/db/models/chat.model";
 import { Group } from "@/lib/db/models/group.model";
 import { User } from "@/lib/db/models/user.model";
 import { groupShortName } from "@/lib/group-name";
@@ -225,7 +225,7 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
   const typingOf = new Map<string, string[]>();
   for (const t of typers) typingOf.set(String(t.roomId), [...(typingOf.get(String(t.roomId)) ?? []), t.name]);
 
-  // 7 kundan eski oxirgi xabar allaqachon o'chgan — ro'yxatda ko'rsatilmaydi
+  // Saqlash muddatidan (CHAT_MESSAGE_TTL_DAYS) eski oxirgi xabar allaqachon o'chgan — ro'yxatda ko'rsatilmaydi
   const alive = (at?: Date | null) => Boolean(at) && Date.now() - new Date(at!).getTime() < CHAT_MESSAGE_TTL_DAYS * 86_400_000;
   return rooms.map((r) => {
     let title = "";
@@ -484,6 +484,7 @@ async function hideDeletedQuotes(items: ChatMessageItem[]): Promise<ChatMessageI
 }
 
 export async function loadMessages(roomId: Id, opts: { after?: string | null; before?: string | null; limit?: number; minId?: mongoose.Types.ObjectId | null }): Promise<ChatMessageItem[]> {
+  void ensureChatTtl();
   return withSenders(await hideDeletedQuotes(await loadMessagesRaw(roomId, opts)));
 }
 
