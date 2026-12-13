@@ -128,7 +128,11 @@ export interface IChatRead {
   muted?: boolean;
   /** «O'zimdan o'chirish»: shu vaqtgacha bo'lgan xabarlar bu foydalanuvchiga ko'rinmaydi (shaxsiy suhbat yangi xabar kelguncha ro'yxatdan yashiriladi) */
   clearedAt?: Date | null;
+  /** Ro'yxat tepasiga mahkamlangan vaqt (null — mahkamlanmagan); bir foydalanuvchida ko'pi bilan CHAT_PIN_LIMIT ta */
+  pinnedAt?: Date | null;
 }
+/** Ro'yxat tepasiga mahkamlash mumkin bo'lgan suhbatlar soni */
+export const CHAT_PIN_LIMIT = 5;
 
 const ChatReadSchema = new Schema<IChatRead>({
   userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
@@ -138,6 +142,7 @@ const ChatReadSchema = new Schema<IChatRead>({
   notifiedAt: { type: Date, default: null },
   muted: { type: Boolean, default: false },
   clearedAt: { type: Date, default: null },
+  pinnedAt: { type: Date, default: null },
 });
 ChatReadSchema.index({ userId: 1, roomId: 1 }, { unique: true });
 // "Kim o'qidi" — suhbat bo'yicha

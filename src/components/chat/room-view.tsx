@@ -8,6 +8,7 @@ import {
   BellOff,
   Check,
   CheckCheck,
+  ChevronDown,
   Copy,
   Crown,
   Eye,
@@ -69,7 +70,7 @@ import { AnimatedEmoji, AnimatedSticker } from "./animated-sticker";
 import { ChatGif } from "./chat-gif";
 import { NewsPost } from "./news-post";
 import { PremiumName } from "@/components/premium/premium-name";
-import { OnlineDot, RoomAvatar, RoomTitle, chatDayLabel, sameChatDay, uploadRoomAvatar, useNow } from "./chat-ui";
+import { OnlineDot, RoomAvatar, RoomTitle, chatDayLabel, readDraft, sameChatDay, saveDraft, uploadRoomAvatar, useNow } from "./chat-ui";
 import { DeleteChatModal, RoomMenu, RoomPeopleModal, presenceLine, roomMenuItems, type RoomPresenceInfo } from "./room-extras";
 import { Initials, PeoplePicker } from "./people-picker";
 
@@ -230,6 +231,7 @@ export function RoomView({
   onBack,
   onChanged,
   onLeft,
+  unreadAtOpen,
 }: {
   room: ChatRoomItem;
   me: string;
@@ -238,14 +240,27 @@ export function RoomView({
   onBack: () => void;
   onChanged: () => void;
   onLeft: () => void;
+  /** Ochilgan paytdagi o'qilmaganlar (ro'yxatda 0 ga tushirilgan bo'lsa ham) — «Yangi xabarlar» chizig'i uchun */
+  unreadAtOpen?: number;
 }) {
   const { toast } = useToast();
   const [messages, setMessages] = useState<ChatMessageItem[] | null>(null);
   const [meta, setMeta] = useState<Pick<MsgRes, "canWrite" | "mutedUntil" | "kind" | "ownerId"> | null>(null);
   const [readers, setReaders] = useState<ChatReader[]>([]);
   const [typing, setTypingList] = useState<string[]>([]);
-  const [text, setText] = useState("");
+  // Yozilgan, lekin yuborilmagan matn (qoralama) suhbatga qaytganda tiklanadi
+  const [text, setText] = useState(() => (room.watching ? "" : readDraft(room.id)));
   const [sending, setSending] = useState(false);
+  /** Tahrirlash boshlanganda qoralama shu yerda kutadi, tugagach qaytadi */
+  const [draftBeforeEdit, setDraftBeforeEdit] = useState("");
+  /** Ochilganda o'qilmagan xabarlar soni va ulardan birinchisi («Yangi xabarlar» chizig'i) */
+  const [unreadStart] = useState(() => (room.watching ? 0 : (unreadAtOpen ?? room.unread)));
+  const [firstUnread, setFirstUnread] = useState<string | null>(null);
+  /** Pastdan uzoqlashganda: «pastga» tugmasi va shu orada kelgan yangi xabarlar soni */
+  const [away, setAway] = useState(false);
+  const [below, setBelow] = useState(0);
+  // Ro'yxat menyusidan ovozsiz qilinsa, ochiq suhbat sarlavhasidagi qo'ng'iroqcha ham mos bo'lsin
+  const [mutedProp, setMutedProp] = useState(room.muted);
   const [reply, setReply] = useState<ChatMessageItem | null>(null);
   /** Tahrirlanayotgan o'z xabari (matn maydonida uning matni) */
   const [editing, setEditing] = useState<ChatMessageItem | null>(null);
@@ -274,6 +289,10 @@ export function RoomView({
   const [rec, setRec] = useState<{ seconds: number } | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [muted, setMuted] = useState(room.muted);
+  if (room.muted !== mutedProp) {
+    setMutedProp(room.muted);
+    setMuted(room.muted);
+  }
   // Guruh rasmi (yuklangandan keyin ro'yxat yangilanguncha ham darhol ko'rinsin)
   const [avatar, setAvatar] = useState<string | null>(room.avatar);
   // @belgilash: tanlanganlar va hozir yozilayotgan "@..." bo'lagi
@@ -328,6 +347,22 @@ export function RoomView({
         const first = lastId.current === null;
         if (first && d.messages.length < PAGE) setHasMore(false);
         if (first) setStagger((prev) => ({ ...prev, ...staggerOf(d.messages) }));
+        // Birinchi o'qilmagan xabar: oxiridan boshqalarning xabarlari sanaladi (yuklanganidan ko'p bo'lsa — eng birinchisi)
+        let unreadAnchor: string | null = null;
+        if (first && unreadStart > 0) {
+          let left = unreadStart;
+          for (let i = d.messages.length - 1; i >= 0 && left > 0; i--) {
+            const m = d.messages[i];
+            if (m.senderId === me || m.deleted) continue;
+            unreadAnchor = m.id;
+            left--;
+          }
+          if (unreadAnchor) setFirstUnread(unreadAnchor);
+        }
+        if (!first && !stick.current) {
+          const fresh = d.messages.filter((m) => m.senderId !== me && !m.deleted).length;
+          if (fresh) setBelow((n) => n + fresh);
+        }
         if (d.messages.length || d.changed.length) {
           if (d.messages.length) lastId.current = d.messages[d.messages.length - 1].id;
           const changed = new Map(d.changed.map((m) => [m.id, m]));
@@ -337,7 +372,19 @@ export function RoomView({
             const seen = new Set(base.map((m) => m.id));
             return [...base, ...d.messages.filter((m) => !seen.has(m.id) && !m.deleted)];
           });
-          if (d.messages.length && (stick.current || first)) scrollDown();
+          if (unreadAnchor) {
+            // O'qilmaganlar ko'p bo'lsa — «Yangi xabarlar» chizig'i ekran tepasida; oz bo'lsa — baribir pastga yetib boradi
+            requestAnimationFrame(() => {
+              const el = listRef.current;
+              const line = document.getElementById(`unread-${room.id}`);
+              if (el && line) {
+                el.scrollTop = Math.max(0, line.offsetTop - 12);
+                // Joy o'zgarmasa scroll hodisasi kelmaydi — «pastga» tugmasi shu yerda ko'rsatiladi
+                stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+                setAway(el.scrollHeight - el.scrollTop - el.clientHeight > 320);
+              } else scrollDown();
+            });
+          } else if (d.messages.length && (stick.current || first)) scrollDown();
         } else setMessages((prev) => prev ?? []);
       }
       timer = setTimeout(() => void tick(), document.visibilityState === "visible" ? POLL_MS : POLL_HIDDEN_MS);
@@ -352,7 +399,19 @@ export function RoomView({
       ctrl?.abort();
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [room.id]);
+  }, [room.id, me, unreadStart]);
+
+  // Qoralama saqlanadi (tahrirlash paytida emas — u boshqa xabarning matni)
+  useEffect(() => {
+    if (!editing && !room.watching) saveDraft(room.id, text);
+  }, [text, editing, room.id, room.watching]);
+
+  // Qoralama bilan ochilganda maydon balandligi matnga mos bo'lsin
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el || !el.value) return;
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+  }, []);
 
   // Chiqib ketganda: "yozmoqda" o'chadi, yozilayotgan ovoz bekor qilinadi
   useEffect(
@@ -438,6 +497,7 @@ export function RoomView({
 
   const startEdit = (m: ChatMessageItem) => {
     setReply(null);
+    if (!editing) setDraftBeforeEdit(text);
     setEditing(m);
     setText(m.text);
     setMq(null);
@@ -460,7 +520,7 @@ export function RoomView({
 
   const cancelEdit = () => {
     setEditing(null);
-    setText("");
+    setText(draftBeforeEdit);
     requestAnimationFrame(fitInput);
   };
 
@@ -471,7 +531,7 @@ export function RoomView({
     if (!r.success) return toast.error(r.error);
     setMessages((prev) => (prev ?? []).map((x) => (x.id === r.data.id ? r.data : x.replyTo?.id === r.data.id ? { ...x, replyTo: { ...x.replyTo, text: r.data.text.slice(0, 120) } } : x)));
     setEditing(null);
-    setText("");
+    setText(draftBeforeEdit);
     lastPing.current = 0;
     requestAnimationFrame(fitInput);
     onChanged();
@@ -876,15 +936,18 @@ export function RoomView({
         />
       </header>
 
-      <div
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <div
         ref={listRef}
         onScroll={(e) => {
           const el = e.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+          setAway(el.scrollHeight - el.scrollTop - el.clientHeight > 320);
+          if (stick.current) setBelow(0);
           if (el.scrollTop < 80) void loadOlder();
           if (menu) setMenu(null);
         }}
-        className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain chat-wallpaper px-3 py-3"
+        className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain chat-wallpaper px-3 py-3"
       >
         {messages && hasMore && messages.length >= PAGE && (
           <p className="mb-2 flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-400">
@@ -923,6 +986,13 @@ export function RoomView({
           const order = stagger[m.id];
           return (
             <div key={m.id} className={order === undefined ? undefined : "chat-msg-in"} style={order === undefined ? undefined : { animationDelay: `${order * 35}ms` }}>
+              {m.id === firstUnread && (
+                <div id={`unread-${room.id}`} role="separator" className="my-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-teal-700 dark:text-teal-300">
+                  <span className="h-px flex-1 bg-teal-300/70 dark:bg-teal-500/40" />
+                  Yangi xabarlar
+                  <span className="h-px flex-1 bg-teal-300/70 dark:bg-teal-500/40" />
+                </div>
+              )}
               {newDay && (
                 <p className="my-3 text-center">
                   <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-500 shadow-sm dark:bg-slate-800/80">{chatDayLabel(m.at)}</span>
@@ -950,6 +1020,27 @@ export function RoomView({
             </span>
             {room.kind !== "dm" && <span>{typing.join(", ")} yozmoqda</span>}
           </div>
+        )}
+        </div>
+        {/* Tepaga aylantirilganda: pastga tushish va shu orada kelgan yangi xabarlar soni */}
+        {away && (
+          <button
+            type="button"
+            onClick={() => {
+              const el = listRef.current;
+              el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+              setBelow(0);
+            }}
+            aria-label={below ? `Pastga: ${below} ta yangi xabar` : "Pastga tushish"}
+            className="live-pop absolute bottom-3 right-3 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-lg transition-transform hover:-translate-y-0.5 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <ChevronDown className="h-5 w-5" />
+            {below > 0 && (
+              <span className="absolute -top-1.5 left-1/2 min-w-5 -translate-x-1/2 rounded-full bg-teal-600 px-1.5 text-center text-[11px] font-bold leading-5 text-white">
+                {below > 99 ? "99+" : below}
+              </span>
+            )}
+          </button>
         )}
       </div>
 

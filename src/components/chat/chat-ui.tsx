@@ -148,3 +148,23 @@ export async function uploadRoomAvatar(roomId: string, file: File | null): Promi
     return { ok: false, error: "Internet aloqasini tekshiring" };
   }
 }
+
+// ---- Qoralama: yozib, yubormay chiqib ketilgan matn shu brauzerda suhbat bo'yicha saqlanadi ----
+const DRAFT_PREFIX = "itxiva:chat-draft:";
+
+export function readDraft(roomId: string): string {
+  try {
+    return typeof window === "undefined" ? "" : (window.localStorage.getItem(DRAFT_PREFIX + roomId) ?? "");
+  } catch {
+    return "";
+  }
+}
+
+export function saveDraft(roomId: string, text: string) {
+  try {
+    if (text.trim()) window.localStorage.setItem(DRAFT_PREFIX + roomId, text.slice(0, 2000));
+    else window.localStorage.removeItem(DRAFT_PREFIX + roomId);
+  } catch {
+    // xotira to'la yoki yopiq — qoralama shunchaki saqlanmaydi
+  }
+}

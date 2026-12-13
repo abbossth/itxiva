@@ -14,7 +14,7 @@ import { AuditLog } from "@/lib/db/models/audit-log.model";
 import { getCurrentUser, requireMentor } from "@/lib/auth/guards";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { groupShortName } from "@/lib/group-name";
-import { canRead, canWrite, toItem, withSenders, dmKeyOf, isGroupAdmin, setRoomMuted, MAX_CUSTOM_MEMBERS, MAX_OWNED_GROUPS, MESSAGE_MAX, postChatMessage, previewOf, type ChatMessageItem, type ChatViewer } from "@/lib/chat/core";
+import { canRead, canWrite, toItem, withSenders, dmKeyOf, isGroupAdmin, setRoomMuted, setRoomPinned, markRoomRead, MAX_CUSTOM_MEMBERS, MAX_OWNED_GROUPS, MESSAGE_MAX, postChatMessage, previewOf, type ChatMessageItem, type ChatViewer } from "@/lib/chat/core";
 import { notifyMentors } from "@/lib/notifications/notify";
 import { isSticker } from "@/lib/chat/stickers";
 import { gifOf, isGif, isPremiumSticker } from "@/lib/chat/media-catalog";
@@ -598,6 +598,39 @@ export async function setChatRoomMuteAction(roomId: string, muted: boolean): Pro
     return { success: true, data: { muted: muted === true } };
   } catch (err) {
     return errorOf(err, "O'zgartirib bo'lmadi");
+  }
+}
+
+/** Suhbatni ro'yxat tepasiga mahkamlash / olib tashlash (faqat o'zida) */
+export async function setChatRoomPinAction(roomId: string, pinned: boolean): Promise<Result<{ pinned: boolean }>> {
+  try {
+    const v = await viewer();
+    if (!v) return fail("Tizimga kiring");
+    if (!validId(roomId)) return fail("Suhbat topilmadi");
+    await connectToDatabase();
+    const room = await ChatRoom.findById(roomId).lean();
+    if (!room || !canRead(room, v)) return fail("Suhbat topilmadi");
+    const r = await setRoomPinned(room._id, v.userId, pinned === true);
+    if (!r.ok) return fail(r.error);
+    return { success: true, data: { pinned: pinned === true } };
+  } catch (err) {
+    return errorOf(err, "O'zgartirib bo'lmadi");
+  }
+}
+
+/** Suhbatdagi hamma xabarni o'qilgan deb belgilash */
+export async function markChatRoomReadAction(roomId: string): Promise<Result<{ read: boolean }>> {
+  try {
+    const v = await viewer();
+    if (!v) return fail("Tizimga kiring");
+    if (!validId(roomId)) return fail("Suhbat topilmadi");
+    await connectToDatabase();
+    const room = await ChatRoom.findById(roomId).lean();
+    if (!room || !canRead(room, v)) return fail("Suhbat topilmadi");
+    await markRoomRead(room._id, v.userId);
+    return { success: true, data: { read: true } };
+  } catch (err) {
+    return errorOf(err, "Belgilab bo'lmadi");
   }
 }
 

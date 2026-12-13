@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Eraser, LogOut, MoreVertical, Settings, Trash2, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
@@ -26,7 +26,86 @@ export function presenceLine(room: Pick<ChatRoomItem, "kind">, p: RoomPresenceIn
   return { text: p.online > 0 ? `${people} · ${p.online} onlayn` : people, online: false };
 }
 
-type MenuItem = { id: string; label: string; icon: React.ReactNode; danger?: boolean; onClick: () => void };
+export type MenuItem = { id: string; label: string; icon: React.ReactNode; danger?: boolean; onClick: () => void };
+
+/**
+ * Sichqonchaning o'ng tugmasi (telefonda — uzoq bosish) bilan ochiladigan menyu: bosilgan joyda chiqadi,
+ * ekrandan chiqib ketmaydi; Esc, tashqariga bosish yoki aylantirish yopadi; ↑/↓ bilan yuriladi.
+ */
+export function ContextMenu({ x, y, items, title, onClose }: { x: number; y: number; items: MenuItem[]; title?: string; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onClose);
+    window.addEventListener("blur", onClose);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onClose);
+      window.removeEventListener("blur", onClose);
+    };
+  }, [onClose]);
+  // Ekran chetidan chiqmasin: o'lchami ma'lum bo'lgach (chizishdan oldin) joyi tuzatiladi; birinchi band fokusda
+  const place = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (!el) return;
+      el.style.left = `${Math.max(8, Math.min(x, window.innerWidth - el.offsetWidth - 8))}px`;
+      el.style.top = `${Math.max(8, Math.min(y, window.innerHeight - el.offsetHeight - 8))}px`;
+      el.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus({ preventScroll: true });
+    },
+    [x, y]
+  );
+  const move = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const list = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("[role=menuitem]")];
+    const i = list.indexOf(document.activeElement as HTMLButtonElement);
+    list[(i + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length]?.focus();
+  };
+  if (items.length === 0) return null;
+  return (
+    <>
+      <div
+        className="fixed inset-0 z-[60]"
+        onPointerDown={onClose}
+        onWheel={onClose}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          onClose();
+        }}
+      />
+      <div
+        ref={place}
+        role="menu"
+        aria-label={title ?? "Menyu"}
+        onKeyDown={move}
+        style={{ left: x, top: y }}
+        className="fixed z-[61] w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-xl backdrop-blur-md animate-in fade-in zoom-in-95 dark:border-slate-700 dark:bg-slate-900/95"
+      >
+        {title && <p className="truncate px-3 pb-1 pt-1.5 text-xs font-bold text-slate-400">{title}</p>}
+        {items.map((it) => (
+          <button
+            key={it.id}
+            role="menuitem"
+            type="button"
+            onClick={() => {
+              onClose();
+              it.onClick();
+            }}
+            className={cn(
+              "flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold outline-none transition-colors",
+              it.danger
+                ? "text-rose-600 hover:bg-rose-50 focus-visible:bg-rose-50 dark:hover:bg-rose-500/10 dark:focus-visible:bg-rose-500/10"
+                : "text-slate-700 hover:bg-slate-100 focus-visible:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 dark:focus-visible:bg-slate-800"
+            )}
+          >
+            <span className="shrink-0 [&>svg]:h-[18px] [&>svg]:w-[18px]">{it.icon}</span>
+            {it.label}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
 
 export function RoomMenu({ items }: { items: MenuItem[] }) {
   const [open, setOpen] = useState(false);

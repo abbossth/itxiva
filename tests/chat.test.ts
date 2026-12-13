@@ -449,3 +449,52 @@ describe("chat: tahrirlash va 'yozmoqda'", () => {
     expect((await core.listRooms(v(vali), { typing: true })).find((r) => r.id === dm.data.roomId)?.typing).toEqual([]);
   });
 });
+
+describe("chat: ro'yxat menyusi — mahkamlash va o'qilgan deb belgilash", () => {
+  it("mahkamlangan suhbat pinnedAt bilan keladi, faqat o'zida; 5 tadan ortig'i rad etiladi", async () => {
+    const { ali, vali, v } = await seed();
+    const [general, group] = await core.listRooms(v(ali));
+    as(ali);
+    expect((await chat.setChatRoomPinAction(group.id, true)).success).toBe(true);
+    const mine = await core.listRooms(v(ali));
+    expect(mine.find((r) => r.id === group.id)?.pinnedAt).toBeTruthy();
+    expect(mine.find((r) => r.id === general.id)?.pinnedAt).toBeNull();
+    // Valining ro'yxatida mahkamlanmagan
+    expect((await core.listRooms(v(vali))).find((r) => r.id === group.id)?.pinnedAt).toBeNull();
+    // Qayta mahkamlash — xato emas; olib tashlash
+    expect((await chat.setChatRoomPinAction(group.id, true)).success).toBe(true);
+    expect((await chat.setChatRoomPinAction(group.id, false)).success).toBe(true);
+    expect((await core.listRooms(v(ali))).find((r) => r.id === group.id)?.pinnedAt).toBeNull();
+
+    // Chegara: 5 ta
+    const people = await User.create([1, 2, 3, 4, 5].map((i) => ({ login: `p${i}`, fullName: `Odam ${i}`, role: "student" as const, passwordHash: "x" })));
+    const dms: string[] = [];
+    for (const p of people) {
+      const r = await chat.openDirectChatAction(String(p._id));
+      if (!r.success) throw new Error(r.error);
+      dms.push(r.data.roomId);
+    }
+    for (const id of dms) expect((await chat.setChatRoomPinAction(id, true)).success).toBe(true);
+    expect(await chat.setChatRoomPinAction(general.id, true)).toMatchObject({ success: false });
+  });
+
+  it("begona suhbatni mahkamlab ham, o'qilgan deb belgilab ham bo'lmaydi", async () => {
+    const { ali, guli, v } = await seed();
+    const g82 = (await core.listRooms(v(ali)))[1];
+    as(guli);
+    expect(await chat.setChatRoomPinAction(g82.id, true)).toMatchObject({ success: false });
+    expect(await chat.markChatRoomReadAction(g82.id)).toMatchObject({ success: false });
+  });
+
+  it("o'qilgan deb belgilash o'qilmaganlarni nolga tushiradi", async () => {
+    const { ali, vali, v } = await seed();
+    const general = (await core.listRooms(v(ali)))[0];
+    as(ali);
+    await chat.sendChatMessageAction(general.id, "Bir");
+    await chat.sendChatMessageAction(general.id, "Ikki");
+    expect((await core.listRooms(v(vali)))[0].unread).toBe(2);
+    as(vali);
+    expect((await chat.markChatRoomReadAction(general.id)).success).toBe(true);
+    expect((await core.listRooms(v(vali)))[0].unread).toBe(0);
+  });
+});

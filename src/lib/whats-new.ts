@@ -29,6 +29,50 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-chat-menu-2026-12-14",
+    date: "2026-12-14",
+    audience: "student",
+    badge: "Chat",
+    title: "Chatda yangi qulayliklar 📌",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🖱️",
+        title: "Suhbat menyusi",
+        text: "Ro'yxatdagi suhbat ustida sichqonchaning o'ng tugmasini bosing (telefonda — barmoqni bosib turing). Menyudan suhbatni ochish, o'qilgan deb belgilash, tepaga mahkamlash, ovozsiz qilish, tarixni tozalash yoki o'chirish mumkin.",
+      },
+      {
+        art: "emoji",
+        emoji: "📌",
+        title: "Muhim suhbatlar tepada",
+        text: "5 tagacha suhbatni ro'yxat tepasiga mahkamlang — ular doim birinchi turadi. Mahkamlash faqat sizning ro'yxatingizga ta'sir qiladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "✍️",
+        title: "Qoralama, «Yangi xabarlar» va «pastga» tugmasi",
+        text: "Yozib, yubormay chiqib ketgan matningiz saqlanib qoladi va ro'yxatda «Qoralama» bo'lib ko'rinadi. Suhbat ochilganda o'qilmagan xabarlar «Yangi xabarlar» chizig'idan boshlanadi. Tepaga aylantirsangiz, o'ng pastda «pastga» tugmasi va shu orada kelgan xabarlar soni chiqadi.",
+      },
+    ],
+    cta: { label: "Chatni ochish", href: "/chat" },
+  },
+  {
+    id: "mentor-chat-menu-2026-12-14",
+    date: "2026-12-14",
+    audience: "mentor",
+    badge: "Chat",
+    title: "Chat: o'ng tugma menyusi, mahkamlash va qoralama",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🖱️",
+        title: "Suhbat ustida o'ng tugma",
+        text: "Ro'yxatdagi suhbat ustida o'ng tugma (telefonda — bosib turish) menyu ochadi: ochish, o'qilgan deb belgilash, tepaga mahkamlash (5 tagacha), ovozsiz qilish, tarixni tozalash va o'chirish. Kuzatuvdagi suhbatlarda faqat «Ochish» bor. Qo'shimcha: yuborilmagan matn qoralama bo'lib saqlanadi, o'qilmaganlar «Yangi xabarlar» chizig'i bilan ajratiladi, tepaga aylantirilganda «pastga» tugmasi yangi xabarlar sonini ko'rsatadi.",
+      },
+    ],
+    cta: { label: "Chatni ochish", href: "/chat" },
+  },
+  {
     id: "student-chat-month-2026-12-13",
     date: "2026-12-13",
     audience: "student",

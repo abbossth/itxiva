@@ -2,15 +2,16 @@
 
 import { setChatUnread } from "@/lib/chat/unread-store";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Bell, BellOff, MessageCirclePlus, MessagesSquare, Search, Shield, SquarePen, UsersRound } from "lucide-react";
+import { Bell, BellOff, CheckCheck, Eraser, LogOut, MessageCirclePlus, MessageSquare, MessagesSquare, Pin, PinOff, Search, Shield, SquarePen, Trash2, UsersRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
-import { createChatGroupAction, openDirectChatAction, type ChatPerson } from "@/actions/chat.actions";
+import { createChatGroupAction, markChatRoomReadAction, openDirectChatAction, setChatRoomMuteAction, setChatRoomPinAction, type ChatPerson } from "@/actions/chat.actions";
 import type { ChatRoomItem } from "@/lib/chat/core";
 import { PeoplePicker } from "./people-picker";
-import { OnlineDot, RoomAvatar, RoomTitle, chatListTime, isOnlineNow, useNow } from "./chat-ui";
+import { OnlineDot, RoomAvatar, RoomTitle, chatListTime, isOnlineNow, readDraft, useNow } from "./chat-ui";
+import { ContextMenu, DeleteChatModal, type MenuItem } from "./room-extras";
 import { RoomView, getJson } from "./room-view";
 import { enablePush } from "@/lib/push-client";
 
@@ -77,6 +78,15 @@ export function ChatApp({
   const [query, setQuery] = useState("");
   const [perm, askPerm] = useNotifyPermission();
   const now = useNow();
+  /** O'ng tugma / uzoq bosish menyusi (bandlari ochilgan paytda tuziladi) */
+  const [ctx, setCtx] = useState<{ room: ChatRoomItem; x: number; y: number; items: MenuItem[] } | null>(null);
+  const closeCtx = useCallback(() => setCtx(null), []);
+  const [removing, setRemoving] = useState<{ room: ChatRoomItem; mode: "clear" | "remove" } | null>(null);
+  /** Ochilgan paytdagi o'qilmaganlar soni («Yangi xabarlar» chizig'i uchun; ro'yxatda darhol 0 bo'ladi) */
+  const [opened, setOpened] = useState<{ id: string; unread: number } | null>(null);
+  /** Tarix ro'yxatdan tozalanganda ochiq suhbat qayta yuklansin */
+  const [roomEpoch, setRoomEpoch] = useState(0);
+  const press = useRef<{ timer: ReturnType<typeof setTimeout> | undefined; fired: boolean }>({ timer: undefined, fired: false });
 
   // Tab almashganda oldingi (sekin) so'rov javobi yangi ro'yxatni bosib ketmasin — faqat oxirgisi qo'llanadi
   const roomsSeq = useRef(0);
@@ -123,7 +133,14 @@ export function ChatApp({
   const inFilter = (r: ChatRoomItem, f: ChatFilter) => f === "all" || f === "watch" || (f === "dm" ? r.kind === "dm" : r.kind !== "dm");
   const list = visible
     .filter((r) => inFilter(r, filter))
-    .sort((a, b) => Number(b.kind === "general") - Number(a.kind === "general") || (b.lastAt ?? "").localeCompare(a.lastAt ?? ""));
+    .sort(
+      (a, b) =>
+        // Mahkamlanganlar eng tepada (birinchi mahkamlangani birinchi), keyin umumiy chat, keyin oxirgi xabar bo'yicha
+        Number(Boolean(b.pinnedAt)) - Number(Boolean(a.pinnedAt)) ||
+        (a.pinnedAt ?? "").localeCompare(b.pinnedAt ?? "") ||
+        Number(b.kind === "general") - Number(a.kind === "general") ||
+        (b.lastAt ?? "").localeCompare(a.lastAt ?? "")
+    );
   const unreadIn = (f: ChatFilter) => (rooms ?? []).filter((r) => inFilter(r, f) && !r.muted).reduce((n, r) => n + r.unread, 0);
   const chooseFilter = (f: ChatFilter) => {
     const watchChange = (f === "watch") !== (filter === "watch");
@@ -143,6 +160,63 @@ export function ChatApp({
     setActive(r.data.roomId);
     void loadRooms();
   };
+
+  const openRoom = (r: ChatRoomItem) => {
+    setActive(r.id);
+    setOpened({ id: r.id, unread: r.unread });
+    // Ochilgan suhbat o'qilgan bo'ladi — ro'yxatdagi va menyudagi son darhol kamayadi
+    if (r.unread > 0 && filter !== "watch") {
+      const next = (rooms ?? []).map((x) => (x.id === r.id ? { ...x, unread: 0 } : x));
+      setRooms(next);
+      setChatUnread(next.reduce((n, x) => n + (x.muted ? 0 : x.unread), 0));
+    }
+  };
+
+  /** Ro'yxatdagi bitta suhbatni darhol o'zgartirib, server javobidan keyin ro'yxatni yangilaydi (xatoda — qaytaradi) */
+  const patchRoom = async (id: string, patch: Partial<ChatRoomItem>, call: () => Promise<{ success: boolean; error?: string }>) => {
+    const next = (rooms ?? []).map((x) => (x.id === id ? { ...x, ...patch } : x));
+    setRooms(next);
+    if (tab !== "watch") setChatUnread(next.reduce((n, x) => n + (x.muted ? 0 : x.unread), 0));
+    const r = await call();
+    if (!r.success) toast.error(r.error ?? "Xato");
+    void loadRooms();
+  };
+
+  const ctxItems = (r: ChatRoomItem): MenuItem[] => {
+    const items: MenuItem[] = [{ id: "open", label: "Ochish", icon: <MessageSquare />, onClick: () => openRoom(r) }];
+    if (r.watching) return items;
+    if (r.unread > 0) items.push({ id: "read", label: "O'qilgan deb belgilash", icon: <CheckCheck />, onClick: () => void patchRoom(r.id, { unread: 0 }, () => markChatRoomReadAction(r.id)) });
+    items.push(
+      r.pinnedAt
+        ? { id: "pin", label: "Mahkamlashni olib tashlash", icon: <PinOff />, onClick: () => void patchRoom(r.id, { pinnedAt: null }, () => setChatRoomPinAction(r.id, false)) }
+        : { id: "pin", label: "Tepaga mahkamlash", icon: <Pin />, onClick: () => void patchRoom(r.id, { pinnedAt: new Date().toISOString() }, () => setChatRoomPinAction(r.id, true)) }
+    );
+    items.push(
+      r.muted
+        ? { id: "mute", label: "Ovozni yoqish", icon: <Bell />, onClick: () => void patchRoom(r.id, { muted: false }, () => setChatRoomMuteAction(r.id, false)) }
+        : { id: "mute", label: "Ovozsiz qilish", icon: <BellOff />, onClick: () => void patchRoom(r.id, { muted: true }, () => setChatRoomMuteAction(r.id, true)) }
+    );
+    items.push({ id: "clear", label: "Tarixni tozalash (o'zimdan)", icon: <Eraser />, onClick: () => setRemoving({ room: r, mode: "clear" }) });
+    if (r.kind === "dm") items.push({ id: "remove", label: "Chatni o'chirish", icon: <Trash2 />, danger: true, onClick: () => setRemoving({ room: r, mode: "remove" }) });
+    if (r.kind === "custom") {
+      const owner = r.ownerId === me || role === "mentor";
+      items.push({ id: "remove", label: owner ? "Guruhni o'chirish" : "Guruhdan chiqish", icon: owner ? <Trash2 /> : <LogOut />, danger: true, onClick: () => setRemoving({ room: r, mode: "remove" }) });
+    }
+    return items;
+  };
+
+  /** Menyu bosilgan joyda; klaviaturadan (Shift+F10) ochilganda — qator ostida */
+  const openCtx = (r: ChatRoomItem, x: number, y: number, el: HTMLElement) => {
+    if (x === 0 && y === 0) {
+      const b = el.getBoundingClientRect();
+      x = b.left + 24;
+      y = b.bottom - 8;
+    }
+    setCtx({ room: r, x, y, items: ctxItems(r) });
+  };
+
+  // Ochiq suhbatning qoralamasi ro'yxatda ko'rsatilmaydi (u hozir yozilmoqda)
+  const draftOf = (r: ChatRoomItem) => (r.watching || r.id === active ? "" : readDraft(r.id));
 
   const showList = compact ? !active : true;
   // Telefonda: ro'yxat yoki suhbat — bittasi; kompyuterda (md+) ikkalasi yonma-yon
@@ -238,18 +312,37 @@ export function ChatApp({
           {list.map((r) => (
             <button
               key={r.id}
+              aria-haspopup="menu"
               onClick={() => {
-                setActive(r.id);
-                // Ochilgan suhbat o'qilgan bo'ladi — ro'yxatdagi va menyudagi son darhol kamayadi
-                if (r.unread > 0 && filter !== "watch") {
-                  const next = (rooms ?? []).map((x) => (x.id === r.id ? { ...x, unread: 0 } : x));
-                  setRooms(next);
-                  setChatUnread(next.reduce((n, x) => n + (x.muted ? 0 : x.unread), 0));
+                // Uzoq bosishdan keyingi "click" suhbatni ochmasin — menyu ochilgan
+                if (press.current.fired) {
+                  press.current.fired = false;
+                  return;
                 }
+                openRoom(r);
               }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                clearTimeout(press.current.timer);
+                openCtx(r, e.clientX, e.clientY, e.currentTarget);
+              }}
+              // iOS Safari'da contextmenu hodisasi yo'q — uzoq bosish shu yerda
+              onTouchStart={(e) => {
+                const t = e.touches[0];
+                const el = e.currentTarget;
+                press.current.fired = false;
+                clearTimeout(press.current.timer);
+                press.current.timer = setTimeout(() => {
+                  press.current.fired = true;
+                  navigator.vibrate?.(10);
+                  openCtx(r, t.clientX, t.clientY, el);
+                }, 500);
+              }}
+              onTouchMove={() => clearTimeout(press.current.timer)}
+              onTouchEnd={() => clearTimeout(press.current.timer)}
               className={cn(
-                "flex w-full cursor-pointer items-center gap-3 rounded-2xl px-2 py-2 text-left transition-colors",
-                active === r.id ? "bg-teal-50 dark:bg-teal-500/10" : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                "flex w-full cursor-pointer select-none items-center gap-3 rounded-2xl px-2 py-2 text-left transition-colors [-webkit-touch-callout:none]",
+                active === r.id ? "bg-teal-50 dark:bg-teal-500/10" : ctx?.room.id === r.id ? "bg-slate-100 dark:bg-slate-800" : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
               )}
             >
               <span className="relative shrink-0">
@@ -262,12 +355,17 @@ export function ChatApp({
                     <RoomTitle room={r} className="min-w-0" />
                     {r.kind === "dm" && r.peer?.role === "mentor" && <span className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Ustoz</span>}
                     {r.muted && <BellOff className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-label="Ovozsiz" />}
+                    {r.pinnedAt && <Pin className="h-3.5 w-3.5 shrink-0 rotate-45 text-slate-400" aria-label="Mahkamlangan" />}
                   </span>
                   {r.lastAt && <span className={cn("shrink-0 text-[11px] tabular-nums", r.unread && !r.muted ? "font-bold text-teal-600" : "text-slate-400")}>{chatListTime(r.lastAt)}</span>}
                 </span>
                 <span className="mt-0.5 flex items-center justify-between gap-2">
                   {r.typing?.length ? (
                     <span className="truncate text-[13px] font-semibold text-teal-600">{r.kind === "dm" ? "yozmoqda…" : `${r.typing.join(", ")} yozmoqda…`}</span>
+                  ) : draftOf(r) ? (
+                    <span className="truncate text-[13px] text-slate-500 dark:text-slate-400">
+                      <span className="font-semibold text-rose-500">Qoralama:</span> {draftOf(r)}
+                    </span>
                   ) : (
                     <span className={cn("truncate text-[13px]", r.unread ? "text-slate-700 dark:text-slate-200" : "text-slate-500 dark:text-slate-400")}>{r.lastText ?? r.subtitle}</span>
                   )}
@@ -287,8 +385,9 @@ export function ChatApp({
       <section className={cn("min-w-0 flex-1 flex-col", showRoom ? "flex" : "hidden", !compact && "md:flex")}>
         {room ? (
           <RoomView
-            key={room.id}
+            key={`${room.id}:${roomEpoch}`}
             room={room}
+            unreadAtOpen={opened?.id === room.id ? opened.unread : undefined}
             me={me}
             role={role}
             compact={compact}
@@ -324,6 +423,23 @@ export function ChatApp({
         )}
       </section>
 
+      {ctx && <ContextMenu x={ctx.x} y={ctx.y} title={ctx.room.title} items={ctx.items} onClose={closeCtx} />}
+      {removing && (
+        <DeleteChatModal
+          room={removing.room}
+          me={me}
+          role={role}
+          mode={removing.mode}
+          onClose={() => setRemoving(null)}
+          onDone={(result) => {
+            const id = removing.room.id;
+            setRemoving(null);
+            if (result === "left" && active === id) setActive(null);
+            if (result === "cleared" && active === id) setRoomEpoch((n) => n + 1);
+            void loadRooms();
+          }}
+        />
+      )}
       <Modal isOpen={dialog === "dm"} onClose={() => setDialog(null)} title="Yangi xabar" maxWidth="md">
         <PeoplePicker onPick={(p) => void openDm(p)} />
       </Modal>

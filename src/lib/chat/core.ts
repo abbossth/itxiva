@@ -4,7 +4,7 @@ import { cleanStyle, isPremium, nameStyleOf, type NameStyle, type PremiumStyle }
 import { cleanLook, gameLook, type GameLook } from "@/lib/character/catalog";
 import mongoose from "mongoose";
 import { connectToDatabase } from "@/lib/db/connect";
-import { CHAT_MESSAGE_TTL_DAYS, ChatMediaStat, ensureChatTtl, ChatMessage, ChatRead, ChatRoom, ChatTyping, type IChatRoom } from "@/lib/db/models/chat.model";
+import { CHAT_MESSAGE_TTL_DAYS, CHAT_PIN_LIMIT, ChatMediaStat, ensureChatTtl, ChatMessage, ChatRead, ChatRoom, ChatTyping, type IChatRoom } from "@/lib/db/models/chat.model";
 import { Group } from "@/lib/db/models/group.model";
 import { User } from "@/lib/db/models/user.model";
 import { groupShortName } from "@/lib/group-name";
@@ -111,6 +111,8 @@ export interface ChatRoomItem {
   memberCount: number;
   /** Ovozsiz (bildirishnomalar o'chiq) */
   muted: boolean;
+  /** Ro'yxat tepasiga mahkamlangan vaqt (ISO) — mahkamlanmagan bo'lsa null */
+  pinnedAt: string | null;
   /** Hozir yozayotganlar (ism) — ro'yxatda oxirgi xabar o'rnida "yozmoqda…" */
   typing: string[];
   /** Guruh rasmi manzili (bo'lmasa — null) */
@@ -128,12 +130,19 @@ export function canEditRoomAvatar(room: Pick<IChatRoom, "kind" | "ownerId" | "ad
   return room.kind === "custom" && isGroupAdmin(room, v.userId);
 }
 
-async function unreadCounts(rooms: IChatRoom[], userId: string, mutedOut?: Set<string>, clearedOut?: Map<string, Date>): Promise<Map<string, number>> {
+async function unreadCounts(
+  rooms: IChatRoom[],
+  userId: string,
+  mutedOut?: Set<string>,
+  clearedOut?: Map<string, Date>,
+  pinnedOut?: Map<string, Date>
+): Promise<Map<string, number>> {
   const reads = await ChatRead.find({ userId: oid(userId), roomId: { $in: rooms.map((r) => r._id) } }).lean();
   const readOf = new Map(reads.map((r) => [String(r.roomId), r.lastReadId]));
   for (const r of reads) {
     if (r.muted) mutedOut?.add(String(r.roomId));
     if (r.clearedAt) clearedOut?.set(String(r.roomId), new Date(r.clearedAt));
+    if (r.pinnedAt) pinnedOut?.set(String(r.roomId), new Date(r.pinnedAt));
   }
   const fresh = objectIdAt(new Date(Date.now() - FRESH_DAYS * 86_400_000));
   const out = new Map<string, number>();
@@ -208,7 +217,8 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
   };
   const muted = new Set<string>();
   const cleared = new Map<string, Date>();
-  const unread = opts.watch ? new Map<string, number>() : await unreadCounts(rooms, v.userId, muted, cleared);
+  const pinned = new Map<string, Date>();
+  const unread = opts.watch ? new Map<string, number>() : await unreadCounts(rooms, v.userId, muted, cleared, pinned);
   // «O'zimdan o'chirilgan» shaxsiy suhbat yangi xabar kelguncha ro'yxatda ko'rinmaydi
   const clearedBefore = (r: IChatRoom) => {
     const c = cleared.get(String(r._id));
@@ -256,6 +266,7 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
       ownerId: r.ownerId ? String(r.ownerId) : null,
       memberCount: r.members.length,
       muted: muted.has(String(r._id)),
+      pinnedAt: pinned.get(String(r._id))?.toISOString() ?? null,
       typing: typingOf.get(String(r._id)) ?? [],
       avatar: r.avatar?.key ? `/api/chat/media?room=${r._id}&v=${r.avatar.v}` : null,
       canEditAvatar: !opts.watch && canEditRoomAvatar(r, v),
@@ -471,6 +482,28 @@ export async function setRoomMuted(roomId: Id, userId: string, muted: boolean) {
     { $set: { muted }, $setOnInsert: { lastReadId: objectIdAt(new Date(Date.now() - FRESH_DAYS * 86_400_000)) } },
     { upsert: true }
   );
+}
+
+/** Suhbatni ro'yxat tepasiga mahkamlash / olib tashlash. Chegara: CHAT_PIN_LIMIT ta */
+export async function setRoomPinned(roomId: Id, userId: string, pin: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (pin) {
+    const already = await ChatRead.findOne({ userId: oid(userId), roomId: oid(roomId), pinnedAt: { $ne: null } }).select("_id").lean();
+    if (already) return { ok: true };
+    const count = await ChatRead.countDocuments({ userId: oid(userId), pinnedAt: { $ne: null } });
+    if (count >= CHAT_PIN_LIMIT) return { ok: false, error: `Ko'pi bilan ${CHAT_PIN_LIMIT} ta suhbatni mahkamlash mumkin` };
+  }
+  await ChatRead.updateOne(
+    { userId: oid(userId), roomId: oid(roomId) },
+    { $set: { pinnedAt: pin ? new Date() : null }, $setOnInsert: { lastReadId: objectIdAt(new Date(Date.now() - FRESH_DAYS * 86_400_000)) } },
+    { upsert: true }
+  );
+  return { ok: true };
+}
+
+/** Suhbatdagi hamma xabarni o'qilgan deb belgilash (ro'yxatdagi menyudan) */
+export async function markRoomRead(roomId: Id, userId: string) {
+  const last = await ChatMessage.findOne({ roomId: oid(roomId) }).sort({ _id: -1 }).select("_id").lean();
+  if (last) await markRead(roomId, userId, String(last._id));
 }
 
 /** Xabarlar: `after` dan keyingilar (yangilari) yoki `before` dan oldingi 50 tasi (tarix) */
