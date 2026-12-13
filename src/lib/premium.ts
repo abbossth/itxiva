@@ -155,4 +155,5 @@ export const PREMIUM_PERKS = [
   { icon: "🌟", title: "Jonli o'yinda aura", text: "Proyektorda personajingiz atrofida yulduz, olov yoki chaqmoq" },
   { icon: "💬", title: "Xabar foni", text: "Xabarlaringiz rangli fonda — yoki odatdagidek, tanlov sizda" },
   { icon: "✨", title: "Stiker va GIFlar", text: "Animatsiyali premium stikerlar va personajingiz bilan maxsus GIFlar" },
+  { icon: "🔥", title: "Premium reaksiyalar", text: "16 ta animatsiyali reaksiya va bitta xabarga 3 tagacha reaksiya" },
 ] as const;
