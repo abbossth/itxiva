@@ -53,7 +53,7 @@ export function LessonMain({ lesson }: { lesson: ILessonData }) {
       {lesson.description && (
         <div className="space-y-2">
           <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200">Dars konspekti</h2>
-          <div className="text-sm sm:text-base text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed">
+          <div className="text-sm sm:text-base text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words leading-relaxed">
             {lesson.description}
           </div>
         </div>

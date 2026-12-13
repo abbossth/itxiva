@@ -42,6 +42,8 @@ export interface ILessonData {
   homeworkPenaltyDueAt?: Date | string | null;
   /** Dars kuni avtomatik nashr qilingan vaqt (bir marta; keyin mentor qoralamaga olsa qayta ochilmaydi) */
   autoPublishedAt?: Date | string | null;
+  /** Qo'llanma rejasidagi dars kaliti ("cs8-q1-07") — reja bo'yicha qo'shilgan yoki to'ldirilgan bo'lsa */
+  planKey?: string | null;
   isNew?: boolean;
   createdAt?: Date | string;
   updatedAt?: Date | string;
@@ -141,6 +143,7 @@ const LessonSchema = new Schema<ILesson>(
     linkId: { type: Schema.Types.ObjectId, default: null, index: true },
     homeworkPenaltyDueAt: { type: Date, default: null },
     autoPublishedAt: { type: Date, default: null },
+    planKey: { type: String, default: null },
   },
   {
     timestamps: true,
@@ -150,6 +153,8 @@ const LessonSchema = new Schema<ILesson>(
 // Compound indexes
 LessonSchema.index({ groupId: 1, quarter: 1, order: 1 });
 LessonSchema.index({ groupId: 1, isPublished: 1, quarter: 1 });
+// Qo'llanma rejasi: guruhda bitta kalit — bitta dars
+LessonSchema.index({ groupId: 1, planKey: 1 }, { unique: true, partialFilterExpression: { planKey: { $type: "string" } } });
 // Vazifalar ro'yxati va navigatsiyadagi son: guruhning vazifali darslari
 LessonSchema.index({ groupId: 1, "homework.isEnabled": 1, date: -1 });
 

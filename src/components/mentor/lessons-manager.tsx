@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
-import { Plus, BookOpen, Trash2, Edit3, Eye, EyeOff, Video, FileText, ChevronDown, ClipboardCheck, ChevronRight } from "lucide-react";
+import { Plus, BookOpen, Trash2, Edit3, Eye, EyeOff, Video, FileText, ChevronDown, ClipboardCheck, ChevronRight, ListChecks } from "lucide-react";
 import { IGroupData } from "@/lib/db/models/group.model";
 import { ILessonData } from "@/lib/db/models/lesson.model";
 import { buttonVariants } from "@/components/ui/button";
@@ -118,13 +118,23 @@ export function LessonsManager({
           </p>
         </div>
 
-        <Link
-          href={`/mentor/lessons/new?groupId=${currentGroupId}&quarter=${currentQuarter}`}
-          className={buttonVariants({ variant: "primary", className: "shrink-0" })}
-        >
-          <Plus className="w-4 h-4" />
-          Yangi dars
-        </Link>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href={`/mentor/lessons/plan?groupId=${currentGroupId}`}
+            title="Guruh darslarini qo'llanmadagi 1-chorak rejasi bilan solishtirish va yetishmaganlarini qo'shish"
+            className={buttonVariants({ variant: "outline", className: "flex-1 sm:flex-none" })}
+          >
+            <ListChecks className="w-4 h-4" />
+            Qo&apos;llanma bo&apos;yicha
+          </Link>
+          <Link
+            href={`/mentor/lessons/new?groupId=${currentGroupId}&quarter=${currentQuarter}`}
+            className={buttonVariants({ variant: "primary", className: "flex-1 sm:flex-none" })}
+          >
+            <Plus className="w-4 h-4" />
+            Yangi dars
+          </Link>
+        </div>
       </div>
 
       {/* Tekshirish kerak: barcha guruhlar bo'yicha */}
@@ -349,9 +359,9 @@ export function LessonsManager({
                     </div>
                   ) : (
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                      Vazifa yo&apos;q ·{" "}
+                      {lesson.homework?.instructions?.trim() ? "Vazifa yozilgan, yopiq" : "Vazifa yo'q"} ·{" "}
                       <Link href={`/mentor/lessons/${id}/edit?tab=homework`} className="font-semibold text-teal-700 dark:text-teal-300 hover:underline">
-                        qo&apos;shish
+                        {lesson.homework?.instructions?.trim() ? "ochish" : "qo'shish"}
                       </Link>
                     </span>
                   )}

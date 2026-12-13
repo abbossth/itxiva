@@ -29,6 +29,22 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-lesson-plan-q1-2026-12-13",
+    date: "2026-12-13",
+    audience: "mentor",
+    badge: "Darslar",
+    title: "Qo'llanma bo'yicha 1-chorak darslari — bir bosishda",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📚",
+        title: "Yetishmagan darslar konspekt, vazifa va test bilan",
+        text: "«Darslar» sahifasida «Qo'llanma bo'yicha» tugmasi paydo bo'ldi. U guruh darslarini o'quv dasturidagi 1-chorak rejasi (8-sinf CS, 9-sinf Python, 10/11-sinf UI/UX — har biri 36 mashg'ulot) bilan solishtiradi: qaysi dars bor, qaysi biri yo'q va qaysisida konspekt, uyga vazifa yoki test yetishmaydi. Kerakli darslarni belgilab «Bajarish»ni bossangiz, ular tayyor konspekt, uyga vazifa va 10 savollik test bilan reja tartibida qo'shiladi. Mavjud darslaringizdagi narsalar o'zgarmaydi — faqat bo'sh joylari to'ldiriladi. Vazifalar muddatsiz qo'shiladi (jarima tushmaydi), testlar «Testlar» bo'limi savollaridan tuziladi va keyin tahrirlanishi mumkin.",
+      },
+    ],
+    cta: { label: "Ochish", href: "/mentor/lessons/plan" },
+  },
+  {
     id: "student-chat-online-2026-12-13",
     date: "2026-12-13",
     audience: "student",
