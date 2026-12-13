@@ -29,6 +29,38 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-chat-forward-2026-12-14",
+    date: "2026-12-14",
+    audience: "student",
+    badge: "Chat",
+    title: "Xabarlarni uzatish mumkin ↪️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "↪️",
+        title: "O'ng tugma → «Uzatish»",
+        text: "Xabar ustida sichqonchaning o'ng tugmasini bosing (telefonda — bosib turing) va «Uzatish»ni tanlang. 5 tagacha suhbatni belgilab yuboring: matn, rasm, ovozli xabar, stiker va GIF uzatiladi. Uzatilgan xabarda «Uzatildi: muallif» yozuvi turadi. 100 belgidan uzun matnni uzatib bo'lmaydi — nusxalash qoidasi kabi.",
+      },
+    ],
+    cta: { label: "Chatni ochish", href: "/chat" },
+  },
+  {
+    id: "mentor-chat-forward-2026-12-14",
+    date: "2026-12-14",
+    audience: "mentor",
+    badge: "Chat",
+    title: "Chatda xabarni uzatish",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "↪️",
+        title: "Xabar menyusida «Uzatish»",
+        text: "Xabar ustida o'ng tugma → «Uzatish»: 5 tagacha suhbatga nusxa ketadi, ustida «Uzatildi: asl muallif» turadi (qayta uzatilganda ham birinchi muallif ko'rinadi). Faqat o'zingiz ko'ra oladigan xabarni va yoza oladigan suhbatga uzatish mumkin. O'quvchilar 100 belgidan uzun matnni uzata olmaydi (nusxalash qoidasi bilan bir xil), siz esa uzun e'lonlarni ham uzata olasiz. Yangiliklar va xizmat yozuvlari uzatilmaydi.",
+      },
+    ],
+    cta: { label: "Chatni ochish", href: "/chat" },
+  },
+  {
     id: "student-chat-menu-2026-12-14",
     date: "2026-12-14",
     audience: "student",

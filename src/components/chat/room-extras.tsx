@@ -1,15 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Eraser, LogOut, MoreVertical, Settings, Trash2, Users } from "lucide-react";
+import { Check, Eraser, Forward, LogOut, MoreVertical, Search, Settings, Trash2, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { clearChatForMeAction, deleteChatGroupAction, deleteDirectChatAction, getRoomPeopleAction, leaveChatGroupAction, type ChatPresencePerson } from "@/actions/chat.actions";
-import type { ChatRoomItem } from "@/lib/chat/core";
+import { clearChatForMeAction, deleteChatGroupAction, deleteDirectChatAction, forwardChatMessageAction, getRoomPeopleAction, leaveChatGroupAction, type ChatPresencePerson } from "@/actions/chat.actions";
+import type { ChatMessageItem, ChatRoomItem } from "@/lib/chat/core";
 import { Initials } from "./people-picker";
-import { presenceText, useNow } from "./chat-ui";
+import { RoomAvatar, RoomTitle, presenceText, useNow } from "./chat-ui";
 
 // Suhbat sarlavhasidagi qo'shimchalar: «⋮» menyu, a'zolar va ularning onlayn holati, suhbatni o'chirish oynasi.
 
@@ -352,6 +352,116 @@ export function DeleteChatModal({
         )}
         <Button className="w-full" variant="ghost" onClick={onClose} disabled={Boolean(busy)}>
           Bekor qilish
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Bir uzatishda ko'pi bilan nechta suhbat (server bilan bir xil — FORWARD_MAX_ROOMS) */
+const FORWARD_MAX = 5;
+
+/** Xabarni uzatish: suhbatlarni tanlash (5 tagacha) va yuborish */
+export function ForwardModal({
+  message,
+  previewText,
+  onClose,
+  onSent,
+}: {
+  message: ChatMessageItem;
+  previewText: string;
+  onClose: () => void;
+  /** Yuborilgan nusxalar (ochiq suhbatga tushgani darhol ko'rinsin) */
+  onSent: (items: { roomId: string; item: ChatMessageItem }[]) => void;
+}) {
+  const { toast } = useToast();
+  const [rooms, setRooms] = useState<ChatRoomItem[] | null>(null);
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void fetch("/api/chat/rooms", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { success?: boolean; data?: { rooms: ChatRoomItem[] } }) => alive && setRooms(d.data?.rooms ?? []))
+      .catch(() => alive && setRooms([]));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const q = query.trim().toLowerCase();
+  const list = (rooms ?? [])
+    .filter((r) => !r.watching && (!q || r.title.toLowerCase().includes(q)))
+    .sort((a, b) => Number(Boolean(b.pinnedAt)) - Number(Boolean(a.pinnedAt)) || Number(b.kind === "general") - Number(a.kind === "general") || (b.lastAt ?? "").localeCompare(a.lastAt ?? ""));
+  const toggle = (id: string) =>
+    setPicked((p) => {
+      if (p.includes(id)) return p.filter((x) => x !== id);
+      if (p.length >= FORWARD_MAX) {
+        toast.info(`Ko'pi bilan ${FORWARD_MAX} ta suhbat`);
+        return p;
+      }
+      return [...p, id];
+    });
+  const send = async () => {
+    setBusy(true);
+    const r = await forwardChatMessageAction(message.id, picked);
+    setBusy(false);
+    if (!r.success) return toast.error(r.error);
+    const title = (id: string) => rooms?.find((x) => x.id === id)?.title ?? "suhbat";
+    toast.success(r.data.sent === 1 ? `Xabar «${title(r.data.items[0].roomId)}»ga uzatildi` : `Xabar ${r.data.sent} ta suhbatga uzatildi`);
+    for (const f of r.data.failed) toast.error(`«${title(f.roomId)}»: ${f.error}`);
+    onSent(r.data.items);
+    onClose();
+  };
+  return (
+    <Modal isOpen onClose={onClose} title="Xabarni uzatish" maxWidth="sm">
+      <div className="space-y-3">
+        <div className="flex items-start gap-2 rounded-xl border-l-4 border-teal-500 bg-slate-50 px-3 py-2 dark:bg-slate-800">
+          <Forward className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-teal-700 dark:text-teal-300">{message.forwardedFrom ?? message.senderName}</p>
+            <p className="line-clamp-2 text-xs text-slate-600 dark:text-slate-300">{previewText}</p>
+          </div>
+        </div>
+        <label className="flex h-10 items-center gap-2 rounded-full bg-slate-100 px-3.5 focus-within:ring-2 focus-within:ring-teal-500/40 dark:bg-slate-800">
+          <Search className="h-4 w-4 shrink-0 text-slate-400" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Suhbatni qidirish"
+            aria-label="Suhbatni qidirish"
+            autoFocus
+            className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
+          />
+        </label>
+        <ul className="max-h-72 space-y-0.5 overflow-y-auto" aria-label="Suhbatlar">
+          {rooms === null && <li className="py-6 text-center text-sm text-slate-500">Yuklanmoqda…</li>}
+          {rooms !== null && list.length === 0 && <li className="py-6 text-center text-sm text-slate-500">Suhbat topilmadi</li>}
+          {list.map((r) => {
+            const on = picked.includes(r.id);
+            return (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={on}
+                  onClick={() => toggle(r.id)}
+                  className={cn("flex w-full cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors", on ? "bg-teal-50 dark:bg-teal-500/10" : "hover:bg-slate-50 dark:hover:bg-slate-800/60")}
+                >
+                  <RoomAvatar room={r} size="sm" />
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+                    <RoomTitle room={r} />
+                  </span>
+                  <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2", on ? "border-teal-600 bg-teal-600 text-white" : "border-slate-300 dark:border-slate-600")}>
+                    {on && <Check className="h-3 w-3" />}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <Button className="w-full" isLoading={busy} disabled={picked.length === 0} onClick={() => void send()}>
+          <Forward className="h-4 w-4" /> Uzatish{picked.length > 0 && ` (${picked.length})`}
         </Button>
       </div>
     </Modal>

@@ -14,7 +14,7 @@ import { AuditLog } from "@/lib/db/models/audit-log.model";
 import { getCurrentUser, requireMentor } from "@/lib/auth/guards";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { groupShortName } from "@/lib/group-name";
-import { canRead, canWrite, toItem, withSenders, dmKeyOf, isGroupAdmin, setRoomMuted, setRoomPinned, markRoomRead, MAX_CUSTOM_MEMBERS, MAX_OWNED_GROUPS, MESSAGE_MAX, postChatMessage, previewOf, type ChatMessageItem, type ChatViewer } from "@/lib/chat/core";
+import { canRead, canWrite, toItem, withSenders, dmKeyOf, isGroupAdmin, setRoomMuted, setRoomPinned, markRoomRead, forwardChatMessage, MAX_CUSTOM_MEMBERS, MAX_OWNED_GROUPS, MESSAGE_MAX, postChatMessage, previewOf, type ChatMessageItem, type ChatViewer } from "@/lib/chat/core";
 import { notifyMentors } from "@/lib/notifications/notify";
 import { isSticker } from "@/lib/chat/stickers";
 import { gifOf, isGif, isPremiumSticker } from "@/lib/chat/media-catalog";
@@ -598,6 +598,24 @@ export async function setChatRoomMuteAction(roomId: string, muted: boolean): Pro
     return { success: true, data: { muted: muted === true } };
   } catch (err) {
     return errorOf(err, "O'zgartirib bo'lmadi");
+  }
+}
+
+/** Xabarni boshqa suhbat(lar)ga uzatish */
+export async function forwardChatMessageAction(messageId: string, roomIds: string[]): Promise<Result<{ sent: number; failed: { roomId: string; error: string }[]; items: { roomId: string; item: ChatMessageItem }[] }>> {
+  try {
+    const v = await viewer();
+    if (!v) return fail("Tizimga kiring");
+    if (!Array.isArray(roomIds)) return fail("Suhbatni tanlang");
+    // Har bir uzatilgan nusxa oddiy xabar kabi sanaladi (spam bo'lmasin)
+    const rate = checkRateLimit(`chat_${v.userId}`, 20, 60_000);
+    if (!rate.allowed) return fail(`Juda tez yozyapsiz. ${rate.resetInSeconds} soniyadan keyin`);
+    const r = await forwardChatMessage(String(messageId), roomIds.map(String), v);
+    if (!r.ok) return fail(r.error);
+    if (r.sent.length === 0) return fail(r.failed[0]?.error ?? "Uzatib bo'lmadi");
+    return { success: true, data: { sent: r.sent.length, failed: r.failed, items: r.sent } };
+  } catch (err) {
+    return errorOf(err, "Uzatib bo'lmadi");
   }
 }
 

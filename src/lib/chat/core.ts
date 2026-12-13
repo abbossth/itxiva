@@ -303,6 +303,8 @@ export interface ChatMessageItem {
   news: NewsCard | null;
   /** Xizmat yozuvi (guruhdan chiqdi, qo'shildi…) — markazda kichik yozuv bo'lib chiziladi */
   system: boolean;
+  /** Uzatilgan xabar: asl muallif ismi */
+  forwardedFrom: string | null;
   /** Javob berilgan xabar (o'chirilgan bo'lsa — deleted, matn bo'sh) */
   replyTo: { id: string; senderName: string; text: string; deleted?: boolean } | null;
   /** @belgilanganlar */
@@ -335,6 +337,7 @@ export function toItem(m: {
   gif?: string | null;
   news?: string | null;
   system?: boolean;
+  forwardedFrom?: string | null;
   replyTo?: { id: unknown; senderName: string; text: string; deleted?: boolean } | null;
   reactions?: { emoji: string; userId: unknown }[];
   mentions?: { id: unknown; name: string }[];
@@ -359,6 +362,7 @@ export function toItem(m: {
     senderLook: null,
     news: m.news && !gone ? newsCard(m.news) : null,
     system: Boolean(m.system) || isLegacySystemNote(m.text ?? "", m.createdAt),
+    forwardedFrom: m.forwardedFrom && !gone ? m.forwardedFrom : null,
     // Iqtibos qilingan xabar o'chirilgan bo'lsa — uning matni ko'rsatilmaydi
     replyTo: m.replyTo && !gone ? { id: String(m.replyTo.id), senderName: m.replyTo.senderName, text: m.replyTo.deleted ? "" : m.replyTo.text, deleted: Boolean(m.replyTo.deleted) } : null,
     reactions: [...reactions].map(([emoji, users]) => ({ emoji, users })),
@@ -615,6 +619,8 @@ export async function postChatMessage(
     replyToId?: string | null;
     /** @belgilanganlar (matnda "@Ism" bo'lishi shart) */
     mentionIds?: string[];
+    /** Uzatilgan xabar: asl muallif ismi */
+    forwardedFrom?: string | null;
   }
 ): Promise<PostResult> {
   await connectToDatabase();
@@ -655,8 +661,9 @@ export async function postChatMessage(
     gif: body.gif && isGif(body.gif) ? body.gif : null,
     replyTo,
     mentions,
+    forwardedFrom: body.forwardedFrom ? body.forwardedFrom.slice(0, 120) : null,
   });
-  const preview = previewOf(body).slice(0, 120);
+  const preview = `${body.forwardedFrom ? "↪ " : ""}${previewOf(body)}`.slice(0, 120);
   const first = v.fullName.split(" ")[0] || v.fullName;
   await ChatRoom.updateOne({ _id: room._id }, { $set: { lastMessageAt: msg.createdAt, lastMessage: { text: preview, senderName: first } } });
   // Yozgan odam suhbatni ko'rib turibdi; "yozmoqda" belgisi o'chadi
@@ -691,6 +698,48 @@ export async function postChatMessage(
   if (msg.sticker || msg.gif) void countMedia((msg.gif ?? msg.sticker)!).catch(() => {});
   const [item] = await withSenders([toItem(msg.toObject())]);
   return { ok: true, item };
+}
+
+// ---- Uzatish (forward) ----
+
+/** Bir uzatishda ko'pi bilan nechta suhbatga */
+export const FORWARD_MAX_ROOMS = 5;
+/** O'quvchi uzun matnni uzata olmaydi — nusxalash qoidasi bilan bir xil (anti-cheat PASTE_MAX) */
+export const FORWARD_STUDENT_TEXT_MAX = 100;
+
+export type ForwardResult = { ok: true; sent: { roomId: string; item: ChatMessageItem }[]; failed: { roomId: string; error: string }[] } | { ok: false; error: string };
+
+/** Xabarni boshqa suhbat(lar)ga nusxa qilib yuboradi: matn, ovoz, rasm (fayli qayta yuklanmaydi), stiker, GIF */
+export async function forwardChatMessage(messageId: string, roomIds: string[], v: ChatViewer): Promise<ForwardResult> {
+  await connectToDatabase();
+  if (!mongoose.isValidObjectId(messageId)) return { ok: false, error: "Xabar topilmadi" };
+  const targets = [...new Set(roomIds.filter((id) => mongoose.isValidObjectId(id)))];
+  if (targets.length === 0) return { ok: false, error: "Suhbatni tanlang" };
+  if (targets.length > FORWARD_MAX_ROOMS) return { ok: false, error: `Ko'pi bilan ${FORWARD_MAX_ROOMS} ta suhbatga uzatish mumkin` };
+  const orig = await ChatMessage.findById(messageId).lean();
+  if (!orig || orig.deletedAt || orig.system || orig.news) return { ok: false, error: "Bu xabarni uzatib bo'lmaydi" };
+  const source = await ChatRoom.findById(orig.roomId).lean();
+  if (!source || !canRead(source, v)) return { ok: false, error: "Xabar topilmadi" };
+  // «O'zimdan tozalangan» qismidagi xabar ham uzatilmaydi (u foydalanuvchiga ko'rinmaydi)
+  const cleared = await ChatRead.findOne({ userId: oid(v.userId), roomId: source._id }).select("clearedAt").lean();
+  if (cleared?.clearedAt && orig._id.getTimestamp().getTime() <= new Date(cleared.clearedAt).getTime()) return { ok: false, error: "Xabar topilmadi" };
+  if (v.role === "student" && (orig.text ?? "").length > FORWARD_STUDENT_TEXT_MAX) return { ok: false, error: `${FORWARD_STUDENT_TEXT_MAX} belgidan uzun matnni uzatib bo'lmaydi` };
+  const body = {
+    text: orig.text ?? "",
+    voice: orig.voice ?? undefined,
+    image: orig.image ?? undefined,
+    sticker: orig.sticker ?? undefined,
+    gif: orig.gif ?? undefined,
+    forwardedFrom: orig.forwardedFrom || orig.senderName,
+  };
+  const sent: { roomId: string; item: ChatMessageItem }[] = [];
+  const failed: { roomId: string; error: string }[] = [];
+  for (const roomId of targets) {
+    const r = await postChatMessage(roomId, v, body);
+    if (r.ok) sent.push({ roomId, item: r.item });
+    else failed.push({ roomId, error: r.error });
+  }
+  return { ok: true, sent, failed };
 }
 
 export interface ChatReader {

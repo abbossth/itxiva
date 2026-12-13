@@ -498,3 +498,55 @@ describe("chat: ro'yxat menyusi — mahkamlash va o'qilgan deb belgilash", () =>
     expect((await core.listRooms(v(vali)))[0].unread).toBe(0);
   });
 });
+
+describe("chat: xabarni uzatish", () => {
+  it("matn boshqa suhbatlarga 'Uzatildi: muallif' belgisi bilan nusxa bo'ladi; qayta uzatishda birinchi muallif qoladi", async () => {
+    const { ali, vali, guli, v } = await seed();
+    const [general, g82] = await core.listRooms(v(ali));
+    as(vali);
+    const orig = await chat.sendChatMessageAction(general.id, "Ertaga dars 14:00 da");
+    if (!orig.success) throw new Error(orig.error);
+    as(ali);
+    const dm = await chat.openDirectChatAction(String(guli._id));
+    if (!dm.success) throw new Error(dm.error);
+    const r = await chat.forwardChatMessageAction(orig.data.id, [g82.id, dm.data.roomId]);
+    expect(r).toMatchObject({ success: true, data: { sent: 2, failed: [] } });
+    const inGroup = await core.loadMessages(g82.id, { limit: 10 });
+    expect(inGroup.at(-1)).toMatchObject({ text: "Ertaga dars 14:00 da", senderName: "Ali Valiyev", forwardedFrom: "Vali Karimov" });
+    expect((await core.listRooms(v(guli))).find((x) => x.id === dm.data.roomId)?.lastText).toContain("↪");
+
+    // Guli shaxsiy suhbatdagi nusxani umumiy chatga uzatadi — muallif baribir Vali
+    const copy = (await core.loadMessages(dm.data.roomId, { limit: 10 })).at(-1)!;
+    as(guli);
+    expect((await chat.forwardChatMessageAction(copy.id, [general.id])).success).toBe(true);
+    expect((await core.loadMessages(general.id, { limit: 10 })).at(-1)).toMatchObject({ senderName: "Guli Saidova", forwardedFrom: "Vali Karimov" });
+  });
+
+  it("ko'ra olmaydigan xabarni, yoza olmaydigan suhbatga va 5 tadan ko'p suhbatga uzatib bo'lmaydi", async () => {
+    const { ali, guli, v } = await seed();
+    const [general, g82] = await core.listRooms(v(ali));
+    const g92 = (await core.listRooms(v(guli)))[1];
+    as(ali);
+    const msg = await chat.sendChatMessageAction(g82.id, "Faqat 8.2 uchun");
+    if (!msg.success) throw new Error(msg.error);
+    // Guli 8.2 chatini ko'rmaydi
+    as(guli);
+    expect(await chat.forwardChatMessageAction(msg.data.id, [g92.id])).toMatchObject({ success: false });
+    // Ali 9.2 chatiga yoza olmaydi
+    as(ali);
+    expect(await chat.forwardChatMessageAction(msg.data.id, [g92.id])).toMatchObject({ success: false });
+    expect(await chat.forwardChatMessageAction(msg.data.id, [general.id, g82.id, g92.id, general.id, g82.id, g92.id].map((x, i) => (i < 3 ? x : `${x.slice(0, -1)}${i}`)))).toMatchObject({ success: false });
+  });
+
+  it("o'quvchi uzun matnni uzata olmaydi, mentor uzata oladi", async () => {
+    const { ali, mentor, v } = await seed();
+    const [general, g82] = await core.listRooms(v(ali));
+    as(mentor);
+    const long = await chat.sendChatMessageAction(general.id, "Uy vazifasi: ".padEnd(150, "x"));
+    if (!long.success) throw new Error(long.error);
+    as(ali);
+    expect(await chat.forwardChatMessageAction(long.data.id, [g82.id])).toMatchObject({ success: false });
+    as(mentor);
+    expect((await chat.forwardChatMessageAction(long.data.id, [g82.id])).success).toBe(true);
+  });
+});

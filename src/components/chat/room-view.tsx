@@ -13,6 +13,7 @@ import {
   Crown,
   Eye,
   Flag,
+  Forward,
   ImagePlus,
   LogOut,
   Megaphone,
@@ -71,7 +72,7 @@ import { ChatGif } from "./chat-gif";
 import { NewsPost } from "./news-post";
 import { PremiumName } from "@/components/premium/premium-name";
 import { OnlineDot, RoomAvatar, RoomTitle, chatDayLabel, readDraft, sameChatDay, saveDraft, uploadRoomAvatar, useNow } from "./chat-ui";
-import { DeleteChatModal, RoomMenu, RoomPeopleModal, presenceLine, roomMenuItems, type RoomPresenceInfo } from "./room-extras";
+import { DeleteChatModal, ForwardModal, RoomMenu, RoomPeopleModal, presenceLine, roomMenuItems, type RoomPresenceInfo } from "./room-extras";
 import { Initials, PeoplePicker } from "./people-picker";
 
 // Bitta suhbat. Tezlik uchun: birinchi ochilishda faqat oxirgi 30 ta xabar, yuqoriga aylantirganda yana 30 tadan;
@@ -268,6 +269,7 @@ export function RoomView({
   const [menu, setMenu] = useState<MenuState>(null);
   const [whoRead, setWhoRead] = useState<ChatMessageItem | null>(null);
   const [report, setReport] = useState<ChatMessageItem | null>(null);
+  const [forwarding, setForwarding] = useState<ChatMessageItem | null>(null);
   const [info, setInfo] = useState(false);
   const [people, setPeople] = useState(false);
   const [removing, setRemoving] = useState<null | "clear" | "remove">(null);
@@ -796,7 +798,7 @@ export function RoomView({
     actRef.current = (a) => {
       if (a.t === "menu") {
         if (a.m.deleted) return;
-        setMenu({ m: a.m, x: Math.min(a.x, window.innerWidth - 232), y: Math.min(a.y, window.innerHeight - 380) });
+        setMenu({ m: a.m, x: Math.min(a.x, window.innerWidth - 232), y: Math.max(8, Math.min(a.y, window.innerHeight - 430)) });
       } else if (a.t === "react") void react(a.m, a.emoji);
       else if (a.t === "jump") jump(a.id);
       else if (a.t === "reply") {
@@ -823,6 +825,8 @@ export function RoomView({
     // O'quvchi 100 belgidan uzun matnni nusxalay olmaydi (saytdagi umumiy qoida)
     if (m.text && (role !== "student" || m.text.length <= PASTE_MAX))
       items.push({ label: "Nusxa olish", icon: Copy, run: () => void navigator.clipboard?.writeText(m.text).then(() => toast.success("Nusxa olindi")) });
+    // Uzatish: o'quvchi uzun matnni uzata olmaydi (nusxalash qoidasi bilan bir xil)
+    if (!m.system && !m.news && (role !== "student" || m.text.length <= PASTE_MAX)) items.push({ label: "Uzatish", icon: Forward, run: () => setForwarding(m) });
     items.push({ label: `Kim o'qidi (${readersOf(m, readers).length})`, icon: Eye, run: () => setWhoRead(m) });
     if (mine || role === "mentor") items.push({ label: "O'chirish", icon: Trash2, danger: true, run: () => void remove(m) });
     if (!mine && role === "student") items.push({ label: "Ustozga shikoyat", icon: Flag, danger: true, run: () => setReport(m) });
@@ -1325,6 +1329,19 @@ export function RoomView({
         </div>
       )}
 
+      {forwarding && (
+        <ForwardModal
+          message={forwarding}
+          previewText={preview(forwarding) || (forwarding.gif ? "GIF" : "")}
+          onClose={() => setForwarding(null)}
+          onSent={(items) => {
+            // Shu suhbatning o'ziga uzatilgani darhol ko'rinadi
+            const here = items.find((x) => x.roomId === room.id);
+            if (here) append(here.item);
+            else onChanged();
+          }}
+        />
+      )}
       <Modal isOpen={whoRead !== null} onClose={() => setWhoRead(null)} title="Kim o'qidi" maxWidth="sm">
         {whoRead && (
           <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
@@ -1556,6 +1573,12 @@ const Bubble = memo(function Bubble({
             <p className={cn("mb-0.5 text-xs font-bold", m.image && "px-2 pt-1", m.senderRole === "mentor" ? "text-amber-600" : "text-teal-700 dark:text-teal-300")}>
               <PremiumName name={m.senderName} style={pstyle} className={bubble ? "[&_.premium-name]:!text-white [&_.premium-name]:![background-image:none]" : undefined} />
               {m.senderRole === "mentor" && " · Ustoz"}
+            </p>
+          )}
+          {m.forwardedFrom && !m.deleted && (
+            <p className={cn("mb-0.5 flex items-center gap-1 text-[11px] font-semibold italic", m.image && "px-2 pt-1", (mine && !bare) || bubble ? "text-white/80" : "text-teal-700 dark:text-teal-300")}>
+              <Forward className="h-3 w-3 shrink-0" aria-hidden />
+              <span className="truncate">Uzatildi: {m.forwardedFrom}</span>
             </p>
           )}
           {m.replyTo && !m.deleted && !m.replyTo.deleted && (

@@ -69,6 +69,8 @@ export interface IChatMessage {
   news?: string | null;
   /** Xizmat yozuvi: guruhdan chiqdi, qo'shildi, nomi o'zgardi… (oddiy xabar emas) */
   system?: boolean;
+  /** Uzatilgan xabar: asl muallifning ismi (uzatilganni qayta uzatganda ham — birinchi muallif) */
+  forwardedFrom?: string | null;
   /** Javob berilgan xabar (iqtibos) */
   replyTo?: { id: mongoose.Types.ObjectId; senderName: string; text: string; deleted?: boolean } | null;
   /** @belgilanganlar (id va ism — matnda "@Ism Familiya" ko'rinishida) */
@@ -98,6 +100,7 @@ const ChatMessageSchema = new Schema<IChatMessage>(
     gif: { type: String, default: null },
     news: { type: String, default: null },
     system: { type: Boolean, default: false },
+    forwardedFrom: { type: String, default: null, maxlength: 120 },
     replyTo: { type: new Schema({ id: Schema.Types.ObjectId, senderName: String, text: String, deleted: { type: Boolean, default: false } }, { _id: false }), default: null },
     mentions: { type: [new Schema({ id: Schema.Types.ObjectId, name: String }, { _id: false })], default: [] },
     reactions: { type: [new Schema({ emoji: String, userId: Schema.Types.ObjectId }, { _id: false })], default: [] },
