@@ -296,7 +296,7 @@ export function StudentQuestsView({ data }: { data: StudentQuestsData }) {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         {/* Daraja va seriya: telefonda tepada, kompyuterda o'ngda */}
         <aside className="space-y-4 lg:order-2 lg:sticky lg:top-20">
           <section aria-label="Daraja" className="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-surface p-4 space-y-3">
@@ -415,7 +415,7 @@ export function StudentQuestsView({ data }: { data: StudentQuestsData }) {
                   23:59 gacha
                 </span>
               </div>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {daily.map((c) => (
                   <DailyCard key={c.quest._id} card={c} />
                 ))}
@@ -428,7 +428,7 @@ export function StudentQuestsView({ data }: { data: StudentQuestsData }) {
               <h2 id="one-time-title" className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Bir martalik topshiriqlar
               </h2>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {oneTime.map((t) => (
                   <OneTimeCard key={t.id} task={t} />
                 ))}
@@ -481,7 +481,7 @@ export function StudentQuestsView({ data }: { data: StudentQuestsData }) {
                 {tab === "all" ? "Hozircha topshiriq yo'q — mentor yangi topshiriq e'lon qilganda shu yerda ko'rinadi." : "Bu bo'limda topshiriq yo'q."}
               </div>
             ) : (
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {main.map((c) => (
                   <MainCard key={c.quest._id} card={c} />
                 ))}
@@ -499,7 +499,7 @@ export function StudentQuestsView({ data }: { data: StudentQuestsData }) {
                   Barcha nishonlar →
                 </Link>
               </div>
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {data.milestones.map((m) => (
                   <MilestoneCard key={m.id} m={m} />
                 ))}

@@ -2279,7 +2279,7 @@ function RoomInfo({
             </ul>
           </div>
 
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {data.canManage && (
               <Button variant="secondary" onClick={() => setAdding(true)}>
                 <UserPlus className="h-4 w-4" /> A&apos;zo qo&apos;shish

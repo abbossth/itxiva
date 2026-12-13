@@ -115,12 +115,12 @@ export function StudentGamesPanel({ initialSettings, initialGames }: { initialSe
 
       {showSettings && (
         <div className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Toggle checked={settings.enabled} onChange={(v) => setSettings((s) => ({ ...s, enabled: v }))} label="O'quvchilar o'yin yarata oladi" />
             <Toggle checked={settings.blockDuringLessons} onChange={(v) => setSettings((s) => ({ ...s, blockDuringLessons: v }))} label="Dars vaqtida taqiqlash" />
             <Toggle checked={settings.allowGrade} onChange={(v) => setSettings((s) => ({ ...s, allowGrade: v }))} label="Butun sinf uchun ruxsat" />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
               Bir o&apos;quvchi kuniga nechta o&apos;yin yarata oladi
               <input
@@ -181,7 +181,7 @@ export function StudentGamesPanel({ initialSettings, initialGames }: { initialSe
           </div>
           {/* Skidka va bepul davr */}
           <div className="space-y-3 rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-200 dark:bg-emerald-500/5 dark:ring-emerald-500/20">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                 🏷️ Skidka: har bir o&apos;yin necha coin arzon (0 — skidka yo&apos;q)
                 <input
@@ -207,7 +207,7 @@ export function StudentGamesPanel({ initialSettings, initialGames }: { initialSe
                   <span className="ml-1 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-black text-slate-900">rejalashtirilgan</span>
                 ) : null}
               </p>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
                   Boshlanishi
                   <input
@@ -260,7 +260,7 @@ export function StudentGamesPanel({ initialSettings, initialGames }: { initialSe
               <p className="mt-1 text-[11px] text-slate-500">O&apos;zgarish «Saqlash» bosilgandan keyin kuchga kiradi.</p>
             </div>
           </div>
-          <div className="grid gap-3 rounded-xl bg-sky-50 p-3 ring-1 ring-sky-200 sm:grid-cols-2 dark:bg-sky-500/5 dark:ring-sky-500/20">
+          <div className="grid grid-cols-1 gap-3 rounded-xl bg-sky-50 p-3 ring-1 ring-sky-200 sm:grid-cols-2 dark:bg-sky-500/5 dark:ring-sky-500/20">
             <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
               👥 O&apos;yin boshlanishi uchun kamida nechta o&apos;yinchi
               <input
@@ -287,7 +287,7 @@ export function StudentGamesPanel({ initialSettings, initialGames }: { initialSe
               Tayyor o&apos;yinni (coin yig&apos;ilgan va o&apos;yinchilar yetarli) o&apos;yin egasi yoki siz «Boshlash» bilan boshlaysiz. Yangi o&apos;yinlarga qo&apos;llanadi.
             </p>
           </div>
-          <div className="grid gap-3 rounded-xl bg-rose-50 p-3 ring-1 ring-rose-200 sm:grid-cols-2 dark:bg-rose-500/5 dark:ring-rose-500/20">
+          <div className="grid grid-cols-1 gap-3 rounded-xl bg-rose-50 p-3 ring-1 ring-rose-200 sm:grid-cols-2 dark:bg-rose-500/5 dark:ring-rose-500/20">
             <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
               Darsni sababsiz qoldirsa — jonli o&apos;yin necha kun yopiq (0 — cheklov yo&apos;q)
               <input

@@ -32,7 +32,7 @@ export default async function BadgesPage() {
           </Link>
         }
       />
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {rows.map((b) => (
           <section key={b.id} className="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-surface p-4 space-y-3">
             <div className="flex items-center gap-3">

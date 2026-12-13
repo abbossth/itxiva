@@ -842,7 +842,7 @@ function QuestionView({ state, remaining, busy, onReveal }: { state: LiveHostSta
         <TimerBadge ms={remaining} limit={q.timeLimit} big />
       </div>
       {q.options.length > 0 && (
-        <div className="grid flex-1 auto-rows-fr gap-3 sm:grid-cols-2 sm:gap-4">
+        <div className="grid grid-cols-1 flex-1 auto-rows-fr gap-3 sm:grid-cols-2 sm:gap-4">
           {q.options.map((opt, i) => (
             <div
               key={opt}
@@ -996,7 +996,7 @@ function RevealView({
       </div>
 
       {state.distribution.length > 0 ? (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {state.distribution.map((d, i) => (
             <div
               key={d.option}
@@ -1119,7 +1119,7 @@ function TeamRace({ state }: { state: LiveHostState }) {
 function ModeRows({ state }: { state: LiveHostState }) {
   const rows = state.players.slice(0, 5);
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_auto]">
       <ol className="space-y-1.5">
         {rows.map((p, i) => (
           <li key={p.id} className={cn("flex items-center gap-3 rounded-2xl px-4 py-2.5", p.eliminated ? "bg-white/[0.03] text-white/40" : "bg-white/10")}>
@@ -1153,7 +1153,7 @@ function ModeRows({ state }: { state: LiveHostState }) {
 
 function ChestFeed({ events }: { events: LiveHostState["events"] }) {
   return (
-    <ul className="mx-auto grid max-w-3xl gap-1.5 sm:grid-cols-2">
+    <ul className="mx-auto grid grid-cols-1 max-w-3xl gap-1.5 sm:grid-cols-2">
       {events.slice(0, 4).map((e, i) => (
         <li key={i} className="quiz-pop rounded-xl bg-amber-400/15 px-3 py-2 text-sm font-bold text-amber-100" style={{ animationDelay: `${1.4 + i * 0.15}s` }}>
           {e.text}

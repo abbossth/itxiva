@@ -292,7 +292,7 @@ function GameIntro({
           )}
         </div>
 
-        <ul className="grid w-full max-w-md gap-2 text-left text-sm text-slate-200 sm:grid-cols-3 sm:text-center">
+        <ul className="grid grid-cols-1 w-full max-w-md gap-2 text-left text-sm text-slate-200 sm:grid-cols-3 sm:text-center">
           <li className="rounded-2xl bg-white/[0.06] px-3 py-2.5">
             <Zap className="mb-1 inline h-4 w-4 text-amber-300" /> Tez javob — ko&apos;proq ochko
           </li>
@@ -437,7 +437,7 @@ function QuestionScreen({
         </div>
 
         {isChoice && (
-          <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {question.options.map((opt, i) => {
               const on = picked.includes(opt);
               return (

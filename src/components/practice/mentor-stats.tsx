@@ -50,24 +50,27 @@ export function MentorStats({ stats }: { stats: MentorGroupStats }) {
 
       <GroupAdvice groupId={stats.group.id} />
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="p-4 sm:p-5">
           <h3 className="font-bold mb-1">Mavzular bo&apos;yicha guruh natijasi</h3>
           <p className="text-xs text-slate-500 mb-3">To&apos;g&apos;ri javoblar ulushi (shu mavzuni ishlagan o&apos;quvchilar orasida)</p>
           <div className="space-y-2">
             {stats.topicStats.map((t) => (
-              <div key={t.id} className="flex items-center gap-2.5 text-sm">
-                <span className="w-6 text-center">{t.emoji}</span>
-                <span className="flex-1 min-w-0 truncate" title={t.title}>
+              // Telefonda: 1-qatorda mavzu nomi to'liq va foiz, 2-qatorda chiziq va o'quvchilar soni
+              <div key={t.id} className="grid grid-cols-[1.5rem_minmax(0,1fr)_2.5rem] items-center gap-x-2.5 gap-y-1 text-sm sm:grid-cols-[1.5rem_minmax(0,1fr)_3.5rem_8rem_2.5rem]">
+                <span className="text-center">{t.emoji}</span>
+                <span className="min-w-0 truncate" title={t.title}>
                   {t.title}
                 </span>
-                <span className="text-[11px] text-slate-400 w-14 text-right tabular-nums" title="Ishlagan o'quvchilar">
-                  👤 {t.students}
+                <span className="col-start-3 row-start-1 text-right tabular-nums font-semibold sm:col-start-5">{t.accuracy !== null ? `${t.accuracy}%` : "—"}</span>
+                <span className="col-start-2 row-start-2 flex items-center gap-2 sm:contents">
+                  <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800 sm:order-2 sm:col-start-4 sm:row-start-1 sm:h-2.5">
+                    {t.accuracy !== null && <span className={cn("block h-full rounded-full", scoreTone(t.accuracy).split(" ")[0])} style={{ width: `${Math.max(4, t.accuracy)}%` }} />}
+                  </span>
+                  <span className="shrink-0 text-[11px] text-slate-400 tabular-nums sm:order-1 sm:col-start-3 sm:row-start-1 sm:text-right" title="Ishlagan o'quvchilar">
+                    👤 {t.students}
+                  </span>
                 </span>
-                <span className="w-24 sm:w-32 h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  {t.accuracy !== null && <span className={cn("block h-full rounded-full", scoreTone(t.accuracy).split(" ")[0])} style={{ width: `${Math.max(4, t.accuracy)}%` }} />}
-                </span>
-                <span className="w-10 text-right tabular-nums font-semibold">{t.accuracy !== null ? `${t.accuracy}%` : "—"}</span>
               </div>
             ))}
           </div>
@@ -107,7 +110,7 @@ export function MentorStats({ stats }: { stats: MentorGroupStats }) {
 
       <Card className="p-0 overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 p-4 pb-3">
-          <h3 className="font-bold flex-1">O&apos;quvchilar × mavzular</h3>
+          <h3 className="font-bold flex-1 min-w-0">O&apos;quvchilar × mavzular</h3>
           <label className="flex items-center gap-1.5 text-xs text-slate-500">
             <ArrowDownUp className="w-3.5 h-3.5" />
             <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="bg-transparent font-semibold text-slate-700 dark:text-slate-200 outline-none cursor-pointer">
@@ -123,7 +126,7 @@ export function MentorStats({ stats }: { stats: MentorGroupStats }) {
           <table className="w-full text-sm border-separate border-spacing-0">
             <thead>
               <tr className="text-[11px] text-slate-500">
-                <th className="sticky left-0 z-10 bg-white dark:bg-surface text-left font-semibold px-4 py-2 border-b border-slate-100 dark:border-slate-800 min-w-40">O&apos;quvchi</th>
+                <th className="sticky left-0 z-10 bg-white dark:bg-surface text-left font-semibold px-3 sm:px-4 py-2 border-b border-slate-100 dark:border-slate-800 min-w-32 sm:min-w-40">O&apos;quvchi</th>
                 <th className="px-2 py-2 font-semibold border-b border-slate-100 dark:border-slate-800">Tayyorlik</th>
                 <th className="px-2 py-2 font-semibold border-b border-slate-100 dark:border-slate-800" title="Ishlangan turli savollar / aniqlik">Savol · %</th>
                 <th className="px-2 py-2 font-semibold border-b border-slate-100 dark:border-slate-800" title="Oxirgi 7 kundagi javoblar">Hafta</th>
@@ -139,7 +142,7 @@ export function MentorStats({ stats }: { stats: MentorGroupStats }) {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="group">
-                  <td className="sticky left-0 z-10 bg-white dark:bg-surface group-hover:bg-slate-50 dark:group-hover:bg-slate-800/60 px-4 py-2 border-b border-slate-100 dark:border-slate-800">
+                  <td className="sticky left-0 z-10 bg-white dark:bg-surface group-hover:bg-slate-50 dark:group-hover:bg-slate-800/60 px-3 sm:px-4 py-2 border-b shadow-[1px_0_0_0_rgb(241_245_249)] dark:shadow-[1px_0_0_0_rgb(30_41_59)] border-slate-100 dark:border-slate-800">
                     <Link href={`/mentor/practice/students/${r.id}`} className="font-semibold whitespace-nowrap hover:text-teal-600 hover:underline">
                       {r.name}
                     </Link>
@@ -309,7 +312,7 @@ export function PracticeSettingsCard({ initial }: { initial: PracticeSettings })
         <Settings2 className="w-4 h-4" /> Sozlamalar
       </h3>
       <Toggle checked={s.enabled} onChange={(v) => setS({ ...s, enabled: v })} label={s.enabled ? "Testlar bo'limi o'quvchilarga ochiq" : "Testlar bo'limi yopiq"} />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {num("coinsPerStar", "Har yangi yulduz uchun coin", "Bosqichda birinchi marta olingan yulduz")}
         {num("examCoins", "Imtihon sinovidan o'tganda", "60+ ball, kuniga bir marta")}
         {num("dailyCoinCap", "Kunlik coin chegarasi", "Yulduzlardan bir kunda ko'pi bilan")}

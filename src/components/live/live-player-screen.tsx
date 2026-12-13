@@ -573,7 +573,7 @@ function AnswerView({ state, busy, onAnswer }: { state: LivePlayerState; busy: b
       )}
 
       {q.type !== "short_answer" ? (
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:gap-4">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:gap-4">
           {q.options.map((opt, i) => {
             const on = picked.includes(opt);
             const hidden = gone.includes(opt);

@@ -213,7 +213,7 @@ export function QuestForm({ quest, template, context }: { quest: QuestView | nul
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="space-y-4 min-w-0">
           <section className={card}>
             <SectionTitle n={1}>Asosiy ma&apos;lumot</SectionTitle>
@@ -235,7 +235,7 @@ export function QuestForm({ quest, template, context }: { quest: QuestView | nul
 
           <section className={card}>
             <SectionTitle n={2}>Qanday tekshiriladi</SectionTitle>
-            <div role="radiogroup" aria-label="Tekshirish turi" className="grid gap-2 sm:grid-cols-2">
+            <div role="radiogroup" aria-label="Tekshirish turi" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {(["auto", "mentor", "proof", "competition"] as const).map((v) => (
                 <button
                   key={v}
@@ -255,7 +255,7 @@ export function QuestForm({ quest, template, context }: { quest: QuestView | nul
             </div>
 
             {f.verify === "auto" ? (
-              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
                 <Field htmlFor="q-rule" label="Shart">
                   <Select id="q-rule" value={f.autoKind} onChange={(e) => set("autoKind", e.target.value as QuestAutoKind)}>
                     {(Object.keys(AUTO_KIND_LABEL) as QuestAutoKind[]).map((k) => (
@@ -365,7 +365,7 @@ export function QuestForm({ quest, template, context }: { quest: QuestView | nul
                 {f.verify !== "auto" && (
                   <Toggle checked={f.fixedReward} onChange={(v) => set("fixedReward", v)} label="Belgilangan miqdor" />
                 )}
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field htmlFor="q-min" label={f.fixedReward || f.verify === "auto" ? "Coin" : "Coin — eng kami"}>
                     <Input id="q-min" type="number" min={0} value={f.coinsMin} onChange={(e) => set("coinsMin", num(e.target.value))} />
                   </Field>
@@ -431,7 +431,7 @@ export function QuestForm({ quest, template, context }: { quest: QuestView | nul
                 />
               </Field>
             )}
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field htmlFor="q-start" label="Boshlanish" hint="Bo'sh — darhol">
                 <Input id="q-start" type="datetime-local" value={f.startsAt} onChange={(e) => set("startsAt", e.target.value)} />
               </Field>

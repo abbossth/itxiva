@@ -269,7 +269,7 @@ export function AttendanceSettingsForm({ initial }: { initial: AttendanceSetting
           onChange={(v) => set("boostMultiplier", v)}
           options={BOOST_MULTIPLIERS.map((m) => ({ value: m, label: `×${m}` }))}
         />
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
             Boshlanishi
             <Input

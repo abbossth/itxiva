@@ -25,7 +25,7 @@ export default async function MentorPracticeStudentPage({ params }: { params: Pr
     <div className="space-y-4 pb-16">
       <PageHeader icon={UserRound} title={d.student.name} subtitle={`${d.student.groupName} · ${d.course.title} · tayyorlik ${d.readiness}%`} backHref="/mentor/practice" backLabel="Testlar statistikasi" />
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-4">
           {chapters.map((ch) => (
             <Card key={ch} className="p-4 sm:p-5">

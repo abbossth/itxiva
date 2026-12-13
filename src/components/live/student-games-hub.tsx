@@ -172,7 +172,7 @@ export function StudentGamesHub({ setup, games }: { setup: StudentGameSetup | nu
               </div>
               {mode && <p className="text-xs text-white/80">{LIVE_MODES[mode].tagline}</p>}
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <p className="mb-1 text-xs font-bold uppercase tracking-wider text-white/70">Kimlar uchun</p>
                   <div className="flex gap-1.5 rounded-2xl bg-black/20 p-1">

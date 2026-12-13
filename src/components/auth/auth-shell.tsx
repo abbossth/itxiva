@@ -15,7 +15,7 @@ export function AuthShell({ panel, children, below }: { panel: ReactNode; childr
   const footer = <>&copy; {new Date().getFullYear()} ITXiva (itxiva.uz). Xiva, O&apos;zbekiston.</>;
 
   return (
-    <div className="min-h-dvh grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] bg-slate-50 dark:bg-bg selection:bg-teal-500/20">
+    <div className="min-h-dvh grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] bg-slate-50 dark:bg-bg selection:bg-teal-500/20">
       <aside className="relative hidden lg:flex flex-col justify-between gap-10 overflow-hidden bg-slate-950 text-white p-10 xl:p-14">
         <div aria-hidden className="absolute inset-0 opacity-[0.07]" style={{ backgroundImage: PATTERN }} />
         <div aria-hidden className="absolute -top-40 -left-32 h-[28rem] w-[28rem] rounded-full bg-teal-500/30 blur-3xl" />

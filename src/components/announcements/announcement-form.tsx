@@ -135,7 +135,7 @@ export function AnnouncementForm({
   const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] pb-12">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] pb-12">
       <div className="space-y-4">
         {/* Shablonlar */}
         <section className={card}>
@@ -325,7 +325,7 @@ export function AnnouncementForm({
               ))}
             </div>
           )}
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field htmlFor="ann-start" label="Ko'rsatish boshlanadi" hint="Bo'sh — darhol">
               <Input id="ann-start" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
             </Field>

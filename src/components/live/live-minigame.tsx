@@ -234,7 +234,7 @@ function WheelHost({ m, sound }: { m: LiveMinigameView; sound: boolean }) {
         {!done && !m.ended ? (
           <p className="animate-pulse text-3xl font-black">Aylanmoqda…</p>
         ) : (
-          <ul className="live-noscroll grid max-h-full gap-2 overflow-y-auto sm:grid-cols-2">
+          <ul className="live-noscroll grid grid-cols-1 max-h-full gap-2 overflow-y-auto sm:grid-cols-2">
             {results.map((r, i) => (
               <li
                 key={r.id}

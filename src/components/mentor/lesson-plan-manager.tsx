@@ -109,7 +109,7 @@ export function LessonPlanManager({ status }: { status: PlanStatus }) {
           <Stat value={counts.partial} label="Chala" tone="amber" />
           <Stat value={counts.missing} label="Yo'q" tone="rose" />
         </div>
-        <div className="grid sm:grid-cols-3 gap-x-4 gap-y-1 rounded-2xl bg-slate-50 dark:bg-slate-800/40 px-3 py-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-1 rounded-2xl bg-slate-50 dark:bg-slate-800/40 px-3 py-2">
           <Toggle checked={publish} onChange={setPublish} label="Darsni o'quvchilarga ko'rsatish" />
           <Toggle checked={openQuiz} onChange={setOpenQuiz} label="Testni ochish" />
           <Toggle checked={openHomework} onChange={setOpenHomework} label="Uyga vazifani ochish" />

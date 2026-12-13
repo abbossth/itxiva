@@ -107,7 +107,7 @@ export function ReviewQueue({ items: initial, view }: { items: ReviewItem[]; vie
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{view === "pending" ? "Navbat bo'sh — yangi dalil kelganda Telegram'ga xabar keladi." : "Hali tasdiqlangan ish yo'q."}</p>
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start">
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-surface">
             <div role="tablist" className="flex flex-wrap gap-1.5 border-b border-slate-100 dark:border-slate-800 p-3">
               {(["all", "certificate", "project", "other"] as const).map((f) => {
@@ -330,7 +330,7 @@ function ReviewDetail({
         {item.category === "certificate" && <span className="text-xs font-semibold text-amber-800 dark:text-amber-300">Bu o&apos;quvchining {nth}-sertifikati</span>}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {field("Platforma", e.platform)}
         {field("Kurs nomi", e.courseName)}
         {field("Berilgan sana", e.issuedAt ? formatDateUz(e.issuedAt) : null, true)}
@@ -351,7 +351,7 @@ function ReviewDetail({
         </div>
       )}
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {e.fileName ? (
           <div className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 p-5 text-center">
             <FileText className="h-6 w-6 text-slate-500" />
@@ -387,7 +387,7 @@ function ReviewDetail({
       {view === "pending" && q.verify === "proof" && (
         <fieldset className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
           <legend className="px-1 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Qo&apos;lda tekshirish</legend>
-          <div className="grid gap-1 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
             {(
               [
                 ["name", `Ism mos: ${item.student.fullName}`],

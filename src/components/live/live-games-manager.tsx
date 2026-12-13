@@ -253,7 +253,7 @@ function CreateLiveGameDialog({ onClose }: { onClose: () => void }) {
           </Field>
 
           <Field label="O'yin turi">
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {LIVE_GAME_MODES.map((m) => {
                 const Icon = MODE_ICONS[m];
                 const on = mode === m;
@@ -288,7 +288,7 @@ function CreateLiveGameDialog({ onClose }: { onClose: () => void }) {
 
           {mode === "arena" && (
             <Field label="Jang turi">
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {[
                   { v: false, icon: "⚔️", title: "Hamma alohida", text: "Har kim o'zi uchun — hamma hammaga qarshi otishma" },
                   { v: true, icon: "🤝", title: "Jamoaviy", text: "O'quvchilar jamoalarga bo'linadi, jamoadoshga o'q tegmaydi, yiqilganni qutqarish mumkin. Oxirgi qolgan jamoa yutadi (+400 har a'zoga)" },
@@ -320,7 +320,7 @@ function CreateLiveGameDialog({ onClose }: { onClose: () => void }) {
           {(mode === "tug" || mode === "football") && <p className="text-xs text-slate-500">Bu o&apos;yin doim 2 jamoa: Qizillar va Ko&apos;klar.</p>}
 
           <Field label="Savollar">
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {(["today", "all"] as LiveGameSource[]).map((s) => {
                 const n = s === "today" ? group?.today ?? 0 : group?.all ?? 0;
                 return (
@@ -390,7 +390,7 @@ function CreateLiveGameDialog({ onClose }: { onClose: () => void }) {
 
           {isTeamMode(mode) && arena && (
             <Field label="Kiber jang qanday o'tadi">
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {[
                   { v: true, title: "Jamoaviy", text: "Jamoadoshlar birga jang qiladi, bir-biriga o'q tegmaydi. Oxirgi qolgan jamoa yutadi (+400 har a'zoga)" },
                   { v: false, title: "Individual", text: "Hamma hammaga qarshi — jamoadoshni ham yiqitish mumkin" },

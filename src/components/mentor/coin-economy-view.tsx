@@ -133,7 +133,7 @@ export function CoinEconomyView({ data }: { data: CoinEconomy }) {
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section className={card} aria-labelledby="sources">
           <h2 id="sources" className="font-bold text-slate-900 dark:text-slate-100">Coin qayerdan keladi</h2>
           <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">Oxirgi {data.days} kun · manbalar bo&apos;yicha</p>
@@ -181,7 +181,7 @@ export function CoinEconomyView({ data }: { data: CoinEconomy }) {
         </section>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section id="plan" className={cn(card, "scroll-mt-24 space-y-4")} aria-labelledby="plan-title">
           <div>
             <h2 id="plan-title" className="font-bold text-slate-900 dark:text-slate-100">Maqsadli reja</h2>

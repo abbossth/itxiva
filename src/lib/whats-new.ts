@@ -29,6 +29,38 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-mobile-polish-2026-12-14",
+    date: "2026-12-14",
+    audience: "student",
+    badge: "Telefon",
+    title: "Telefonda qulayroq 📱",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📱",
+        title: "Hamma narsa ekranga sig'adi",
+        text: "Telefonda «Testlar» bo'limidagi kartalar endi ekrandan chiqib ketmaydi, mavzu filtrlari surilishini ko'rsatadi. «Xabarlar» tugmasi kichraydi va pastga aylantirganingizda yashirinadi — savol va tugmalarni yopmaydi. Imtihon paytida u umuman ko'rinmaydi.",
+      },
+    ],
+    cta: { label: "Testlarni ochish", href: "/practice" },
+  },
+  {
+    id: "mentor-mobile-polish-2026-12-14",
+    date: "2026-12-14",
+    audience: "mentor",
+    badge: "Telefon",
+    title: "Telefonda ustoz sahifalari tuzatildi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📱",
+        title: "Testlar statistikasi va guruhlar",
+        text: "«Testlar statistikasi»da mavzu nomlari telefonda to'liq ko'rinadi (chiziq va o'quvchilar soni ikkinchi qatorda), o'quvchi sahifasi va jadvallar ekrandan chiqib ketmaydi. Guruhdagi o'quvchi kartasida Coin / Parol / Ko'chirish / O'chirish tugmalari sig'adi. Barcha sahifalar 375px ekranda tekshirildi. «Xabarlar» tugmasi telefonda kichik va aylantirganda yashirinadi.",
+      },
+    ],
+    cta: { label: "Testlar statistikasi", href: "/mentor/practice" },
+  },
+  {
     id: "student-chat-reactions-2026-12-14",
     date: "2026-12-14",
     audience: "student",

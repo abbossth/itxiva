@@ -241,7 +241,7 @@ export function ZoneHost({ gameId, z, sound, actions }: { gameId: string; z: Liv
       {z.ended ? (
         <div className="min-h-0 flex-1 overflow-y-auto rounded-3xl bg-(--g-panel) p-4 ring-1 ring-(--g-success)/30">
           <p className="mb-3 text-xs font-black uppercase tracking-[0.35em] text-(--g-success-light)">Natijalar</p>
-          <ol className="grid gap-2 sm:grid-cols-2">
+          <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {z.rows.map((r, i) => {
               const look = looks?.get(r.id);
               return (

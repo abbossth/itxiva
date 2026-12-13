@@ -112,7 +112,7 @@ export function QuestDetailView({ data }: { data: StudentQuestDetail }) {
         </p>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <aside className="space-y-4 lg:order-2">
           <div className="flex items-start gap-3 rounded-2xl border border-amber-400/50 bg-amber-50 dark:bg-amber-500/10 p-4">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-500 text-white">
@@ -220,7 +220,7 @@ export function QuestDetailView({ data }: { data: StudentQuestDetail }) {
                 </Field>
               )}
               {(ev.certId || q.guard.dateAfterJoin) && (
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {ev.certId && (
                     <Field htmlFor="ev-id" label="Sertifikat ID">
                       <Input id="ev-id" value={certId} onChange={(e) => setCertId(e.target.value)} maxLength={120} className="font-mono" />
@@ -235,7 +235,7 @@ export function QuestDetailView({ data }: { data: StudentQuestDetail }) {
               )}
               {ev.file && (
                 <Field label={isCertificate ? "Sertifikat fayli" : "Fayl"} hint="PDF, JPG yoki PNG · 10 MB gacha">
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {file && (
                       <div className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
                         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-rose-500/10 text-[10px] font-black text-rose-600">

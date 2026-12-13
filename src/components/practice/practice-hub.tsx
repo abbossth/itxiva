@@ -194,7 +194,7 @@ export function PracticeHub({ hub }: { hub: Hub }) {
               </button>
             )}
           </label>
-          <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-1 px-1 pb-0.5" role="tablist" aria-label="Mavzular filtri">
+          <div className="flex min-w-0 gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-1 px-1 pb-0.5 pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-28px),transparent)] sm:pr-1 sm:[mask-image:none]" role="tablist" aria-label="Mavzular filtri">
             {(
               [
                 ["all", "Hammasi"],
@@ -249,7 +249,7 @@ export function PracticeHub({ hub }: { hub: Hub }) {
               ⭐ {st.got}/{st.max}
             </span>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {ch.topics.map((t) => (
               <TopicCard key={t.id} topic={t} isNext={hub.next?.topic === t.id} onStart={(lvl) => start("stage", t.id, lvl)} busyLevel={pending && busy?.startsWith(`stage:${t.id}:`) ? Number(busy.split(":")[2]) : null} onSummary={() => setSheet(t)} />
             ))}
@@ -259,7 +259,7 @@ export function PracticeHub({ hub }: { hub: Hub }) {
       })}
 
       {(hub.recent.length > 0 || hub.exams.length > 0) && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {hub.recent.length > 0 && (
             <Card className="p-4 sm:p-5">
               <h3 className="font-bold mb-3">So&apos;nggi mashqlar</h3>

@@ -51,7 +51,20 @@ export function ChatDock({ me, role }: { me: string; role: "mentor" | "student" 
 
   const onChatPage = pathname?.startsWith("/chat") ?? false;
   // Jonli o'yin va test yechish paytida suzuvchi tugma chalg'itmaydi (test oynasining pastki paneli bilan ustma-ust ham tushmaydi)
-  const hidden = onChatPage || /^\/(live|practice)\/[^/]+/.test(pathname ?? "");
+  const hidden = onChatPage || /^\/(live|practice)\/[^/]+/.test(pathname ?? "") || /^\/exams\/[^/]+\/?$/.test(pathname ?? "");
+  // Telefonda pastga aylantirilganda tugma yashirinadi (matn va tugmalarni yopmasin), tepaga aylantirilganda qaytadi
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) < 8) return;
+      setTucked(y > last && y > 80);
+      last = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     isOpen.current = open;
@@ -195,7 +208,11 @@ export function ChatDock({ me, role }: { me: string; role: "mentor" | "student" 
         <button
           onClick={() => toggle(true)}
           aria-label={total ? `Xabarlar, ${total} ta o'qilmagan` : "Xabarlar"}
-          className="chat-dock-in fixed bottom-[84px] right-4 z-[45] flex cursor-pointer items-center gap-3 rounded-full border border-slate-200 bg-white py-2 pl-4 pr-2 shadow-xl transition-transform hover:-translate-y-0.5 dark:border-slate-700 dark:bg-slate-900 md:bottom-6 md:right-6"
+          className={cn(
+            "chat-dock-in fixed bottom-[84px] right-3 z-[45] flex h-12 w-12 cursor-pointer items-center justify-center gap-3 rounded-full border border-slate-200 bg-white shadow-xl transition-transform duration-300 hover:-translate-y-0.5 dark:border-slate-700 dark:bg-slate-900",
+            "md:bottom-6 md:right-6 md:h-auto md:w-auto md:justify-start md:py-2 md:pl-4 md:pr-2 md:translate-y-0",
+            tucked && "translate-y-[calc(100%+96px)]"
+          )}
         >
           <span className="relative">
             <Send className="h-6 w-6 -rotate-12 text-slate-800 dark:text-slate-100" />
@@ -205,15 +222,15 @@ export function ChatDock({ me, role }: { me: string; role: "mentor" | "student" 
               </span>
             )}
           </span>
-          <span className="hidden text-base font-extrabold sm:inline">Xabarlar</span>
+          <span className="hidden text-base font-extrabold md:inline">Xabarlar</span>
           {data && data.recent.length > 0 ? (
-            <span className="flex -space-x-2.5">
+            <span className="hidden -space-x-2.5 md:flex">
               {data.recent.map((r) => (
                 <Initials key={r.id} name={r.title} mentor={r.kind === "general"} size="sm" className="ring-2 ring-white dark:ring-slate-900" />
               ))}
             </span>
           ) : (
-            <span className="w-1" />
+            <span className="hidden w-1 md:block" />
           )}
         </button>
       )}

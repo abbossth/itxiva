@@ -152,7 +152,7 @@ export function PremiumView({ initial, name }: { initial: MyPremium; name: strin
             </span>
           )}
         </div>
-        <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
           {/* Chat */}
           <div className="space-y-1.5 rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/60">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Chat</p>
@@ -276,7 +276,7 @@ export function PremiumView({ initial, name }: { initial: MyPremium; name: strin
       {/* Imkoniyatlar */}
       <section className={cn(card, "space-y-3")}>
         <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Premium bilan</p>
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {PREMIUM_PERKS.map((p) => (
             <li key={p.title} className="flex gap-3">
               <span className="text-xl leading-6">{p.icon}</span>

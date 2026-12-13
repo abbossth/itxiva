@@ -140,7 +140,7 @@ export function ExamStartCard({ exam, attemptNumber = 1 }: ExamStartCardProps) {
             <h2 id="exam-how" className="text-sm font-bold text-slate-900 dark:text-slate-100">
               Imtihon qanday o&apos;tadi
             </h2>
-            <ul className="grid gap-3 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Rule icon={Timer} title="Taymer serverda" text={`Boshlaganingizdan so'ng ${exam.durationMinutes} daqiqa hisoblanadi.`} />
               <Rule icon={Save} title="Avtomatik saqlash" text="Javoblaringiz har 30 soniyada saqlanib boradi." />
               <Rule icon={Send} title="Avtomatik topshirish" text="Vaqt tugasa, ishingiz o'zi topshiriladi." />

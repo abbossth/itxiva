@@ -189,7 +189,7 @@ export function QuestionBank({
               </div>
               <QuestionText text={q.prompt} compact className="text-[15px] font-medium" />
               {q.type === "choice" ? (
-                <div className="grid sm:grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {q.options.map((o, i) => (
                     <div key={i} className={cn("flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-sm", i === q.correctIndex ? "bg-emerald-50 dark:bg-emerald-500/10 font-semibold" : "bg-slate-50 dark:bg-slate-800/50")}>
                       <span className={cn("shrink-0 w-5 h-5 rounded text-[10px] font-black flex items-center justify-center", i === q.correctIndex ? "bg-emerald-500 text-white" : "bg-slate-200 dark:bg-slate-700")}>
@@ -330,7 +330,7 @@ function QuestionEditor({
     <Modal isOpen onClose={onClose} title={row ? "Savolni tahrirlash" : "Yangi savol"} maxWidth="2xl">
       <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1 -mr-1">
         {row?.source === "bank" && <p className="text-xs rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 p-2.5">Bu tayyor bank savoli. Saqlasangiz, sizning variantingiz qoladi — bank yangilanganda ustidan yozilmaydi.</p>}
-        <div className="grid sm:grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <label className="sm:col-span-3 space-y-1">
             <span className="text-xs font-semibold">Mavzu</span>
             <Select value={topic} onChange={(e) => setTopic(e.target.value)}>

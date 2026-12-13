@@ -151,7 +151,7 @@ export function CharacterEditor({ initial }: { initial: MyCharacter }) {
   const colorable = look.outfit === "tee" || look.outfit === "hoodie" || look.outfit === "hero";
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       {/* Ko'rinish */}
       <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-950 p-4 text-white shadow-xs dark:border-slate-800/80 lg:sticky lg:top-4 lg:self-start">
         <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-teal-400/20 blur-3xl" />

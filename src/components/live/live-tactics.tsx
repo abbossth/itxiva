@@ -59,7 +59,7 @@ export function TacticView({
 
       {state.mode === "bridge" && me && <PlankHint step={me.progress} plank={t.plank} />}
 
-      <div className="grid gap-2.5 sm:grid-cols-3 lg:gap-4">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:gap-4">
         {list.map((tc) => {
           const why = disabledWhy(tc);
           const on = t.picked === tc.id;
