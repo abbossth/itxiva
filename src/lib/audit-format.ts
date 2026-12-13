@@ -49,6 +49,7 @@ const ACTIONS: Record<string, { label: string; tone: AuditTone; category: AuditC
   ARCHIVE_PURGE: { label: "Arxivdan butunlay o'chirildi", tone: "danger", category: "other" },
   UPDATE_SETTINGS: { label: "Platforma sozlamalari o'zgartirildi", tone: "teal", category: "other" },
   UPDATE_GAMIFICATION: { label: "Gamifikatsiya sozlamalari o'zgartirildi", tone: "teal", category: "other" },
+  UPDATE_PREMIUM_PRICE: { label: "Premium narxi o'zgartirildi", tone: "teal", category: "other" },
   PRACTICE_QUESTION_CREATE: { label: "Testlar: savol qo'shildi", tone: "success", category: "exams" },
   PRACTICE_QUESTION_UPDATE: { label: "Testlar: savol tahrirlandi", tone: "teal", category: "exams" },
   PRACTICE_QUESTION_ENABLE: { label: "Testlar: savol yoqildi", tone: "teal", category: "exams" },

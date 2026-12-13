@@ -6,7 +6,8 @@ import { User } from "@/lib/db/models/user.model";
 import { getCurrentUser, requireStudent } from "@/lib/auth/guards";
 import { awardCoins } from "@/lib/gamification/award";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { PREMIUM_DAYS, PREMIUM_PRICE, cleanStyle, daysLeft, isPremium, mergeStyle, storedStyle, type PremiumStyle } from "@/lib/premium";
+import { getAppSettings } from "@/lib/settings";
+import { PREMIUM_DAYS, cleanStyle, daysLeft, isPremium, mergeStyle, storedStyle, type PremiumStyle } from "@/lib/premium";
 import { cleanLook, gameLook, type GameLook } from "@/lib/character/catalog";
 import type { ActionResult } from "./auth.actions";
 
@@ -22,13 +23,13 @@ export interface MyPremium {
 }
 
 async function load(userId: string): Promise<MyPremium | null> {
-  const u = await User.findById(userId).select("premiumUntil premiumStyle spendableBalance character level").lean();
+  const [u, settings] = await Promise.all([User.findById(userId).select("premiumUntil premiumStyle spendableBalance character level").lean(), getAppSettings()]);
   if (!u) return null;
   const until = u.premiumUntil ? new Date(u.premiumUntil).toISOString() : null;
   const lvl = Math.max(1, u.level ?? 1);
   const raw = (u.character?.look ?? null) as Record<string, unknown> | null;
   const look = gameLook(cleanLook(raw, u.character?.owned ?? [], lvl, u.character?.power ?? 0, raw?.color), lvl);
-  return { active: isPremium(until), until, daysLeft: daysLeft(until), style: cleanStyle(u.premiumStyle), balance: u.spendableBalance ?? 0, price: PREMIUM_PRICE, look };
+  return { active: isPremium(until), until, daysLeft: daysLeft(until), style: cleanStyle(u.premiumStyle), balance: u.spendableBalance ?? 0, price: settings.premiumPrice, look };
 }
 
 export async function getMyPremiumAction(): Promise<MyPremium | null> {
@@ -46,16 +47,17 @@ export async function buyPremiumAction(): Promise<ActionResult<MyPremium>> {
   await connectToDatabase();
   const u = await User.findById(session.userId).select("premiumUntil").lean();
   if (!u) return { success: false, message: "Foydalanuvchi topilmadi" };
+  const price = (await getAppSettings()).premiumPrice;
   const paid = await awardCoins({
     studentId: session.userId,
-    coin: -PREMIUM_PRICE,
+    coin: -price,
     xp: 0,
     type: "purchase",
     description: `IT Xiva Premium — ${PREMIUM_DAYS} kun`,
     // Ikki marta bosilsa ham bir marta yechiladi (10 soniya oynasi)
     idempotencyKey: `premium:${session.userId}:${Math.floor(Date.now() / 10_000)}`,
   });
-  if (!paid.ok) return { success: false, message: paid.reason === "insufficient" ? `Balansingizda yetarli coin yo'q (${PREMIUM_PRICE} coin kerak)` : "Foydalanuvchi topilmadi" };
+  if (!paid.ok) return { success: false, message: paid.reason === "insufficient" ? `Balansingizda yetarli coin yo'q (${price} coin kerak)` : "Foydalanuvchi topilmadi" };
   // Faqat haqiqatda to'langanda va bazadagi joriy muddatdan uzaytiriladi (takroriy bosish bepul 30 kun bermasin,
   // ikki xarid bir vaqtda kelsa ham ikkalasi qo'shiladi)
   if (paid.applied) {

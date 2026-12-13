@@ -4,7 +4,7 @@
 // chiqish, nomini o'zgartirish), foydalanuvchi qidirish, mentor taqiqi. Ro'yxat va xabarlar — /api/chat/* (GET).
 
 import mongoose from "mongoose";
-import { isReaction } from "@/lib/chat/reactions";
+import { isPremiumReaction, isReaction, nextReactions } from "@/lib/chat/reactions";
 import { unstable_rethrow } from "next/navigation";
 import { connectToDatabase } from "@/lib/db/connect";
 import { ChatMessage, ChatRead, ChatRoom } from "@/lib/db/models/chat.model";
@@ -506,7 +506,7 @@ export async function deleteChatGroupAction(roomId: string): Promise<Result<{ de
 
 
 /** Reaksiya qo'yish/olib tashlash (bir odam — bitta reaksiya; xuddi shunisi qayta bosilsa olinadi) */
-export async function toggleChatReactionAction(messageId: string, emoji: string): Promise<Result<{ emoji: string | null }>> {
+export async function toggleChatReactionAction(messageId: string, emoji: string): Promise<Result<{ mine: string[] }>> {
   try {
     const v = await viewer();
     if (!v) return fail("Tizimga kiring");
@@ -518,11 +518,14 @@ export async function toggleChatReactionAction(messageId: string, emoji: string)
     if (!msg || msg.deletedAt) return fail("Xabar topilmadi");
     const room = await ChatRoom.findById(msg.roomId).lean();
     if (!room || !canRead(room, v)) return fail("Xabar topilmadi");
-    const had = (msg.reactions ?? []).find((r) => String(r.userId) === v.userId);
-    const next = had?.emoji === emoji ? null : emoji;
+    const mine = (msg.reactions ?? []).filter((r) => String(r.userId) === v.userId).map((r) => r.emoji);
+    const premium = await hasPremium(v);
+    // Premium reaksiyani faqat Premium egasi qo'yadi (olib tashlash — hammaga mumkin)
+    if (isPremiumReaction(emoji) && !mine.includes(emoji) && !premium) return fail("Bu reaksiya — IT Xiva Premium uchun");
+    const next = nextReactions(mine, emoji, premium);
     await ChatMessage.updateOne({ _id: msg._id }, { $pull: { reactions: { userId: oid(v.userId) } }, $set: { changedAt: new Date() } });
-    if (next) await ChatMessage.updateOne({ _id: msg._id }, { $push: { reactions: { emoji: next, userId: oid(v.userId) } } });
-    return { success: true, data: { emoji: next } };
+    if (next.length) await ChatMessage.updateOne({ _id: msg._id }, { $push: { reactions: { $each: next.map((e) => ({ emoji: e, userId: oid(v.userId) })) } } });
+    return { success: true, data: { mine: next } };
   } catch (err) {
     return errorOf(err, "Reaksiya qo'yib bo'lmadi");
   }

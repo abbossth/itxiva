@@ -20,6 +20,8 @@ export interface IAppSettings extends Document {
   studentGames?: Record<string, unknown> | null;
   /** Davomat coin/XP qoidalari — `parseAttendance` (src/lib/attendance/settings.ts) bilan o'qiladi */
   attendance?: Record<string, unknown> | null;
+  /** IT Xiva Premium narxi (coin, 1 oy) — `parsePremiumPrice` (src/lib/premium.ts); null — sukut (450) */
+  premiumPrice?: number | null;
   /** Bir martalik ma'lumot tuzatishlari (ID'lar) — qayta bajarilmasligi uchun */
   appliedFixes?: string[];
 }
@@ -35,6 +37,7 @@ const AppSettingsSchema = new Schema<IAppSettings>(
     ambience: { type: Schema.Types.Mixed, default: null },
     studentGames: { type: Schema.Types.Mixed, default: null },
     attendance: { type: Schema.Types.Mixed, default: null },
+    premiumPrice: { type: Number, default: null },
     appliedFixes: { type: [String], default: [] },
   },
   { timestamps: true }

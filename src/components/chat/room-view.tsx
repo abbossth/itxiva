@@ -66,8 +66,8 @@ import {
 import type { ChatMessageItem, ChatReader, ChatRoomItem } from "@/lib/chat/core";
 import { STICKER_PACKS } from "@/lib/chat/stickers";
 import { PASTE_MAX } from "@/components/anti-cheat/paste-limit";
-import { QUICK_REACTIONS, REACTION_GROUPS } from "@/lib/chat/reactions";
-import { GIFS, PREMIUM_STICKERS, isGif, isPremiumSticker, searchEmoji } from "@/lib/chat/media-catalog";
+import { PREMIUM_REACTIONS, PREMIUM_REACTION_LIMIT, QUICK_REACTIONS, REACTION_GROUPS, isPremiumReaction, nextReactions } from "@/lib/chat/reactions";
+import { GIFS, PREMIUM_STICKERS, isGif, isPremiumSticker, premiumSticker, searchEmoji } from "@/lib/chat/media-catalog";
 import { bubbleOf } from "@/lib/premium";
 import { AnimatedEmoji, AnimatedSticker } from "./animated-sticker";
 import { ChatGif } from "./chat-gif";
@@ -780,24 +780,36 @@ export function RoomView({
   };
 
   const react = async (m: ChatMessageItem, emoji: string) => {
-    // Darhol ko'rsatiladi, server javobini kutmaydi
-    const apply = (list: ChatMessageItem["reactions"], next: string | null) => {
+    // Darhol ko'rsatiladi, server javobini kutmaydi; keyin server qaytargan ro'yxat bilan tekislanadi
+    const setMine = (list: ChatMessageItem["reactions"], mine: string[]) => {
       const without = list.map((r) => ({ ...r, users: r.users.filter((u) => u !== me) })).filter((r) => r.users.length);
-      if (!next) return without;
-      const hit = without.find((r) => r.emoji === next);
-      return hit ? without.map((r) => (r.emoji === next ? { ...r, users: [...r.users, me] } : r)) : [...without, { emoji: next, users: [me] }];
+      for (const e of mine) {
+        const hit = without.find((r) => r.emoji === e);
+        if (hit) hit.users = [...hit.users, me];
+        else without.push({ emoji: e, users: [me] });
+      }
+      return without;
     };
-    const mineNow = m.reactions.find((r) => r.users.includes(me))?.emoji;
-    const next = mineNow === emoji ? null : emoji;
-    if (next) {
+    const update = (mine: string[]) => setMessages((prev) => (prev ?? []).map((x) => (x.id === m.id ? { ...x, reactions: setMine(x.reactions, mine) } : x)));
+    const mineNow = m.reactions.filter((r) => r.users.includes(me)).map((r) => r.emoji);
+    const premium = (await loadMedia()).premium;
+    if (isPremiumReaction(emoji) && !premium && !mineNow.includes(emoji)) {
+      toast.info("Animatsiyali reaksiyalar — IT Xiva Premium uchun ✨");
+      return;
+    }
+    if (!mineNow.includes(emoji)) {
       const n = ++burstSeq;
-      setBurst({ id: m.id, emoji: next, n });
+      setBurst({ id: m.id, emoji, n });
       setTimeout(() => setBurst((b) => (b?.n === n ? null : b)), 1000);
     }
-    setMessages((prev) => (prev ?? []).map((x) => (x.id === m.id ? { ...x, reactions: apply(x.reactions, next) } : x)));
+    update(nextReactions(mineNow, emoji, premium));
     const r = await toggleChatReactionAction(m.id, emoji);
-    if (!r.success) toast.error(r.error);
+    if (!r.success) {
+      toast.error(r.error);
+      update(mineNow);
+    } else update(r.data.mine);
   };
+
 
   const jump = (id: string) => {
     const el = document.getElementById(`msg-${id}`);
@@ -818,6 +830,7 @@ export function RoomView({
         setMenu({ m: a.m, x: Math.max(8, Math.min(a.x, window.innerWidth - 368)), y: Math.max(8, Math.min(a.y, window.innerHeight - 460)) });
       } else if (a.t === "pick") {
         if (a.m.deleted) return;
+        void loadMedia();
         setPicker({ m: a.m, x: a.x, y: a.y });
       } else if (a.t === "react") void react(a.m, a.emoji);
       else if (a.t === "jump") jump(a.id);
@@ -1281,7 +1294,8 @@ export function RoomView({
             onKeyDown={(e) => e.key === "Escape" && setPicker(null)}
           >
             <ReactionPicker
-              current={picker.m.reactions.find((r) => r.users.includes(me))?.emoji ?? null}
+              current={picker.m.reactions.filter((r) => r.users.includes(me)).map((r) => r.emoji)}
+              premium={media?.premium ?? null}
               onPick={(e) => {
                 setPicker(null);
                 void react(picker.m, e);
@@ -1308,7 +1322,8 @@ export function RoomView({
           >
             <div className="border-b border-slate-100 dark:border-slate-700">
               <ReactionPicker
-                current={menu.m.reactions.find((r) => r.users.includes(me))?.emoji ?? null}
+                current={menu.m.reactions.filter((r) => r.users.includes(me)).map((r) => r.emoji)}
+                premium={media?.premium ?? null}
                 onPick={(e) => {
                   setMenu(null);
                   void react(menu.m, e);
@@ -1771,26 +1786,32 @@ function keepInView(el: HTMLElement | null) {
   return () => ro.disconnect();
 }
 
-/** Reaksiya tanlash: 8 ta tezkor emoji (kattaroq, birin-ketin chiqadi) va «+» bilan to'liq ro'yxat */
-function ReactionPicker({ current, onPick }: { current: string | null; onPick: (emoji: string) => void }) {
+/** Reaksiya tanlash: 8 ta tezkor emoji (kattaroq, birin-ketin chiqadi), «+» bilan to'liq ro'yxat va ✨ Premium animatsiyali reaksiyalar */
+function ReactionPicker({ current, premium, onPick }: { current: string[]; premium: boolean | null; onPick: (emoji: string) => void }) {
   const [all, setAll] = useState(false);
-  const opt = (e: string, i: number, big: boolean) => (
-    <button
-      key={e}
-      type="button"
-      onClick={() => onPick(e)}
-      aria-label={`Reaksiya ${e}`}
-      aria-pressed={current === e}
-      style={{ animationDelay: `${Math.min(i, 10) * 22}ms` }}
-      className={cn(
-        "reaction-opt flex shrink-0 cursor-pointer items-center justify-center rounded-full leading-none transition-transform duration-150 hover:-translate-y-0.5 hover:scale-[1.3] focus-visible:scale-[1.2] focus-visible:outline-none active:scale-95",
-        big ? "h-9 w-9 text-[25px]" : "h-9 w-full text-[22px]",
-        current === e ? "bg-teal-100 ring-2 ring-teal-400/70 dark:bg-teal-500/25" : "hover:bg-slate-100 dark:hover:bg-slate-700/70"
-      )}
-    >
-      {e}
-    </button>
-  );
+  const opt = (e: string, i: number, big: boolean) => {
+    const anim = isPremiumReaction(e);
+    const locked = anim && premium === false;
+    return (
+      <button
+        key={e}
+        type="button"
+        onClick={() => onPick(e)}
+        aria-label={`Reaksiya ${anim ? (premiumSticker(e)?.name ?? e) : e}${locked ? " (Premium)" : ""}`}
+        aria-pressed={current.includes(e)}
+        style={{ animationDelay: `${Math.min(i, 10) * 22}ms` }}
+        className={cn(
+          "reaction-opt relative flex shrink-0 cursor-pointer items-center justify-center rounded-full leading-none transition-transform duration-150 hover:-translate-y-0.5 hover:scale-[1.3] focus-visible:scale-[1.2] focus-visible:outline-none active:scale-95",
+          big ? "h-9 w-9 text-[25px]" : "h-9 w-full text-[22px]",
+          current.includes(e) ? "bg-teal-100 ring-2 ring-teal-400/70 dark:bg-teal-500/25" : "hover:bg-slate-100 dark:hover:bg-slate-700/70",
+          locked && "opacity-60"
+        )}
+      >
+        {anim ? <AnimatedSticker id={e} size={30} /> : e}
+        {locked && <span className="absolute -right-0.5 -top-0.5 text-[10px]">🔒</span>}
+      </button>
+    );
+  };
   return (
     <div>
       <div className="flex items-center justify-between gap-0.5 overflow-x-auto px-1.5 py-1.5 [scrollbar-width:none]">
@@ -1806,7 +1827,20 @@ function ReactionPicker({ current, onPick }: { current: string | null; onPick: (
         </button>
       </div>
       {all && (
-        <div className="max-h-56 overflow-y-auto border-t border-slate-100 px-2 pb-2 dark:border-slate-700">
+        <div className="max-h-64 overflow-y-auto border-t border-slate-100 px-2 pb-2 dark:border-slate-700">
+          <p className="flex items-center gap-1.5 px-1 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-violet-600 dark:text-violet-300">
+            ✨ Premium
+            <span className="font-semibold normal-case tracking-normal text-slate-400">· {PREMIUM_REACTION_LIMIT} tagacha reaksiya</span>
+          </p>
+          {premium === false && (
+            <a href="/premium" className="mb-1.5 flex items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-1.5 text-[11px] font-bold text-white">
+              <span>Animatsiyali reaksiyalar va bir xabarga {PREMIUM_REACTION_LIMIT} tagacha reaksiya</span>
+              <span className="shrink-0">Olish →</span>
+            </a>
+          )}
+          <div className="grid grid-cols-8 gap-0.5 rounded-xl bg-gradient-to-br from-violet-50 to-fuchsia-50 p-1 dark:from-violet-500/10 dark:to-fuchsia-500/10">
+            {PREMIUM_REACTIONS.map((e, i) => opt(e, i, false))}
+          </div>
           {REACTION_GROUPS.map((g) => (
             <div key={g.title}>
               <p className="px-1 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">{g.title}</p>
@@ -1835,10 +1869,11 @@ function ReactionChips({ m, me, onAction, className }: { m: ChatMessageItem; me:
             title={on ? "Reaksiyani olib tashlash" : "Shu reaksiyani qo'yish"}
             className={cn(
               "reaction-pop relative z-[1] flex h-7 cursor-pointer items-center gap-1 rounded-full border px-2 text-[15px] leading-none shadow-sm transition-transform hover:scale-110 active:scale-95",
-              on ? "border-teal-400 bg-teal-50 dark:border-teal-500 dark:bg-teal-500/20" : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"
+              on ? "border-teal-400 bg-teal-50 dark:border-teal-500 dark:bg-teal-500/20" : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800",
+              isPremiumReaction(r.emoji) && "reaction-premium"
             )}
           >
-            <span>{r.emoji}</span>
+            {isPremiumReaction(r.emoji) ? <AnimatedSticker id={r.emoji} size={22} className="-my-1" /> : <span>{r.emoji}</span>}
             {r.users.length > 1 && (
               <span key={r.users.length} className="reaction-pop text-xs font-bold tabular-nums text-slate-600 dark:text-slate-300">
                 {r.users.length}
@@ -1870,7 +1905,7 @@ function ReactionBurst({ burst }: { burst: { emoji: string; n: number } }) {
           className="reaction-burst absolute text-2xl"
           style={{ "--dx": `${p.dx}px`, "--rot": `${p.rot}deg`, animationDelay: `${i * 45}ms` } as React.CSSProperties}
         >
-          {burst.emoji}
+          {isPremiumReaction(burst.emoji) ? (i % 2 ? "✨" : (premiumSticker(burst.emoji)?.emoji ?? "✨")) : burst.emoji}
         </span>
       ))}
     </span>

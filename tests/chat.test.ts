@@ -169,12 +169,12 @@ describe("chat: javob, reaksiya, stiker", () => {
     expect(a.success && a.data.replyTo).toMatchObject({ id: q.data.id, senderName: "Ali Valiyev", text: "Uy vazifa nechanchi bet?" });
 
     const t0 = new Date(Date.now() - 1);
-    expect(await chat.toggleChatReactionAction(q.data.id, "👍")).toEqual({ success: true, data: { emoji: "👍" } });
-    expect(await chat.toggleChatReactionAction(q.data.id, "❤️")).toEqual({ success: true, data: { emoji: "❤️" } });
+    expect(await chat.toggleChatReactionAction(q.data.id, "👍")).toEqual({ success: true, data: { mine: ["👍"] } });
+    expect(await chat.toggleChatReactionAction(q.data.id, "❤️")).toEqual({ success: true, data: { mine: ["❤️"] } });
     const changed = await core.loadChanged(general.id, t0);
     expect(changed.map((m) => m.id)).toEqual([q.data.id]);
     expect(changed[0].reactions).toEqual([{ emoji: "❤️", users: [String(vali._id)] }]); // bitta odam — bitta reaksiya
-    expect(await chat.toggleChatReactionAction(q.data.id, "❤️")).toEqual({ success: true, data: { emoji: null } });
+    expect(await chat.toggleChatReactionAction(q.data.id, "❤️")).toEqual({ success: true, data: { mine: [] } });
     expect(await chat.toggleChatReactionAction(q.data.id, "💩")).toMatchObject({ success: false });
   });
 
@@ -550,5 +550,41 @@ describe("chat: xabarni uzatish", () => {
     expect(await chat.forwardChatMessageAction(long.data.id, [g82.id])).toMatchObject({ success: false });
     as(mentor);
     expect((await chat.forwardChatMessageAction(long.data.id, [g82.id])).success).toBe(true);
+  });
+});
+
+describe("chat: premium reaksiyalar", () => {
+  it("oddiy o'quvchi: bitta reaksiya (yangisi eskisini almashtiradi), premium reaksiya qo'ya olmaydi", async () => {
+    const { ali, vali, v } = await seed();
+    const [general] = await core.listRooms(v(ali));
+    as(ali);
+    const q = await chat.sendChatMessageAction(general.id, "Salom");
+    if (!q.success) throw new Error(q.error);
+    as(vali);
+    expect(await chat.toggleChatReactionAction(q.data.id, "👍")).toEqual({ success: true, data: { mine: ["👍"] } });
+    expect(await chat.toggleChatReactionAction(q.data.id, "🎉")).toEqual({ success: true, data: { mine: ["🎉"] } });
+    expect(await chat.toggleChatReactionAction(q.data.id, "a:fire")).toMatchObject({ success: false, error: expect.stringContaining("Premium") });
+  });
+
+  it("premium o'quvchi: 3 tagacha reaksiya, 4-si eng eskisini almashtiradi; animatsiyali reaksiya qo'ya oladi", async () => {
+    const { ali, vali, v } = await seed();
+    const [general] = await core.listRooms(v(ali));
+    as(ali);
+    const q = await chat.sendChatMessageAction(general.id, "Bugun imtihon");
+    if (!q.success) throw new Error(q.error);
+    await User.updateOne({ _id: vali._id }, { $set: { premiumUntil: new Date(Date.now() + 86_400_000) } });
+    as(vali);
+    await chat.toggleChatReactionAction(q.data.id, "👍");
+    await chat.toggleChatReactionAction(q.data.id, "a:fire");
+    expect(await chat.toggleChatReactionAction(q.data.id, "❤️")).toEqual({ success: true, data: { mine: ["👍", "a:fire", "❤️"] } });
+    expect(await chat.toggleChatReactionAction(q.data.id, "🎉")).toEqual({ success: true, data: { mine: ["a:fire", "❤️", "🎉"] } });
+    expect(await chat.toggleChatReactionAction(q.data.id, "❤️")).toEqual({ success: true, data: { mine: ["a:fire", "🎉"] } });
+    const [msg] = (await core.loadMessages(general.id, { limit: 5 })).filter((m) => m.id === q.data.id);
+    expect(msg.reactions.map((r) => r.emoji).sort()).toEqual(["a:fire", "🎉"].sort());
+
+    // Premium tugasa: keyingi reaksiya hammasini bittaga almashtiradi, lekin animatsiyalini olib tashlash mumkin
+    await User.updateOne({ _id: vali._id }, { $set: { premiumUntil: new Date(Date.now() - 1000) } });
+    expect(await chat.toggleChatReactionAction(q.data.id, "a:fire")).toEqual({ success: true, data: { mine: ["🎉"] } });
+    expect(await chat.toggleChatReactionAction(q.data.id, "👍")).toEqual({ success: true, data: { mine: ["👍"] } });
   });
 });

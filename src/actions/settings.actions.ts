@@ -12,6 +12,7 @@ import { ensureSystemQuests } from "@/lib/gamification/quests";
 import { parseAmbience, SEASON_MODES } from "@/lib/ambience";
 import { parseStudentGames } from "@/lib/live-game/student-games-config";
 import { parseAttendance } from "@/lib/attendance/settings";
+import { isPremiumPrice, PREMIUM_PRICE_MAX, PREMIUM_PRICE_MIN } from "@/lib/premium";
 import type { ActionResult } from "./auth.actions";
 
 /** Joriy o'quv yili, chorak va asosiy rang — barcha foydalanuvchilar uchun */
@@ -110,4 +111,18 @@ export async function updateAttendanceSettingsAction(input: unknown): Promise<Ac
   revalidatePath("/mentor/attendance");
   revalidatePath("/mentor/groups", "layout");
   return { success: true, message: "Davomat sozlamalari saqlandi — keyingi ochiladigan darslardan amal qiladi" };
+}
+
+/** IT Xiva Premium narxi (coin, 1 oy uchun) — keyingi xaridlardan boshlab amal qiladi */
+export async function updatePremiumPriceAction(price: unknown): Promise<ActionResult> {
+  const mentor = await requireMentor();
+  if (!isPremiumPrice(price)) return { success: false, message: `Narx ${PREMIUM_PRICE_MIN} dan ${PREMIUM_PRICE_MAX} coingacha butun son bo'lishi kerak` };
+  await connectToDatabase();
+  const before = await AppSettings.findOne({ key: "global" }).select("premiumPrice").lean();
+  await AppSettings.updateOne({ key: "global" }, { $set: { premiumPrice: price } }, { upsert: true });
+  forgetAppSettings();
+  await AuditLog.create({ actorId: mentor.userId, action: "UPDATE_PREMIUM_PRICE", details: { from: before?.premiumPrice ?? null, to: price } });
+  revalidatePath("/premium");
+  revalidatePath("/mentor/shop");
+  return { success: true, message: `Premium narxi: ${price} coin / oy` };
 }

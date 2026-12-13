@@ -29,6 +29,38 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-premium-reactions-2026-12-14",
+    date: "2026-12-14",
+    audience: "student",
+    badge: "Premium",
+    title: "Premium reaksiyalar ✨",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "✨",
+        title: "Animatsiyali reaksiyalar va 3 tagacha reaksiya",
+        text: "IT Xiva Premium egalari endi xabarlarga 16 ta animatsiyali reaksiya qo'ya oladi (🔥 ❤️ 🥳 🚀 🏆 va boshqalar), ular chipda harakatlanib, rangli hoshiya bilan ko'rinadi. Premium bilan bitta xabarga 3 tagacha reaksiya qo'yasiz, 4-sini qo'ysangiz eng eskisi almashadi. Reaksiya menyusida «+» tugmasini bosing. Premium narxi endi 1 oyga 450 coin.",
+      },
+    ],
+    cta: { label: "Premium sahifasi", href: "/premium" },
+  },
+  {
+    id: "mentor-premium-reactions-2026-12-14",
+    date: "2026-12-14",
+    audience: "mentor",
+    badge: "Premium",
+    title: "Premium narxini o'zingiz belgilaysiz",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "👑",
+        title: "Do'kon → «IT Xiva Premium narxi»",
+        text: "Premium narxi endi 1 oyga 450 coin. Uni «Do'kon mahsulotlari» sahifasidagi kartada o'zgartirasiz (10 dan 100 000 coingacha). Yangi narx keyingi xaridlardan amal qiladi, o'zgarish audit jurnaliga yoziladi. Premium egalari chatda 16 ta animatsiyali reaksiya va bitta xabarga 3 tagacha reaksiya qo'ya oladi. Ustozlar bu imkoniyatlardan doim foydalanadi.",
+      },
+    ],
+    cta: { label: "Narxni o'zgartirish", href: "/mentor/shop" },
+  },
+  {
     id: "student-mobile-polish-2026-12-14",
     date: "2026-12-14",
     audience: "student",

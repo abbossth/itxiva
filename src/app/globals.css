@@ -1394,3 +1394,19 @@ h1,
   .reaction-opt, .reaction-pop, .reaction-burst { animation: none; }
   .reaction-burst { display: none; }
 }
+/* Premium reaksiya chipi: oltin-binafsha hoshiya sekin aylanadi */
+.reaction-premium {
+  border-color: transparent !important;
+  background:
+    linear-gradient(var(--reaction-premium-bg, #fff), var(--reaction-premium-bg, #fff)) padding-box,
+    conic-gradient(from var(--rp-angle, 0deg), #f59e0b, #d946ef, #7c3aed, #f59e0b) border-box !important;
+  animation: reaction-premium-spin 3s linear infinite;
+}
+.dark .reaction-premium { --reaction-premium-bg: #1e293b; }
+@property --rp-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+@keyframes reaction-premium-spin { to { --rp-angle: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .reaction-premium { animation: none; } }
+.reaction-premium[aria-pressed="true"] { --reaction-premium-bg: #f0fdfa; }
+.dark .reaction-premium[aria-pressed="true"] { --reaction-premium-bg: #134e4a; }
+.reaction-pop.reaction-premium { animation: reaction-pop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) backwards, reaction-premium-spin 3s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .reaction-pop.reaction-premium { animation: none; } }

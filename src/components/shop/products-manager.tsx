@@ -56,7 +56,7 @@ const EMPTY_FORM: FormState = {
   imagePreview: null,
 };
 
-export function ProductsManager({ initialProducts }: { initialProducts: ShopProduct[] }) {
+export function ProductsManager({ initialProducts, extra }: { initialProducts: ShopProduct[]; extra?: React.ReactNode }) {
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [products, setProducts] = useState(initialProducts);
@@ -243,6 +243,7 @@ export function ProductsManager({ initialProducts }: { initialProducts: ShopProd
           </Button>
         }
       />
+      {extra}
 
       {products.length === 0 ? (
         <EmptyState

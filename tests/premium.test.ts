@@ -20,7 +20,7 @@ beforeAll(startDb);
 afterAll(stopDb);
 beforeEach(clearDb);
 
-async function seed(balance = 400) {
+async function seed(balance = 1000) {
   const g = await Group.create({ name: "XSH-25I0802", grade: 8 });
   const ali = await User.create({ login: "ali", fullName: "Ali Valiyev", role: "student", passwordHash: "x", groupId: g._id, spendableBalance: balance });
   const vali = await User.create({ login: "vali", fullName: "Vali Karimov", role: "student", passwordHash: "x", groupId: g._id, spendableBalance: 0 });
@@ -30,16 +30,33 @@ async function seed(balance = 400) {
 const as = (u: Parameters<typeof sessionFor>[0]) => actAs(sessionFor(u));
 
 describe("IT Xiva Premium", () => {
-  it("150 coin evaziga 30 kun; qayta olinsa muddati uzayadi; coin yetmasa — olinmaydi", async () => {
-    const { ali, vali } = await seed(400);
+  it("narxni faqat ustoz o'zgartiradi; yangi narx keyingi xariddan yechiladi", async () => {
+    const settings = await import("@/actions/settings.actions");
+    const { ali } = await seed(1000);
+    const mentor = await User.create({ login: "ustoz", fullName: "Ustoz", role: "mentor", passwordHash: "x" });
+    as(ali);
+    await expect(settings.updatePremiumPriceAction(10)).rejects.toThrow();
+    expect((await premium.getMyPremiumAction())?.price).toBe(450);
+    as(mentor);
+    expect(await settings.updatePremiumPriceAction(5)).toMatchObject({ success: false });
+    expect(await settings.updatePremiumPriceAction(12.5)).toMatchObject({ success: false });
+    expect(await settings.updatePremiumPriceAction(300)).toMatchObject({ success: true });
+    as(ali);
+    expect((await premium.getMyPremiumAction())?.price).toBe(300);
+    const bought = await premium.buyPremiumAction();
+    expect(bought.success && bought.data).toMatchObject({ active: true, balance: 700, price: 300 });
+  });
+
+  it("450 coin evaziga 30 kun (narxni ustoz o'zgartiradi); qayta olinsa muddati uzayadi; coin yetmasa — olinmaydi", async () => {
+    const { ali, vali } = await seed(1000);
     as(ali);
     // 10 soniyalik oyna boshida (test oyna chegarasida yiqilmasin)
     vi.useFakeTimers({ now: Math.floor(Date.now() / 10_000) * 10_000 + 1000, toFake: ["Date"] });
     const first = await premium.buyPremiumAction();
-    expect(first.success && first.data).toMatchObject({ active: true, daysLeft: 30, balance: 250 });
+    expect(first.success && first.data).toMatchObject({ active: true, daysLeft: 30, balance: 550, price: 450 });
     // Shu oynada qayta bosish: coin ham, muddat ham ikkinchi marta qo'shilmaydi (avval bepul +30 kun berardi)
     const again = await premium.buyPremiumAction();
-    expect(again.success && again.data).toMatchObject({ daysLeft: 30, balance: 250 });
+    expect(again.success && again.data).toMatchObject({ daysLeft: 30, balance: 550 });
     vi.useRealTimers();
     // keyingi 10 soniyalik oynada takroriy bosish bir marta yechiladi — vaqtni siljitamiz
     vi.useFakeTimers({ now: Date.now() + 20_000, toFake: ["Date"] });
@@ -53,7 +70,7 @@ describe("IT Xiva Premium", () => {
   });
 
   it("uslubni faqat Premium tanlaydi va u chatda yuboruvchida ko'rinadi", async () => {
-    const { ali, vali, v } = await seed(400);
+    const { ali, vali, v } = await seed(1000);
     as(vali);
     expect(await premium.setPremiumStyleAction({ font: "lobster" })).toMatchObject({ success: false });
     as(ali);
@@ -82,7 +99,7 @@ describe("IT Xiva Premium", () => {
 
 describe("chat ro'yxati: Premium suhbatdosh", () => {
   it("shaxsiy suhbatda Premium o'quvchining galochkasi va shrifti ro'yxatga keladi, oddiyda — yo'q", async () => {
-    const { ali, vali, v } = await seed(400);
+    const { ali, vali, v } = await seed(1000);
     as(ali);
     await premium.buyPremiumAction();
     await premium.setPremiumStyleAction({ font: "orbitron", badge: "v:gold" });
@@ -99,7 +116,7 @@ describe("chat ro'yxati: Premium suhbatdosh", () => {
 
 describe("chat: animatsiyali stikerlar, GIF va mashhurlar", () => {
   it("premium stiker va premium GIF faqat Premiumga; oddiy GIF hammaga; mashhurlar sanaladi", async () => {
-    const { ali, vali, v } = await seed(400);
+    const { ali, vali, v } = await seed(1000);
     const general = (await core.listRooms(v(ali)))[0];
     as(vali);
     expect(await chat.sendChatStickerAction(general.id, "a:fire")).toMatchObject({ success: false });

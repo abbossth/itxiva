@@ -1,6 +1,11 @@
 // IT Xiva Premium: monthly subscription bought with coins. Pure module (browser, server, tests).
 
-export const PREMIUM_PRICE = 150;
+/** Premium narxi (coin, 1 oy uchun) — sukut bo'yicha; ustoz «Do'kon» sahifasida o'zgartiradi (AppSettings.premiumPrice) */
+export const PREMIUM_PRICE = 450;
+export const PREMIUM_PRICE_MIN = 10;
+export const PREMIUM_PRICE_MAX = 100_000;
+export const isPremiumPrice = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= PREMIUM_PRICE_MIN && v <= PREMIUM_PRICE_MAX;
+export const parsePremiumPrice = (v: unknown) => (isPremiumPrice(v) ? v : PREMIUM_PRICE);
 export const PREMIUM_DAYS = 30;
 const DAY = 86_400_000;
 /** Stored style version: older docs ({font, badge, bubble} only) are migrated to the minimalist defaults */
