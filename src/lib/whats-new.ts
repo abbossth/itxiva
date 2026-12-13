@@ -29,6 +29,37 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-tests-fair-options-2026-12-13",
+    date: "2026-12-13",
+    audience: "student",
+    badge: "Testlar",
+    title: "Testlarda javobni uzunligidan topib bo'lmaydi 🧠",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🧠",
+        title: "Variantlar endi teng",
+        text: "Ba'zi savollarda to'g'ri javob boshqa variantlardan ancha uzun edi, shuning uchun uni o'qimasdan ham topish mumkin edi. «Testlar» bo'limidagi 700 dan ortiq savolning noto'g'ri variantlari qayta yozildi: endi ular ham to'liq va ishonarli. To'g'ri javobni topish uchun savolni tushunish kerak bo'ladi. Oldingi natijalaringiz va yulduzlaringiz saqlanib qoladi.",
+      },
+    ],
+    cta: { label: "Testlarga o'tish", href: "/practice" },
+  },
+  {
+    id: "mentor-tests-fair-options-2026-12-13",
+    date: "2026-12-13",
+    audience: "mentor",
+    badge: "Testlar",
+    title: "Bank savollarida to'g'ri javob endi uzunligidan bilinmaydi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚖️",
+        title: "707 ta savolning variantlari tenglashtirildi",
+        text: "«Testlar» bankida to'g'ri javobi boshqa variantlardan ancha uzun bo'lgan 707 ta savol bor edi (CS 8 — 234, Python 9 — 86, UI/UX — 387). Ularning noto'g'ri variantlari qayta yozildi va endi bankda bunday savol qolmadi. Savollar matni va o'quvchilar statistikasi o'zgarmadi; o'zingiz tahrirlagan savollarga tegilmadi. «Qo'llanma bo'yicha» bilan qo'shiladigan dars testlari ham shu savollardan tuziladi. Avval qo'shilgan dars testlari o'zgarmaydi, ulardagi muammoli savollarni «Darslar» sahifasidagi sifat kartasi ko'rsatib turadi.",
+      },
+    ],
+  },
+  {
     id: "mentor-lesson-plan-q1-2026-12-13",
     date: "2026-12-13",
     audience: "mentor",

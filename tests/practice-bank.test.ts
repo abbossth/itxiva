@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BANK, bankFor } from "@/lib/practice/bank";
+import { FIXES } from "@/lib/practice/bank/fixes";
+import { answerLengthBias } from "@/lib/quiz-quality";
 import { PRACTICE_COURSES, courseForGrade } from "@/lib/practice/courses";
 import { isTextAnswerCorrect, normalizeAnswer, starsFor, isLevelUnlocked, nextBox, readiness, topicScore, examScore, pickForStage, pickSpread, seededRandom } from "@/lib/practice/engine";
 
@@ -43,6 +45,23 @@ describe("savollar banki", () => {
         for (const level of [1, 2, 3]) expect(qs.filter((q) => q.level === level).length, `${c.id}.${t.id} L${level}`).toBeGreaterThanOrEqual(3);
         expect(qs.some((q) => q.type === "text"), `${c.id}.${t.id} yozma`).toBe(true);
       }
+    }
+  });
+
+  it("to'g'ri javob uzunligidan bilinib qolmaydi", () => {
+    const biased = BANK.filter(
+      (q) => q.type === "choice" && answerLengthBias({ type: "single_choice", options: q.options, correctAnswers: [q.options![0]] }).biased
+    ).map((q) => q.key);
+    expect(biased).toEqual([]);
+  });
+
+  it("variant tuzatmalari mavjud savollarga tegishli va variantlar soni o'zgarmaydi", () => {
+    const byKey = new Map(BANK.map((q) => [q.key, q]));
+    for (const [key, fix] of Object.entries(FIXES)) {
+      const q = byKey.get(key);
+      expect(q, key).toBeDefined();
+      expect(q!.options!.length, key).toBe(fix.length);
+      expect(fix.every((o, i) => o === "=" ? true : q!.options![i] === o), key).toBe(true);
     }
   });
 
