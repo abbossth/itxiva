@@ -1410,3 +1410,28 @@ h1,
 .dark .reaction-premium[aria-pressed="true"] { --reaction-premium-bg: #134e4a; }
 .reaction-pop.reaction-premium { animation: reaction-pop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) backwards, reaction-premium-spin 3s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .reaction-pop.reaction-premium { animation: none; } }
+
+/* Yangilik e'loni: suzuvchi emoji kartasi, atrofidagi kichik belgilar, uchqunlar */
+@keyframes news-float {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-10px) rotate(2deg); }
+}
+.news-float { animation: news-float 3.6s ease-in-out infinite; }
+@keyframes news-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.news-bob { animation: news-bob 2.8s ease-in-out infinite; }
+@keyframes news-twinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.6); }
+  50% { opacity: 1; transform: scale(1); }
+}
+.news-twinkle { animation: news-twinkle 2.4s ease-in-out infinite; }
+@keyframes news-sheet-up {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.news-sheet-up { animation: news-sheet-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .news-float, .news-bob, .news-twinkle, .news-sheet-up { animation: none; }
+}

@@ -29,6 +29,48 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-news-redesign-2026-12-14",
+    date: "2026-12-14",
+    audience: "student",
+    badge: "Yangilandi",
+    title: "Yangiliklar oynasi yangilandi ✨",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📰",
+        title: "Yangiliklar endi chiroyliroq",
+        text: "Sayt yangilanganda chiqadigan shu oyna qayta chizildi. Har bir yangilik o'z bo'limi rangida chiqadi: «Testlar» — ko'k, «Chat» — binafsha, «Premium» — oltin, o'yinlar — pushti. Tepada slaydlar chizig'i va yangilik sanasi ko'rinadi, matn esa asosiy fikr va qisqa bandlarga bo'lingan.",
+      },
+      {
+        art: "emoji",
+        emoji: "👆",
+        title: "Surib varaqlang",
+        text: "Telefonda oyna pastdan chiqadi. Slaydlarni barmoq bilan chapga yoki o'ngga surib varaqlash mumkin. Kompyuterda ← va → tugmalari ishlaydi, oxirgi slayddan keyin → keyingi yangilikka o'tadi.",
+      },
+    ],
+  },
+  {
+    id: "mentor-news-redesign-2026-12-14",
+    date: "2026-12-14",
+    audience: "mentor",
+    badge: "Yangilandi",
+    title: "Yangiliklar oynasi yangilandi ✨",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📰",
+        title: "Yangiliklar endi chiroyliroq",
+        text: "Sayt yangilanganda chiqadigan shu oyna qayta chizildi. Har bir yangilik o'z bo'limi rangida chiqadi: «Testlar» — ko'k, «Chat» — binafsha, «Premium» — oltin, o'yinlar — pushti. Tepada slaydlar chizig'i va yangilik sanasi ko'rinadi, matn esa asosiy fikr va qisqa bandlarga bo'lingan.",
+      },
+      {
+        art: "emoji",
+        emoji: "👆",
+        title: "Surib varaqlang",
+        text: "Telefonda oyna pastdan chiqadi. Slaydlarni barmoq bilan chapga yoki o'ngga surib varaqlash mumkin. Kompyuterda ← va → tugmalari ishlaydi, oxirgi slayddan keyin → keyingi yangilikka o'tadi.",
+      },
+    ],
+  },
+  {
     id: "student-practice-design-2026-12-14",
     date: "2026-12-14",
     audience: "student",
