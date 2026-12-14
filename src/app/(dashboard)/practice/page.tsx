@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { ListChecks } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { loadPracticeHub } from "@/actions/practice.actions";
+import { loadSampleHome } from "@/actions/sample.actions";
+import { SamplePracticeCard } from "@/components/practice/sample/sample-cards";
 import { PracticeHub } from "@/components/practice/practice-hub";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
@@ -16,11 +18,13 @@ export default async function PracticePage() {
   if (!user) redirect("/login");
   if (user.role === "mentor") redirect("/mentor/practice");
 
-  const res = await loadPracticeHub();
+  const [res, sample] = await Promise.all([loadPracticeHub(), loadSampleHome()]);
 
   return (
     <div className="space-y-4 pb-16">
       <PageHeader icon={ListChecks} title="Testlar" subtitle="Imtihonga bosqichma-bosqich tayyorlaning: har mavzuda 3 daraja, xatolar ustida ishlash va imtihon sinovi" />
+      {/* 1-chorak namuna testi — bo'lim yopiq bo'lsa ham ko'rinadi (maktabning rasmiy namunasi) */}
+      {sample && <SamplePracticeCard home={sample} />}
       {res.state === "ok" ? (
         <PracticeHub hub={res.hub} />
       ) : (

@@ -5,6 +5,7 @@ import { getLessonsByGroupAndQuarter } from "@/actions/lesson.actions";
 import { getHomeworkJournal, getHomeworkOverviewForMentor, getHomeworkStatsForLessons } from "@/actions/homework.actions";
 import { LessonsManager } from "@/components/mentor/lessons-manager";
 import { QuizQualityCard } from "@/components/mentor/quiz-quality-card";
+import { SampleLessonShelf } from "@/components/practice/sample/sample-cards";
 import { pickNearestLessonGroup } from "@/lib/schedule";
 import { EmptyState } from "@/components/shared/empty-state";
 import Link from "@/components/ui/link";
@@ -64,6 +65,7 @@ export default async function MentorLessonsPage({ searchParams }: MentorLessonsP
 
   return (
     <>
+    <div className="mb-4"><SampleLessonShelf /></div>
     <QuizQualityCard />
     <LessonsManager
       key={`${selectedGroupId}-${selectedQuarter}-${view}`}

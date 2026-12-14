@@ -3,6 +3,8 @@ import { requireMentorPage } from "@/lib/auth/guards";
 import { loadPracticeGroupStats, loadPracticeGroups, loadPracticeSettings } from "@/actions/practice-mentor.actions";
 import { MentorGroupPicker, MentorStats, PracticeSettingsCard } from "@/components/practice/mentor-stats";
 import { PageHeader } from "@/components/ui/page-header";
+import { loadSampleGroupResults } from "@/actions/sample.actions";
+import { SampleGroupResults } from "@/components/practice/sample/sample-mentor";
 import { Card } from "@/components/ui/card";
 
 export const metadata = {
@@ -15,7 +17,7 @@ export default async function MentorPracticePage({ searchParams }: { searchParam
   const [{ group }, groups, settings] = await Promise.all([searchParams, loadPracticeGroups(), loadPracticeSettings()]);
   const withCourse = groups.filter((g) => g.course);
   const current = withCourse.find((g) => g.id === group) ?? withCourse[0] ?? null;
-  const stats = current ? await loadPracticeGroupStats(current.id) : null;
+  const [stats, samples] = current ? await Promise.all([loadPracticeGroupStats(current.id), loadSampleGroupResults(current.id)]) : [null, null];
 
   return (
     <div className="space-y-4 pb-16">
@@ -27,6 +29,7 @@ export default async function MentorPracticePage({ searchParams }: { searchParam
       ) : (
         <Card className="p-8 text-center text-rose-600">{stats?.message ?? "Statistika yuklanmadi"}</Card>
       )}
+      {samples && <SampleGroupResults data={samples} />}
       <PracticeSettingsCard initial={settings} />
     </div>
   );

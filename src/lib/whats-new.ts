@@ -29,6 +29,38 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-practice-samples-2026-12-14",
+    date: "2026-12-14",
+    audience: "student",
+    badge: "Testlar",
+    title: "1-chorak namuna mashq testi 📝",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📝",
+        title: "Rasmiy namuna testi — o'z sinfingiz uchun",
+        text: "«Testlar» bo'limining eng tepasida maktab bergan 1-chorak namuna mashq testi paydo bo'ldi: 8, 9, 10 va 11-sinflar uchun alohida. 25 ta test (3 balldan) va 5 ta amaliy topshiriq (5 balldan) — jami 100 ball, o'tish bali 60. Platformada yeching: testlar darhol tekshiriladi, amaliy topshiriqlarni baholash mezoni bo'yicha o'zingiz baholaysiz. PDF varianti «Darslar» bo'limining tepasida ham bor. Haqiqiy imtihon savollari boshqacha bo'ladi, lekin format aynan shunday.",
+      },
+    ],
+    cta: { label: "Namunani yechish", href: "/practice/namuna" },
+  },
+  {
+    id: "mentor-practice-samples-2026-12-14",
+    date: "2026-12-14",
+    audience: "mentor",
+    badge: "Testlar",
+    title: "Namuna mashq testlari va natijalari 📝",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📝",
+        title: "1-chorak namunalari: PDF va o'quvchilar natijasi",
+        text: "8-sinf (CS Foundation), 9-sinf (Back-end va DevOps), 10-sinf (UX/UI va Front-end) va 11-sinf (Professional IT Development) namuna testlari qo'shildi. «Darslar» sahifasining tepasida to'rttala PDF javob kaliti bilan turibdi; o'quvchilar o'z sinfinikini kalitsiz ko'radi va «Testlar» bo'limida yechadi. «Testlar statistikasi» sahifasida guruh bo'yicha natijalar: eng yaxshi va oxirgi ball, urinishlar soni. Amaliy qismni o'quvchi mezon bo'yicha o'zi baholaydi.",
+      },
+    ],
+    cta: { label: "Natijalar", href: "/mentor/practice#namuna" },
+  },
+  {
     id: "student-premium-reactions-2026-12-14",
     date: "2026-12-14",
     audience: "student",

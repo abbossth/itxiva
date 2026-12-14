@@ -53,6 +53,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Docker image uchun: faqat kerakli fayllar bilan mustaqil server (.next/standalone)
   output: "standalone",
+  // Namuna test PDF'lari (content/samples) — route handler diskdan o'qiydi, standalone build'ga qo'shilsin
+  outputFileTracingIncludes: { "/api/samples": ["./content/samples/**/*"] },
   env: { NEXT_PUBLIC_BUILD_ID: buildId },
   images: {
     formats: ["image/avif", "image/webp"],
