@@ -29,6 +29,38 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-practice-level-2026-12-14",
+    date: "2026-12-14",
+    audience: "student",
+    badge: "Testlar",
+    title: "Testlar namuna darajasida 🎯",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎯",
+        title: "To'g'ri javobni uzunligidan topib bo'lmaydi",
+        text: "«Testlar» bo'limidagi savollar maktab bergan namuna test darajasiga keltirildi: 450 ga yaqin savolda chalg'ituvchi variantlar ham to'g'ri javobdek uzun va ishonarli qilib qayta yozildi. Endi eng uzun variantni tanlab topib bo'lmaydi — savolni o'qib, o'ylab yechasiz, xuddi haqiqiy imtihondagidek. Ko'p savollarga to'rtinchi variant ham qo'shildi.",
+      },
+    ],
+    cta: { label: "Testlarga o'tish", href: "/practice" },
+  },
+  {
+    id: "mentor-practice-level-2026-12-14",
+    date: "2026-12-14",
+    audience: "mentor",
+    badge: "Testlar",
+    title: "Testlar banki namuna darajasiga keltirildi 🎯",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎯",
+        title: "To'g'ri javob uzunligidan bilinmaydi",
+        text: "To'g'ri javobi boshqa variantlardan sezilarli uzun bo'lgan savollarda (8-sinf 106, 9-sinf 48, 10–11-sinf 248) bitta chalg'ituvchi variant namunadagidek uzun va ishonarli qilib qayta yozildi; 3 variantli tasniflash savollariga to'rtinchi variant qo'shildi. «To'g'ri javob eng uzun» holati 27% / 15% / 41% dan 16% / 10% / 17% ga tushdi (namunada 0–24%). Siz tahrirlagan savollarga tegilmadi.",
+      },
+    ],
+    cta: { label: "Testlar statistikasi", href: "/mentor/practice" },
+  },
+  {
     id: "student-sample-retake-2026-12-14",
     date: "2026-12-14",
     audience: "student",

@@ -18,6 +18,7 @@ import * as ux10d from "./ux10-d";
 import * as ux10e from "./ux10-e";
 import * as ux10f from "./ux10-f";
 import { applyFixes } from "./fixes";
+import { applyLevelFixes } from "./level-fixes";
 
 // Savollar banki: barcha kurs fayllaridagi savollarni yig'adi (faqat serverda — node:crypto).
 // Bir mavzu bir nechta fayl/eksportda bo'lishi mumkin; mavzu savolning `topic` maydonidan olinadi.
@@ -38,9 +39,9 @@ function collect(...mods: Record<string, unknown>[]): BankQuestion[] {
 }
 
 const BY_COURSE: Record<PracticeCourseId, BankQuestion[]> = {
-  cs8: applyFixes(collect(cs8a, cs8b, cs8c, cs8d, cs8e)),
-  py9: applyFixes(collect(py9a, py9b, py9c, py9d, py9e, py9f)),
-  ux10: applyFixes(collect(ux10a, ux10b, ux10c, ux10d, ux10e, ux10f)),
+  cs8: applyLevelFixes(applyFixes(collect(cs8a, cs8b, cs8c, cs8d, cs8e))),
+  py9: applyLevelFixes(applyFixes(collect(py9a, py9b, py9c, py9d, py9e, py9f))),
+  ux10: applyLevelFixes(applyFixes(collect(ux10a, ux10b, ux10c, ux10d, ux10e, ux10f))),
 };
 
 export const BANK: BankQuestion[] = [...BY_COURSE.cs8, ...BY_COURSE.py9, ...BY_COURSE.ux10];

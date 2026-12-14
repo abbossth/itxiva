@@ -38,6 +38,7 @@ import {
   type Candidate,
   type TopicStat,
 } from "./engine";
+import { seededShuffle } from "@/lib/quiz-quality";
 import { ensurePracticeBank } from "./seed";
 import { getPracticeSettings } from "./settings";
 import { ruleAdvice, type TopicResult } from "./advice";
@@ -428,12 +429,15 @@ async function questionsOf(a: IPracticeAttempt): Promise<Map<string, QFull>> {
   return new Map(qs.map((q) => [String(q._id), q]));
 }
 
-/** Variantlar ko'rsatilish tartibi; mentor variantlar sonini o'zgartirgan bo'lsa — asl tartib */
+/**
+ * Variantlar ko'rsatilish tartibi. Variantlar soni o'zgargan bo'lsa (bank yangilangan yoki mentor tahrirlagan) — saqlangan
+ * tartib yaroqsiz: savolga bog'liq barqaror aralash tartib beriladi (asl tartibda to'g'ri javob doim birinchi turardi).
+ */
 function orderOf(q: Pick<QFull, "options">, item: IPracticeItem): number[] {
   const n = q.options.length;
   const o = item.order;
   if (o.length === n && new Set(o).size === n && o.every((x) => x >= 0 && x < n)) return o;
-  return Array.from({ length: n }, (_, i) => i);
+  return seededShuffle(Array.from({ length: n }, (_, i) => i), `order:${String(item.questionId)}`);
 }
 
 function feedbackFor(q: QFull, item: IPracticeItem): PracticeFeedback {

@@ -1,0 +1,66 @@
+// 10/11-sinf UX/UI: namuna test darajasiga keltirish, 4-qism (level-fixes.ts ga qarang)
+// 3 variantli tasniflash savollariga to'rtinchi (noto'g'ri, lekin ishonarli) variant qo'shiladi
+
+const TAMOYIL = ["=", "=", "=", "Consistency (izchillik)"];
+const SAVOL = ["=", "=", "=", "Faraziy («agar...» — yomon)"];
+const HUJJAT = ["=", "=", "=", "Persona"];
+const HUJJAT2 = ["=", "=", "=", "Persona (obraz)"];
+const DIAGRAMMA = ["=", "=", "=", "Sitemap (sayt xaritasi)"];
+const SOZLAMA = ["=", "murakkab sozlama yonida «?» belgisi va qisqa, tushunarli yo'riqnoma ko'rsatilgan", "=", "="];
+
+export const LEVEL_UX10_D: Record<string, string[]> = {
+  "ux10.strategy.85ca9f5b77": ["=", "Asosan qora va to'q rangli ranglardan tuzilgan zamonaviy va jiddiy dizayn uslubi", "=", "="],
+  "ux10.ucd.5e332dc215": ["=", "Ilovaning yakuniy dastur kodi yoziladi va serverga joylanadi", "=", "="],
+  "ux10.ucd.4ec5ba845b": ["=", "Faqat Test bosqichida — foydalanuvchidan prototip haqidagi fikrini so'rash uchun", "=", "="],
+  "ux10.ucd.71e11ecc00": ["=", "Oddiy arifmetik masalalar — yechimi bitta aniq javobga ega bo'lganlar", "=", "="],
+  "ux10.uikit.0324a1775d": ["=", "Konteyner ichidagi elementlar (bolalar) orasidagi masofani", "=", "="],
+  "ux10.uikit.a7b5fd2f3e": ["=", "Bitta komponent uchun bir nechta Variants va xususiyatlar (properties) yaratish", "=", "="],
+  "ux10.cjm.b948953c4f": ["=", "Faqat jamoaning taxmin, faraz va shaxsiy tajribalariga", "=", "="],
+  "ux10.cjm.c189ec4eb1": ["=", "CJM faqat bitta ekranni, user journey esa butun ilovani va undan tashqaridagi hamma narsani ko'rsatadi", "=", "="],
+  "ux10.journey.93c9c01867": ["=", "Taqdimot uchun chiroyli, rang-barang va rahbariyatga yoqadigan rasm yasash", "=", "="],
+  "ux10.journey.97054664ca": ["=", "Faqat bitta — to'lov qilinadigan kassa, chunki pul o'sha yerda to'lanadi", "=", "="],
+  "ux10.persona.9b58f0d4af": ["=", "Dizaynerning tasavvuri, shaxsiy fikri va jamoa taxminlariga", "=", "="],
+  "ux10.persona.7e9f36452c": ["=", "Saytga chiroyli rasm, illyustratsiya va foydalanuvchi fotosini qo'yish uchun", "=", "="],
+  "ux10.principles.48ec7bbdb2": SOZLAMA,
+  "ux10.principles.3c0410e9b2": SOZLAMA,
+  "ux10.principles.2c96ac3f88": ["=", "Tizim holatining ko'rinishi (status)", "=", "="],
+  "ux10.principles.00f0771ce2": ["=", "fayl yuklanayotganda progress-bar va «72%» degan aniq foiz ko'rsatiladi", "=", "="],
+  "ux10.principles.f745bd4010": ["=", "Real dunyo tiliga va odatlariga moslik", "=", "="],
+  "ux10.principles.2234c61a03": TAMOYIL,
+  "ux10.principles.2c1b662e37": TAMOYIL,
+  "ux10.principles.adc7652a29": TAMOYIL,
+  "ux10.principles.09e868e658": TAMOYIL,
+  "ux10.principles.b1b23451a8": TAMOYIL,
+  "ux10.principles.2b5849a0dd": TAMOYIL,
+  "ux10.principles.726d6557ee": TAMOYIL,
+  "ux10.principles.bc23dd1d2a": TAMOYIL,
+  "ux10.research.d71d1fca36": SAVOL,
+  "ux10.research.6e06510575": SAVOL,
+  "ux10.research.e56b00d7d8": SAVOL,
+  "ux10.research.0b8890b2c1": SAVOL,
+  "ux10.research.91f9d57e49": SAVOL,
+  "ux10.research.315d39cdd7": SAVOL,
+  "ux10.research.9d36e5007f": SAVOL,
+  "ux10.research.4e7a1f57c9": ["=", "Yana bir nechta analitika grafigi qo'shib, raqamlarni bir oy kuzatib borish", "=", "="],
+  "ux10.research.a220112065": ["=", "=", "«Yoshingiz nechada?» (14–17, 18–24, 25–34 guruhidan tanlang)", "="],
+  "ux10.stories.2fbbcabed1": HUJJAT,
+  "ux10.stories.116cb2d94c": HUJJAT,
+  "ux10.stories.fda6738400": HUJJAT2,
+  "ux10.stories.ff92f9cdeb": HUJJAT2,
+  "ux10.stories.0c670aff20": HUJJAT,
+  "ux10.stories.5d8cc6040a": HUJJAT,
+  "ux10.stories.7380841646": ["=", "=", "=", "qancha ish ekanini oldindan baholash mumkin (estimable)"],
+  "ux10.stories.cbaf9fca18": ["=", "=", "bajarilganini aniq mezonlar bilan tekshirish mumkin (testable)", "="],
+  "ux10.strategy.571ad817b5": ["=", "=", "Ikkalasi bir narsa — faqat nomlari boshqacha, vazifasi bir xil", "="],
+  "ux10.strategy.22a311cec4": ["=", "Logotipni kattalashtirib, sahifa yuqorisiga va har bir sahifaga joylashtirish", "=", "="],
+  "ux10.ucd.28c2f24cb2": ["=", "Video montaj qilish, effektlar va subtitrlar qo'shish", "=", "="],
+  "ux10.ucd.e79ef091db": ["=", "Har bir prototipni real foydalanuvchida sinab, natijalarni jamoa bilan muhokama qilish", "=", "="],
+  "ux10.color.e235508684": ["=", "=", "Script (qo'lyozma uslubida)", "="],
+  "ux10.elements.7d3e91c9d6": ["=", "Sahifadagi eng katta, ko'zga tashlanadigan primary tugma", "=", "="],
+  "ux10.figma.728d9947e5": ["=", "Ctrl+Alt+K", "=", "Shift+R"],
+  "ux10.figma.0c6ae2e0eb": ["=", "joriy ekran ustida oyna (modal) ochish va fonni xiralashtirish", "=", "="],
+  "ux10.figma.c9578f4ba6": ["=", "=", "boshqa frame'ga hech qanday animatsiyasiz, bir zumda darhol o'tish", "="],
+  "ux10.figma.51a5b3c80c": ["=", "Element uchun palitradan mos rang tanlash va uni barcha nusxalarga qo'llash", "=", "="],
+  "ux10.flows.d993c14a4e": DIAGRAMMA,
+  "ux10.flows.82b431816a": DIAGRAMMA,
+};

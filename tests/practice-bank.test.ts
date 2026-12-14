@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BANK, bankFor } from "@/lib/practice/bank";
 import { FIXES } from "@/lib/practice/bank/fixes";
+import { LEVEL_FIXES } from "@/lib/practice/bank/level-fixes";
 import { answerLengthBias } from "@/lib/quiz-quality";
 import { PRACTICE_COURSES, courseForGrade } from "@/lib/practice/courses";
 import { isTextAnswerCorrect, normalizeAnswer, starsFor, isLevelUnlocked, nextBox, readiness, topicScore, examScore, pickForStage, pickSpread, seededRandom } from "@/lib/practice/engine";
@@ -60,8 +61,33 @@ describe("savollar banki", () => {
     for (const [key, fix] of Object.entries(FIXES)) {
       const q = byKey.get(key);
       expect(q, key).toBeDefined();
+      // Namuna qatlami (level-fixes) 3 variantli savolga to'rtinchisini qo'shishi mumkin
+      expect(q!.options!.length, key).toBe(LEVEL_FIXES[key]?.length ?? fix.length);
+      // Namuna qatlami (level-fixes) shu o'rinni qayta yozgan bo'lishi mumkin
+      if (!LEVEL_FIXES[key]) expect(fix.every((o, i) => o === "=" ? true : q!.options![i] === o), key).toBe(true);
+    }
+  });
+
+  it("namuna darajasi tuzatmalari qo'llangan: to'g'ri javob o'rnida, variantlar 4 tagacha", () => {
+    const byKey = new Map(BANK.map((q) => [q.key, q]));
+    for (const [key, fix] of Object.entries(LEVEL_FIXES)) {
+      const q = byKey.get(key);
+      expect(q, key).toBeDefined();
+      expect(fix[0], key).toBe("=");
       expect(q!.options!.length, key).toBe(fix.length);
-      expect(fix.every((o, i) => o === "=" ? true : q!.options![i] === o), key).toBe(true);
+      expect(fix.every((o, i) => o === "=" || q!.options![i] === o), key).toBe(true);
+    }
+  });
+
+  it("namuna darajasi: to'g'ri javob eng uzun variant bo'lib bilinib qolmaydi", () => {
+    // Maktab namunasida to'g'ri javob 0–24% hollarda eng uzun; bankda ham sezilarli (5+ belgi) farq bilan eng uzuni kam bo'lsin
+    const L = (s: string) => s.trim().length;
+    for (const c of PRACTICE_COURSES) {
+      const qs = bankFor(c.id).filter((q) => q.type === "choice");
+      const tell = qs.filter((q) => L(q.options![0]) - Math.max(...q.options!.slice(1).map(L)) >= 5);
+      expect(tell.length / qs.length, `${c.id}: ${tell.slice(0, 5).map((q) => q.key)}`).toBeLessThan(0.02);
+      const few = qs.filter((q) => q.options!.length < 4).length;
+      expect(few, c.id).toBeLessThanOrEqual(20);
     }
   });
 
