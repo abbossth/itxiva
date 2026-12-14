@@ -29,6 +29,28 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-practice-attention-2026-12-14",
+    date: "2026-12-14",
+    audience: "mentor",
+    badge: "Testlar",
+    title: "Kimga e'tibor berish kerak — bir qarashda 👀",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "👀",
+        title: "«E'tibor talab qiladi»",
+        text: "«Testlar statistikasi» sahifasida yangi karta bor. Unda o'quvchilar to'rt guruhga ajratilgan: hali boshlamaganlar, 7 kundan beri mashq qilmaganlar, imtihon sinovidan o'tolmaganlar (60 balldan past) va aniqligi past bo'lganlar. Ismni bossangiz o'quvchining batafsil sahifasi ochiladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🏅",
+        title: "Maqtash uchun ham",
+        text: "Haftaning eng faol 3 o'quvchisi alohida ko'rsatiladi — darsda maqtab qo'ying. «Ro'yxatni nusxalash» tugmasi butun ro'yxatni matn qilib nusxalaydi: ota-onalar yoki guruh chatiga darhol yuborishingiz mumkin. Jadvalni endi imtihon sinovi natijasi bo'yicha ham saralash mumkin.",
+      },
+    ],
+    cta: { label: "Statistikani ochish", href: "/mentor/practice" },
+  },
+  {
     id: "student-practice-today-plan-2026-12-14",
     date: "2026-12-14",
     audience: "student",
