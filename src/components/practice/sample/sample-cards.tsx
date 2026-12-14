@@ -1,4 +1,4 @@
-import { CheckCircle2, ClipboardList, Download, FileText, History, PenLine, Play, Trophy } from "lucide-react";
+import { CheckCircle2, ClipboardList, Download, FileText, History, PenLine, Play, RotateCcw, Trophy } from "lucide-react";
 import Link from "@/components/ui/link";
 import { cn } from "@/lib/utils";
 import { SAMPLE_MINUTES, SAMPLE_TESTS, samplePdfUrl, sampleTitle, type SampleTest } from "@/lib/practice/samples";
@@ -69,6 +69,11 @@ export function SamplePracticeCard({ home }: { home: SampleHome }) {
             </Link>
           )}
           <div className="flex gap-2">
+            {reviewing && (
+              <Link href="/practice/namuna" className={cn(btn, "flex-1 bg-white/15 hover:bg-white/25")}>
+                <RotateCcw className="h-4 w-4" /> Qayta
+              </Link>
+            )}
             <a href={samplePdfUrl(s.id)} target="_blank" rel="noopener" className={cn(btn, "flex-1 bg-white/15 hover:bg-white/25")}>
               <FileText className="h-4 w-4" /> PDF
             </a>

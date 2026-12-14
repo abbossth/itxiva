@@ -18,6 +18,8 @@ export function SampleReviewView({ initial }: { initial: SampleReview }) {
   const [checks, setChecks] = useState(initial.checks);
   const [busy, setBusy] = useState(false);
   const [onlyWrong, setOnlyWrong] = useState(false);
+  /** Xatolarni qayta ishlash: savol raqami → yangi tanlov (null — hali tanlanmagan) */
+  const [redo, setRedo] = useState<Record<number, number | null> | null>(null);
   const done = r.status === "done";
   const taskNow = r.rubrics.reduce((n, rub, i) => n + rub.reduce((m, it, j) => m + (checks[i]?.[j] ? it.points : 0), 0), 0);
   const total = done ? r.score : r.choiceScore + taskNow;
@@ -150,11 +152,28 @@ export function SampleReviewView({ initial }: { initial: SampleReview }) {
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-black uppercase tracking-wide text-slate-500">Nazariy qism · javoblar</h2>
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-            <input type="checkbox" checked={onlyWrong} onChange={(e) => setOnlyWrong(e.target.checked)} className="h-4 w-4 accent-orange-600" />
-            Faqat xatolar ({r.correct.length - right})
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            {done && right < r.correct.length && (
+              <button
+                type="button"
+                onClick={() => setRedo(redo ? null : Object.fromEntries(r.correct.map((ok, i) => [i, ok ? -1 : null]).filter(([, v]) => v === null)))}
+                className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold", redo ? "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-100" : "bg-orange-600 text-white hover:bg-orange-700")}
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> {redo ? "Javoblarni ko‘rsatish" : "Xatolarni qayta ishlash"}
+              </button>
+            )}
+            {!redo && (
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <input type="checkbox" checked={onlyWrong} onChange={(e) => setOnlyWrong(e.target.checked)} className="h-4 w-4 accent-orange-600" />
+                Faqat xatolar ({r.correct.length - right})
+              </label>
+            )}
+          </div>
         </div>
+        {redo ? (
+          <RedoWrong r={r} redo={redo} onPick={(i, j) => setRedo((m) => (m && m[i] === null ? { ...m, [i]: j } : m))} onReset={() => setRedo(Object.fromEntries(Object.keys(redo).map((k) => [k, null])))} />
+        ) : (
+        <>
         <div className="flex flex-wrap gap-1.5" aria-label="Javoblar xaritasi">
           {r.correct.map((ok, i) => (
             <a key={i} href={`#a-${i + 1}`} className={cn("flex h-8 w-8 items-center justify-center rounded-lg text-xs font-black tabular-nums", ok ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300" : "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300")}>
@@ -197,7 +216,70 @@ export function SampleReviewView({ initial }: { initial: SampleReview }) {
             )
           )}
         </ol>
+        </>
+        )}
       </section>
+    </div>
+  );
+}
+
+/** Xato qilingan savollarni javobsiz qayta yechish: tanlagach to'g'risi ochiladi (natija saqlanmaydi) */
+function RedoWrong({ r, redo, onPick, onReset }: { r: SampleReview; redo: Record<number, number | null>; onPick: (i: number, j: number) => void; onReset: () => void }) {
+  const ids = Object.keys(redo).map(Number);
+  const answered = ids.filter((i) => redo[i] !== null);
+  const fixed = answered.filter((i) => redo[i] === r.answers[i]).length;
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-orange-50 px-4 py-3 text-sm text-orange-900 dark:bg-orange-500/10 dark:text-orange-200">
+        <span className="min-w-0 flex-1">
+          Xato qilingan <b>{ids.length}</b> ta savol — javobni qayta tanlang. To‘g‘ri: <b>{fixed}</b>/{answered.length}
+          {answered.length === ids.length && (fixed === ids.length ? " · Hammasi tuzatildi! 🎉" : " · Qolganlarini yana bir bor ko‘rib chiqing")}
+        </span>
+        {answered.length > 0 && (
+          <button type="button" onClick={onReset} className="rounded-lg px-2 py-1 text-xs font-bold hover:bg-orange-100 dark:hover:bg-orange-500/20">
+            Boshidan
+          </button>
+        )}
+      </div>
+      <ol className="space-y-2">
+        {ids.map((i) => {
+          const q = r.sample.choice[i];
+          const pick = redo[i];
+          return (
+            <li key={i} className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-surface">
+              <p className="mb-2 font-bold leading-snug">
+                {i + 1}. {q.prompt}
+              </p>
+              <div className="grid grid-cols-1 gap-1.5">
+                {q.options.map((o, j) => {
+                  const shown = pick !== null;
+                  const isAnswer = r.answers[i] === j;
+                  return (
+                    <button
+                      key={j}
+                      type="button"
+                      disabled={shown}
+                      onClick={() => onPick(i, j)}
+                      className={cn(
+                        "flex min-h-10 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-sm transition-colors",
+                        !shown && "cursor-pointer border-slate-200 hover:border-orange-400 hover:bg-orange-50 dark:border-slate-700 dark:hover:bg-orange-500/10",
+                        shown && isAnswer && "border-emerald-300 bg-emerald-50 font-semibold text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200",
+                        shown && !isAnswer && pick === j && "border-rose-300 bg-rose-50 text-rose-900 dark:bg-rose-500/10 dark:text-rose-200",
+                        shown && !isAnswer && pick !== j && "border-transparent text-slate-500"
+                      )}
+                    >
+                      <b className="w-4 shrink-0">{LETTERS[j]})</b>
+                      <span className="flex-1">{o}</span>
+                      {shown && isAnswer && <Check className="h-4 w-4 shrink-0 text-emerald-600" />}
+                      {shown && !isAnswer && pick === j && <X className="h-4 w-4 shrink-0 text-rose-600" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }

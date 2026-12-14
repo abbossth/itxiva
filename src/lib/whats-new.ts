@@ -29,6 +29,22 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-sample-retake-2026-12-14",
+    date: "2026-12-14",
+    audience: "student",
+    badge: "Testlar",
+    title: "Namuna testni qayta ishlang 🔁",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🔁",
+        title: "Qayta yechish va xatolar ustida ishlash",
+        text: "1-chorak namuna testini istalgancha qayta yechishingiz mumkin, eng yaxshi natijangiz saqlanib qoladi. Natija sahifasidagi «Xatolarni qayta ishlash» tugmasi xato qilgan savollaringizni javobsiz qayta beradi: tanlaganingizdan keyin to'g'ri javob ochiladi.",
+      },
+    ],
+    cta: { label: "Namunani yechish", href: "/practice/namuna" },
+  },
+  {
     id: "student-practice-samples-2026-12-14",
     date: "2026-12-14",
     audience: "student",

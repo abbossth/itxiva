@@ -29,7 +29,7 @@ export default async function SampleTestPage() {
       </div>
     );
   }
-  // Baholash tugallanmagan urinish bo'lsa — avval o'shani yakunlasin
-  if (home.last?.status === "review") redirect(`/practice/namuna/${home.last.id}`);
-  return <SampleRunnerClient sample={home.sample} minutes={SAMPLE_MINUTES.choice + SAMPLE_MINUTES.tasks} />;
+  // Qayta yechish har doim mumkin; baholanmay qolgan urinish bo'lsa — runner ogohlantiradi
+  const pending = home.last?.status === "review" ? home.last.id : null;
+  return <SampleRunnerClient sample={home.sample} minutes={SAMPLE_MINUTES.choice + SAMPLE_MINUTES.tasks} pending={pending} attempts={home.attempts} best={home.best} />;
 }

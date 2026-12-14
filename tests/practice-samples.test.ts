@@ -85,6 +85,19 @@ describe("namuna testlar: yechish", () => {
     expect(await actions.loadSampleHome()).toMatchObject({ attempts: 1, best: 68 });
   });
 
+  it("qayta yechish: baholanmay qolgan urinish yangisi topshirilganda faqat test bali bilan yopiladi", async () => {
+    const { ali } = await seed(10);
+    as(ali);
+    const s = lib.getSample("s10-uxui");
+    const first = await actions.submitSampleAction("s10-uxui", s.choice.map((q, i) => (i < 10 ? q.answer : null)), s.tasks.map(() => ""), 1);
+    expect(first.data).toMatchObject({ status: "review", score: 30 });
+    const second = await actions.submitSampleAction("s10-uxui", s.choice.map((q) => q.answer), s.tasks.map(() => ""), 1);
+    expect(second.data?.status).toBe("review");
+    expect(await actions.loadSampleReview(first.data!.attemptId)).toMatchObject({ status: "done", score: 30, taskScore: 0 });
+    await actions.finishSampleAction(second.data!.attemptId, s.tasks.map((t) => t.rubric.map(() => true)));
+    expect(await actions.loadSampleHome()).toMatchObject({ attempts: 2, best: 100, last: { status: "done", score: 100 } });
+  });
+
   it("boshqa sinf namunasini yechib ham, boshqaning natijasini ko'rib ham bo'lmaydi", async () => {
     const { ali, vali } = await seed(8);
     as(ali);

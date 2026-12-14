@@ -123,6 +123,11 @@ export async function submitSample(
   const cleanTexts = texts.map((t) => (typeof t === "string" ? t.slice(0, TEXT_MAX) : ""));
   const { score } = gradeChoices(sample, cleanPicks);
   const secs = typeof seconds === "number" && Number.isFinite(seconds) ? Math.max(0, Math.min(Math.round(seconds), 6 * 3600)) : 0;
+  // Qayta yechish: amaliy qismi baholanmay qolgan oldingi urinish faqat test bali bilan yakunlanadi
+  await PracticeSampleAttempt.updateMany(
+    { studentId: oid(student.userId), sampleId: sample.id, status: "review" },
+    { $set: { status: "done", finishedAt: new Date() } }
+  );
   const a = await PracticeSampleAttempt.create({
     studentId: oid(student.userId),
     groupId: student.groupId && mongoose.isValidObjectId(student.groupId) ? oid(student.groupId) : null,

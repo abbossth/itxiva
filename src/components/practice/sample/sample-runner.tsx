@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Clock, FileText, Send } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Clock, FileText, RotateCcw, Send } from "lucide-react";
 import Link from "@/components/ui/link";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -33,7 +33,20 @@ function readDraft(s: SampleView): Draft {
 const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 
 /** Namuna testni yechish: 25 ta test va 5 ta amaliy topshiriq bitta varaqda (PDF tartibida); qoralama brauzerda saqlanadi */
-export function SampleRunner({ sample, minutes }: { sample: SampleView; minutes: number }) {
+export function SampleRunner({
+  sample,
+  minutes,
+  pending = null,
+  attempts = 0,
+  best = null,
+}: {
+  sample: SampleView;
+  minutes: number;
+  /** Amaliy qismi hali baholanmagan oldingi urinish */
+  pending?: string | null;
+  attempts?: number;
+  best?: number | null;
+}) {
   const router = useRouter();
   const { toast } = useToast();
   const [draft, setDraft] = useState<Draft>(() => readDraft(sample));
@@ -56,6 +69,9 @@ export function SampleRunner({ sample, minutes }: { sample: SampleView; minutes:
   const written = draft.texts.filter((t) => t.trim()).length;
   const total = sample.choice.length + sample.tasks.length;
   const missing = useMemo(() => draft.picks.map((p, i) => (p === null ? i + 1 : 0)).filter(Boolean), [draft.picks]);
+
+  const restart = () => setDraft({ picks: sample.choice.map(() => null), texts: sample.tasks.map(() => ""), startedAt: Date.now() });
+  const touched = draft.picks.some((p) => p !== null) || draft.texts.some((t) => t.trim());
 
   const pick = (i: number, v: number) => setDraft((d) => ({ ...d, picks: d.picks.map((p, j) => (j === i ? v : p)) }));
   const write = (i: number, v: string) => setDraft((d) => ({ ...d, texts: d.texts.map((t, j) => (j === i ? v : t)) }));
@@ -86,6 +102,29 @@ export function SampleRunner({ sample, minutes }: { sample: SampleView; minutes:
           </h1>
         </div>
       </div>
+
+      {(attempts > 0 || pending) && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-orange-50 px-4 py-3 text-sm text-orange-900 dark:bg-orange-500/10 dark:text-orange-200">
+          <RotateCcw className="h-4 w-4 shrink-0" />
+          <span className="min-w-0 flex-1">
+            Qayta yechish{attempts > 0 && <> · {attempts}-urinishdan keyin{best !== null && <>, eng yaxshi natija <b>{best}</b> ball</>}</>}. Eng yaxshi natija saqlanib qoladi.
+          </span>
+          {touched && (
+            <button type="button" onClick={restart} className="rounded-lg px-2 py-1 text-xs font-bold hover:bg-orange-100 dark:hover:bg-orange-500/20">
+              Javoblarni tozalash
+            </button>
+          )}
+        </div>
+      )}
+      {pending && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span className="min-w-0 flex-1">Oldingi urinishning amaliy qismi baholanmagan. Yangisini topshirsangiz, u faqat test bali bilan saqlanadi.</span>
+          <Link href={`/practice/namuna/${pending}`} className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700">
+            Baholashga o‘tish
+          </Link>
+        </div>
+      )}
 
       {/* Yopishqoq holat paneli: vaqt, javoblar, topshirish */}
       <div className="sticky top-16 z-20 flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white/95 p-2.5 pl-4 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-surface/95">
