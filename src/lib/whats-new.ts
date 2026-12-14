@@ -29,6 +29,34 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-practice-design-2026-12-14",
+    date: "2026-12-14",
+    audience: "student",
+    badge: "Testlar",
+    title: "«Testlar» bo'limi ixcham va qulay 📚",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📂",
+        title: "Boblar yig'iladi",
+        text: "Endi «Testlar» sahifasida faqat hozir o'qiyotgan bobingiz ochiq turadi, qolganlari ixcham ro'yxat bo'lib yig'iladi — har mavzuning foizi bir qarashda ko'rinadi. Bob sarlavhasini bossangiz ochiladi yoki yopiladi, tanlovingiz eslab qolinadi. Telefonda sahifa ikki baravar qisqardi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🗺️",
+        title: "Natijada savollar xaritasi",
+        text: "Mashq natijasida tepada raqamli kataklar: yashil — to'g'ri, qizil — xato. Katakni bossangiz shu savolga o'tadi. Imtihon sinovida avval xatolaringiz chiqadi, to'g'ri javoblar esa bir qatorga yig'ilgan — kerak bo'lsa bosib ochasiz.",
+      },
+      {
+        art: "emoji",
+        emoji: "📈",
+        title: "Imtihon grafigi",
+        text: "«Imtihon sinovlari» grafigida o'tish bali chizig'i, oxirgi natija, eng yaxshi natija va o'tishgacha qancha ball qolgani ko'rinadi.",
+      },
+    ],
+    cta: { label: "Testlarga o'tish", href: "/practice" },
+  },
+  {
     id: "student-sample-task-colors-2026-12-14",
     date: "2026-12-14",
     audience: "student",

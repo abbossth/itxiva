@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
   Brain,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Flame,
   GraduationCap,
@@ -39,6 +40,16 @@ const LEVEL_NAMES: Record<PracticeLevel, string> = { 1: "Tanishuv", 2: "Mustahka
 type TopicFilter = "all" | "progress" | "due" | "new" | "done";
 const LEVELS: PracticeLevel[] = [1, 2, 3];
 
+const CHAPTERS_EVENT = "practice-chapters";
+function subscribeChapters(cb: () => void) {
+  window.addEventListener("storage", cb);
+  window.addEventListener(CHAPTERS_EVENT, cb);
+  return () => {
+    window.removeEventListener("storage", cb);
+    window.removeEventListener(CHAPTERS_EVENT, cb);
+  };
+}
+
 /** Mavzu holati: tugallangan (hamma darajada 3 yulduz), boshlangan, yangi */
 function topicDone(t: HubTopic): boolean {
   return LEVELS.every((l) => t.stars[l] >= 3 || t.counts[l] === 0);
@@ -68,6 +79,40 @@ export function PracticeHub({ hub }: { hub: Hub }) {
   const [examOpen, setExamOpen] = useState(false);
   const [filter, setFilter] = useState<TopicFilter>("all");
   const [query, setQuery] = useState("");
+  // Boblar: joriy (keyingi bosqich yoki davom etilayotgan mavzu joylashgan) bob ochiq, qolganlari yig'ilgan; tanlov eslab qolinadi
+  const focusChapter = useMemo(() => {
+    const id = hub.next?.topic;
+    return hub.chapters.find((c) => c.topics.some((t) => t.id === id))?.chapter ?? hub.chapters[0]?.chapter ?? "";
+  }, [hub]);
+  const storeKey = `practice-chapters:${hub.course.id}`;
+  const saved = useSyncExternalStore(subscribeChapters, () => localStorage.getItem(storeKey), () => null);
+  // Saqlanadi: o'quvchi o'zi ochgan va o'zi yopgan boblar; joriy bob — yopilmagan bo'lsa doim ochiq
+  const { opened, closed } = useMemo(() => {
+    const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+    try {
+      const v = JSON.parse(saved ?? "{}") as { opened?: unknown; closed?: unknown };
+      return { opened: new Set(strs(v.opened)), closed: new Set(strs(v.closed)) };
+    } catch {
+      return { opened: new Set<string>(), closed: new Set<string>() };
+    }
+  }, [saved]);
+  const isOpen = (ch: string) => opened.has(ch) || (ch === focusChapter && !closed.has(ch));
+  function toggleChapter(ch: string) {
+    const o = new Set(opened);
+    const c = new Set(closed);
+    if (isOpen(ch)) {
+      o.delete(ch);
+      c.add(ch);
+    } else {
+      c.delete(ch);
+      o.add(ch);
+    }
+    try {
+      localStorage.setItem(storeKey, JSON.stringify({ opened: [...o], closed: [...c] }));
+      window.dispatchEvent(new Event(CHAPTERS_EVENT));
+    } catch {}
+  }
+  const searching = filter !== "all" || query.trim() !== "";
 
   const allTopics = hub.chapters.flatMap((c) => c.topics);
   const nextTopic = hub.next ? allTopics.find((t) => t.id === hub.next!.topic) : null;
@@ -238,22 +283,51 @@ export function PracticeHub({ hub }: { hub: Hub }) {
       {chapters.map((ch) => {
         const st = ch.all.reduce((a, t) => { const x = topicStars(t); return { got: a.got + x.got, max: a.max + x.max }; }, { got: 0, max: 0 });
         const pct = st.max ? Math.round((st.got / st.max) * 100) : 0;
+        const open = searching || isOpen(ch.chapter);
+        const due = ch.all.reduce((n, t) => n + t.due, 0);
+        const doneN = ch.all.filter(topicDone).length;
         return (
         <section key={ch.chapter} className="space-y-2.5">
-          <div className="flex items-center gap-3 px-1">
-            <h3 className="text-sm font-black uppercase tracking-wide text-slate-500 dark:text-slate-400 truncate">{ch.chapter}</h3>
+          <button
+            type="button"
+            onClick={() => toggleChapter(ch.chapter)}
+            disabled={searching}
+            aria-expanded={open}
+            className="group flex w-full items-center gap-2.5 rounded-xl px-1 py-1 text-left disabled:cursor-default"
+          >
+            <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-400 transition-transform", !open && "-rotate-90", searching && "hidden")} />
+            <h3 className="min-w-0 truncate text-sm font-black uppercase tracking-wide text-slate-500 group-hover:text-slate-700 dark:text-slate-400 dark:group-hover:text-slate-200">{ch.chapter}</h3>
+            {due > 0 && !open && <span className="shrink-0 rounded-full bg-rose-100 px-1.5 text-[11px] font-bold tabular-nums text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">{due} takror</span>}
             <span className="ml-auto shrink-0 inline-flex items-center gap-2 text-xs font-semibold text-slate-500 tabular-nums" title="Bobda yig'ilgan yulduzlar">
               <span className="hidden sm:block w-24 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                 <span className="block h-full rounded-full bg-amber-400" style={{ width: `${pct}%` }} />
               </span>
               ⭐ {st.got}/{st.max}
             </span>
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {ch.topics.map((t) => (
-              <TopicCard key={t.id} topic={t} isNext={hub.next?.topic === t.id} onStart={(lvl) => start("stage", t.id, lvl)} busyLevel={pending && busy?.startsWith(`stage:${t.id}:`) ? Number(busy.split(":")[2]) : null} onSummary={() => setSheet(t)} />
-            ))}
-          </div>
+          </button>
+          {open ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {ch.topics.map((t) => (
+                <TopicCard key={t.id} topic={t} isNext={hub.next?.topic === t.id} onStart={(lvl) => start("stage", t.id, lvl)} busyLevel={pending && busy?.startsWith(`stage:${t.id}:`) ? Number(busy.split(":")[2]) : null} onSummary={() => setSheet(t)} />
+              ))}
+            </div>
+          ) : (
+            // Yig'ilgan bob: mavzular ixcham ro'yxatda — bosilsa bob ochiladi
+            <button
+              type="button"
+              onClick={() => toggleChapter(ch.chapter)}
+              className="flex w-full flex-wrap gap-1.5 rounded-2xl border border-slate-200 bg-white p-2.5 text-left transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-surface dark:hover:border-slate-700"
+              aria-label={`${ch.chapter}: ${ch.all.length} ta mavzu, ${doneN} tasi tugallangan — ochish`}
+            >
+              {ch.all.map((t) => (
+                <span key={t.id} className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+                  <span aria-hidden>{t.emoji}</span>
+                  <span className="truncate">{t.short}</span>
+                  <span className={cn("rounded px-1 text-[10px] font-black tabular-nums", scoreTone(t.answered > 0 ? t.score : null))}>{topicDone(t) ? "🏆" : t.answered > 0 ? `${t.score}%` : "yangi"}</span>
+                </span>
+              ))}
+            </button>
+          )}
         </section>
         );
       })}
@@ -460,18 +534,45 @@ function TopicCard({ topic: t, isNext, onStart, busyLevel, onSummary }: { topic:
 
 function ExamChart({ exams }: { exams: { id: string; score: number; at: string }[] }) {
   const list = [...exams].reverse().slice(-10);
+  const best = Math.max(...list.map((e) => e.score));
+  const last = list[list.length - 1];
+  const prev = list.length > 1 ? list[list.length - 2] : null;
+  const delta = prev ? last.score - prev.score : null;
   return (
-    <div className="flex items-end gap-1.5 h-32">
-      {list.map((e) => (
-        <Link key={e.id} href={`/practice/${e.id}`} className="flex-1 flex flex-col items-center gap-1 group h-full justify-end" title={`${e.score} ball`}>
-          <span className="text-[10px] font-bold tabular-nums text-slate-600 dark:text-slate-300">{e.score}</span>
-          <span
-            className={cn("w-full rounded-t-md transition-all group-hover:brightness-110", e.score >= EXAM_PASS ? "bg-emerald-500" : "bg-rose-400")}
-            style={{ height: `${Math.max(4, e.score)}%` }}
-          />
-          <span className="text-[9px] text-slate-400 tabular-nums">{formatDateUz(e.at).split(",")[0]}</span>
-        </Link>
-      ))}
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+        <span>
+          Oxirgisi: <b className={cn("tabular-nums", last.score >= EXAM_PASS ? "text-emerald-600" : "text-rose-600")}>{last.score}</b>
+          {delta !== null && delta !== 0 && <b className={cn("ml-1 tabular-nums", delta > 0 ? "text-emerald-600" : "text-rose-600")}>{delta > 0 ? `▲ +${delta}` : `▼ ${delta}`}</b>}
+        </span>
+        <span>
+          Eng yaxshisi: <b className="tabular-nums text-slate-800 dark:text-slate-100">{best}</b>
+        </span>
+        {last.score < EXAM_PASS && (
+          <span>
+            O&apos;tishgacha: <b className="tabular-nums text-slate-800 dark:text-slate-100">{EXAM_PASS - last.score}</b> ball
+          </span>
+        )}
+      </div>
+      <div className="relative h-36">
+        {/* O'tish bali chizig'i */}
+        <div className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-emerald-400/70" style={{ bottom: `calc(${EXAM_PASS}% * 0.72 + 16px)` }}>
+          <span className="absolute -top-4 right-0 text-[9px] font-bold text-emerald-600">{EXAM_PASS}</span>
+        </div>
+        <div className="flex h-full items-end gap-1.5">
+          {list.map((e) => (
+            <Link key={e.id} href={`/practice/${e.id}`} className="group flex h-full max-w-14 flex-1 flex-col items-center justify-end gap-0.5" title={`${e.score} ball · ${formatDateUz(e.at)}`}>
+              <span className="relative block w-full" style={{ height: "72%" }}>
+                <span className="flex h-full flex-col justify-end">
+                  <span className="pb-0.5 text-center text-[10px] font-bold tabular-nums text-slate-600 dark:text-slate-300">{e.score}</span>
+                  <span className={cn("w-full shrink-0 rounded-t-md transition-all group-hover:brightness-110", e.score >= EXAM_PASS ? "bg-emerald-500" : "bg-rose-400")} style={{ height: `${Math.max(3, e.score)}%` }} />
+                </span>
+              </span>
+              <span className="text-[9px] leading-[14px] text-slate-400 tabular-nums">{formatDateUz(e.at).split(",")[0]}</span>
+            </Link>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

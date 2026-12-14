@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Brain, Check, Home, RotateCcw, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Brain, Check, ChevronDown, Home, RotateCcw, Sparkles, X } from "lucide-react";
 import Link from "@/components/ui/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -31,7 +31,11 @@ export function PracticeResult({ view, mentor = false, backHref }: { view: Runne
   const [advice, setAdvice] = useState<AdviceView>(r.advice);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
-  const [show, setShow] = useState<"all" | "wrong" | "right">("all");
+  // Uzun sinovda (imtihon) avval xatolar ko'rsatiladi — 30 ta savolni varaqlab chiqish shart emas
+  const [show, setShow] = useState<"all" | "wrong" | "right">(() =>
+    view.questions.length > 12 && view.questions.some((q) => !q.feedback?.correct) && view.questions.some((q) => q.feedback?.correct) ? "wrong" : "all"
+  );
+  const [openRight, setOpenRight] = useState<Set<number>>(new Set());
   const played = useRef(false);
 
   const isExam = view.kind === "exam";
@@ -198,13 +202,56 @@ export function PracticeResult({ view, mentor = false, backHref }: { view: Runne
           </div>
         )}
       </div>
+      {/* Savollar xaritasi: bir qarashda qaysi savol to'g'ri/xato; bosilsa shu savolga o'tadi */}
+      {view.questions.length > 5 && (
+        <div className="flex flex-wrap gap-1.5" aria-label="Savollar xaritasi">
+          {view.questions.map((q) => {
+            const ok = !!q.feedback?.correct;
+            return (
+              <button
+                key={q.index}
+                type="button"
+                onClick={() => {
+                  if (show !== "all" && (show === "wrong") === ok) setShow("all");
+                  if (ok) setOpenRight((p) => new Set(p).add(q.index));
+                  requestAnimationFrame(() => document.getElementById(`q-${q.index}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+                }}
+                className={cn(
+                  "h-8 w-8 rounded-lg text-xs font-black tabular-nums transition-transform hover:scale-110",
+                  ok ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300" : "bg-rose-500 text-white"
+                )}
+                title={`${q.index + 1}-savol · ${ok ? "to'g'ri" : "xato"}`}
+              >
+                {q.index + 1}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="space-y-3">
         {shown.map((q) => {
           const fb = q.feedback;
           const ok = !!fb?.correct;
           const empty = q.given === null || q.given === "";
+          // To'g'ri javob berilgan savollar «Hammasi»da ixcham: bir qator, bosilsa ochiladi
+          if (ok && show === "all" && !openRight.has(q.index) && view.questions.length > 5) {
+            return (
+              <button
+                key={q.index}
+                id={`q-${q.index}`}
+                type="button"
+                onClick={() => setOpenRight((p) => new Set(p).add(q.index))}
+                className="flex w-full items-center gap-2 rounded-2xl border border-l-4 border-slate-200 border-l-emerald-500 bg-white px-4 py-3 text-left text-sm transition-colors hover:bg-slate-50 dark:border-slate-800 dark:border-l-emerald-500 dark:bg-surface dark:hover:bg-slate-800/50"
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white"><Check className="h-3.5 w-3.5" /></span>
+                <span className="shrink-0 text-xs font-semibold text-slate-500">{q.index + 1}.</span>
+                <span className="min-w-0 flex-1 truncate font-semibold">{q.prompt.split("\n")[0].replace(/```/g, "")}</span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+              </button>
+            );
+          }
           return (
-            <Card key={q.index} className={cn("p-4 space-y-3 border-l-4", ok ? "border-l-emerald-500" : "border-l-rose-500")}>
+            <Card key={q.index} id={`q-${q.index}`} className={cn("p-4 space-y-3 border-l-4 scroll-mt-24", ok ? "border-l-emerald-500" : "border-l-rose-500")}>
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
                 <span className={cn("w-6 h-6 rounded-full flex items-center justify-center text-white", ok ? "bg-emerald-500" : "bg-rose-500")}>{ok ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />}</span>
                 <span>{q.index + 1}-savol</span>
