@@ -29,6 +29,50 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-exam-warning-2026-12-14",
+    date: "2026-12-14",
+    audience: "student",
+    badge: "Muhim",
+    title: "Diqqat: yakuniy nazorat 20-dekabrda ⚠️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚠️",
+        title: "Imtihonga 6 kun qoldi",
+        text: "1-chorak yakuniy nazorati 20-dekabr kuni bo'lib o'tadi. Bu oddiy test emas — natijangiz keyingi o'qishingizni hal qiladi. Imtihondan yaxshi o'tolmagan o'quvchilar «kontrakt» asosida o'qishga o'tkazilishi yoki o'qishdan chetlashtirilishi mumkin.",
+      },
+      {
+        art: "emoji",
+        emoji: "💪",
+        title: "Kurashing — hali vaqt bor!",
+        text: "Qolgan har bir kun muhim. Har kuni «Testlar» bo'limidagi «Bugungi reja»ni bajaring: xatolarni takrorlang, yangi mavzularni o'ting va bitta «Imtihon sinovi» yeching. Imtihongacha sayt har kuni sizga nechta kun qolganini eslatib turadi.",
+      },
+    ],
+    cta: { label: "Tayyorlanishni boshlash", href: "/practice" },
+  },
+  {
+    id: "mentor-exam-reminder-2026-12-14",
+    date: "2026-12-14",
+    audience: "mentor",
+    badge: "Muhim",
+    title: "O'quvchilarga kunlik imtihon eslatmasi ⚠️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⏰",
+        title: "Har kuni bir marta eslatma",
+        text: "Yakuniy nazoratgacha 14 kun qolganidan boshlab o'quvchilarga har kuni bir marta eslatma oynasi chiqadi. Unda nechta kun qolgani va qattiq mehnat qilish kerakligi aytiladi. Natija past bo'lsa, kontrakt asosida o'qishga o'tkazish yoki chetlashtirish mumkinligi ham ogohlantiriladi. Oynada kunlik maslahat va «Bugungi reja»ga tugma bor; imtihon kuni esa omad tilovchi oyna chiqadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "📣",
+        title: "E'lon chatda ham",
+        text: "Bu haqdagi e'lon barcha o'quvchilarga yangilik sifatida chiqdi va umumiy chatga joylandi. Imtihon sanasi «Testlar statistikasi» → «Sozlamalar»dan o'zgartiriladi; sanani o'chirsangiz, eslatma ham to'xtaydi.",
+      },
+    ],
+    cta: { label: "Sozlamalar", href: "/mentor/practice" },
+  },
+  {
     id: "student-practice-exam-countdown-2026-12-14",
     date: "2026-12-14",
     audience: "student",

@@ -18,6 +18,9 @@ import { getStudentLevelState } from "@/actions/gamification.actions";
 import { getQuestsBadgeCount } from "@/actions/quest-review.actions";
 import { LevelUpModal } from "@/components/gamification/level-up-modal";
 import { WhatsNewModal } from "@/components/news/whats-new-modal";
+import { ExamReminder } from "@/components/practice/exam-reminder";
+import { getPracticeSettings } from "@/lib/practice/settings";
+import { daysUntil } from "@/lib/practice/service";
 import { RewardCelebration } from "@/components/gamification/reward-celebration";
 import { LiveGameNotice } from "@/components/live/live-game-notice";
 import { PasteLimit } from "@/components/anti-cheat/paste-limit";
@@ -73,6 +76,9 @@ export default async function DashboardLayout({
   // Tug'ilgan kun: egasining ekrani kun bo'yi bezatiladi; guruhdoshlar va ustozga — tabrik (dars bo'lsa — dars paytidan)
   const birthdays = await todaysBirthdays().catch(() => []);
   const myBirthday = session.role === "student" ? birthdays.find((p) => p.id === session.userId) : undefined;
+  // Imtihon eslatmasi: yakuniy nazoratgacha 14 kun qolganidan boshlab o'quvchilarga har kuni
+  const practice = session.role === "student" ? await getPracticeSettings().catch(() => null) : null;
+  const examDaysLeft = practice?.enabled ? daysUntil(practice.examDate) : null;
   const birthday: BirthdayInfo = {
     dateKey: toDateKey(),
     me: myBirthday ? { name: myBirthday.name } : null,
@@ -142,6 +148,7 @@ export default async function DashboardLayout({
       {/* Platforma yangiliklari: yangi imkoniyat chiqqanda bir marta slaydlar bilan tushuntiriladi (lib/whats-new.ts) */}
       {/* O'quvchiga — o'quvchilarga tegishli, mentorga — mentorga tegishli o'zgarishlar */}
       <WhatsNewModal waitForLevelUp={Boolean(levelState?.levelUp)} />
+      {practice && examDaysLeft !== null && examDaysLeft <= 14 && <ExamReminder daysLeft={examDaysLeft} examDate={practice.examDate} todayKey={toDateKey()} />}
 
       {/* Ctrl+K: sahifalar va amallarni qidirish (kontenti birinchi ochilganda yuklanadi) */}
       <CommandPaletteTrigger role={session.role} gamification={gamification} />
