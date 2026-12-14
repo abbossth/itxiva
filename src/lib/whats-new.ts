@@ -29,6 +29,38 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-practice-difficulty-2026-12-14",
+    date: "2026-12-14",
+    audience: "student",
+    badge: "Testlar",
+    title: "Savollar imtihon darajasida 📏",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📏",
+        title: "Qiyinlik — xuddi namuna testdagidek",
+        text: "«Testlar» bo'limidagi savollar maktab bergan 1-chorak namuna testi darajasiga moslandi. Namunada bo'lmagan juda uzun kodni kuzatish savollari (5 qatordan ortiq) va grid o'lchamini formula bilan hisoblash savollari olib tashlandi. Endi mashq qiladigan savollaringiz imtihonda keladigan savollar bilan bir xil saviyada: oson, o'rta va o'rta+ darajalar namunadagidek taqsimlangan.",
+      },
+    ],
+    cta: { label: "Testlarga o'tish", href: "/practice" },
+  },
+  {
+    id: "mentor-practice-difficulty-2026-12-14",
+    date: "2026-12-14",
+    audience: "mentor",
+    badge: "Testlar",
+    title: "Testlar qiyinligi namunaga moslandi 📏",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📏",
+        title: "Namuna darajasidan yuqori savollar olib tashlandi",
+        text: "Namunada kodli savollar bir qatorli (len('salom'), 2 ** 3), amaliy topshiriqlarda kod ko'pi bilan 3 qator. Shunga ko'ra 4 qatordan uzun kodni kuzatish savollari (8-sinf 102, 9-sinf 221 — klass va maxsus metodlar, ichma-ich sikllar) va grid ustun kengligini hisoblash savollari (17) faol bankdan chiqarildi; 9-sinf «Shartlar» va «Klasslar» mavzulariga namuna uslubidagi 10 ta imtihon darajasidagi savol qo'shildi. Savollar soni: 924 / 806 / 987; darajalar taqsimoti namunaga yaqin. Boshlangan urinishlar buzilmaydi; siz tahrirlagan savollarga tegilmadi.",
+      },
+    ],
+    cta: { label: "Testlar statistikasi", href: "/mentor/practice" },
+  },
+  {
     id: "student-practice-level-2026-12-14",
     date: "2026-12-14",
     audience: "student",

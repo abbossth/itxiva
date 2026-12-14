@@ -233,5 +233,4 @@ export const FIXES_CS8: Record<string, string[]> = {
   "cs8.files.063c2f6d2d": ["=", "nusxalangan matnni qo'yish", "hujjatni chop etish (print)", "matndan so'z qidirish"],
   "cs8.files.60f30a4610": ["=", "hujjatni chop etish (print)", "Explorer (Provodnik) oynasini ochish", "tanlanganni kesib olish (cut)"],
   "cs8.flow.c2264277d2": ["=", "Oval (ellips shakli)", "Strelka (yo'nalish)", "Romb (olmos shakli)"],
-  "cs8.projects.47dbdba21a": ["=", "Infinity (cheksizlik)", "Dastur xato bilan to'xtaydi", "9 / 0 = 0"],
 };

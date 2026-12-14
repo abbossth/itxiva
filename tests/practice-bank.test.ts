@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BANK, bankFor } from "@/lib/practice/bank";
 import { FIXES } from "@/lib/practice/bank/fixes";
 import { LEVEL_FIXES } from "@/lib/practice/bank/level-fixes";
+import { aboveSampleLevel } from "@/lib/practice/bank/sample-level";
 import { answerLengthBias } from "@/lib/quiz-quality";
 import { PRACTICE_COURSES, courseForGrade } from "@/lib/practice/courses";
 import { isTextAnswerCorrect, normalizeAnswer, starsFor, isLevelUnlocked, nextBox, readiness, topicScore, examScore, pickForStage, pickSpread, seededRandom } from "@/lib/practice/engine";
@@ -9,8 +10,19 @@ import { isTextAnswerCorrect, normalizeAnswer, starsFor, isLevelUnlocked, nextBo
 // "Testlar" savollar banki va sof mantiq: har kurs uchun kamida 500 savol, kalitlar noyob, variantlar to'g'ri tuzilgan.
 
 describe("savollar banki", () => {
-  it("har bir kursda kamida 1000 ta savol", () => {
-    for (const c of PRACTICE_COURSES) expect(bankFor(c.id).length, c.id).toBeGreaterThanOrEqual(1000);
+  it("har bir kursda kamida 800 ta savol (namuna darajasidan yuqorilari chiqarilgach)", () => {
+    for (const c of PRACTICE_COURSES) expect(bankFor(c.id).length, c.id).toBeGreaterThanOrEqual(800);
+  });
+
+  it("namuna darajasi: uzun kodli va formulali savollar yo'q, darajalar namunadagidek taqsimlangan", () => {
+    for (const q of BANK) expect(aboveSampleLevel(q), q.key).toBe(false);
+    for (const c of PRACTICE_COURSES) {
+      const qs = bankFor(c.id);
+      // Namunada: ~20% oson, ~60% o'rta, ~20% o'rta+ — har daraja kamida 15%, eng ko'pi o'rta daraja
+      const share = [1, 2, 3].map((l) => qs.filter((q) => q.level === l).length / qs.length);
+      for (const s of share) expect(s, c.id).toBeGreaterThanOrEqual(0.15);
+      expect(share[1], c.id).toBeGreaterThan(share[0]);
+    }
   });
 
   it("kalitlar va savol matnlari kurs ichida noyob", () => {
