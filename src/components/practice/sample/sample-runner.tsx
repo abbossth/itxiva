@@ -183,9 +183,9 @@ export function SampleRunner({
       <p className="-mt-2 text-xs text-slate-500">Javobni shu maydonga o‘zingiz yozing (nusxalab qo‘yish cheklangan). Topshirgandan keyin baholash mezoni ochiladi.</p>
       <ol className="space-y-3">
         {sample.tasks.map((t, i) => (
-          <li key={i} className="rounded-2xl border-l-4 border-lime-400 bg-white p-4 shadow-xs dark:bg-surface">
+          <li key={i} className="rounded-2xl border-l-4 border-l-slate-300 bg-white p-4 shadow-xs dark:border-l-slate-600 dark:bg-surface">
             <p className="mb-2 font-bold leading-snug">
-              <span className="text-lime-700 dark:text-lime-400">{i + 1}-topshiriq ({t.points} ball).</span> {t.prompt}
+              <span className="text-slate-600 dark:text-slate-300">{i + 1}-topshiriq ({t.points} ball).</span> {t.prompt}
             </p>
             {t.code && <pre className="mb-3 overflow-x-auto rounded-xl bg-slate-900 p-3 text-[13px] leading-relaxed text-slate-100">{t.code}</pre>}
             <textarea

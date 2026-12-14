@@ -29,6 +29,22 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-sample-task-colors-2026-12-14",
+    date: "2026-12-14",
+    audience: "student",
+    badge: "Testlar",
+    title: "Amaliy topshiriqlar natijasi rangda 🟢🔴",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🟢",
+        title: "Yashil — to'liq, sariq — qisman, qizil — 0 ball",
+        text: "Namuna test natijasida 5 ballik amaliy topshiriqlar endi olingan ballga qarab rangda ko'rinadi: to'liq bajarilgan topshiriq yashil, qisman bajarilgani sariq, umuman bajarilmagani qizil. Bajarilmagan mezon bandlari ham ✗ belgisi bilan qizil chiqadi — qayerda xato qilganingiz darhol ko'rinadi.",
+      },
+    ],
+    cta: { label: "Namuna testga o'tish", href: "/practice/namuna" },
+  },
+  {
     id: "student-practice-difficulty-2026-12-14",
     date: "2026-12-14",
     audience: "student",

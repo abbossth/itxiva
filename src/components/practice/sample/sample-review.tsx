@@ -11,6 +11,14 @@ import type { SampleReview } from "@/lib/practice/sample-service";
 
 const LETTERS = ["A", "B", "C", "D"];
 
+/** Amaliy topshiriq kartasi rangi: olingan ballga qarab */
+const TONE = {
+  ok: { border: "border-l-emerald-500", text: "text-emerald-700 dark:text-emerald-400", chip: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300" },
+  part: { border: "border-l-amber-400", text: "text-amber-700 dark:text-amber-400", chip: "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300" },
+  bad: { border: "border-l-rose-500", text: "text-rose-700 dark:text-rose-400", chip: "bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300" },
+  none: { border: "border-l-slate-300 dark:border-l-slate-600", text: "text-slate-600 dark:text-slate-300", chip: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300" },
+};
+
 /** Namuna test natijasi: testlar tekshirilgan, amaliy qismni o'quvchi mezon bo'yicha o'zi belgilab yakunlaydi */
 export function SampleReviewView({ initial }: { initial: SampleReview }) {
   const { toast } = useToast();
@@ -94,13 +102,15 @@ export function SampleReviewView({ initial }: { initial: SampleReview }) {
         )}
         {r.sample.tasks.map((t, i) => {
           const got = r.rubrics[i].reduce((n, it, j) => n + (checks[i]?.[j] ? it.points : 0), 0);
+          // To'liq ball — yashil, qisman — sariq, 0 — qizil; baholash davomida hali hech narsa belgilanmagan bo'lsa — neytral
+          const tone = got >= t.points ? TONE.ok : got > 0 ? TONE.part : done ? TONE.bad : TONE.none;
           return (
-            <article key={i} className="rounded-2xl border-l-4 border-lime-400 bg-white p-4 shadow-xs dark:bg-surface">
+            <article key={i} className={cn("rounded-2xl border-l-4 bg-white p-4 shadow-xs transition-colors dark:bg-surface", tone.border)}>
               <div className="mb-2 flex items-start gap-2">
                 <p className="flex-1 font-bold leading-snug">
-                  <span className="text-lime-700 dark:text-lime-400">{i + 1}-topshiriq.</span> {t.prompt}
+                  <span className={tone.text}>{i + 1}-topshiriq.</span> {t.prompt}
                 </p>
-                <span className="shrink-0 rounded-full bg-lime-100 px-2 py-0.5 text-xs font-black tabular-nums text-lime-800 dark:bg-lime-500/20 dark:text-lime-300">
+                <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-black tabular-nums", tone.chip)}>
                   {got}/{t.points}
                 </span>
               </div>
@@ -122,12 +132,21 @@ export function SampleReviewView({ initial }: { initial: SampleReview }) {
                         onClick={() => toggle(i, j)}
                         className={cn(
                           "flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left text-sm transition-colors",
-                          on ? "border-lime-400 bg-lime-50 dark:bg-lime-500/10" : "border-slate-200 dark:border-slate-700",
+                          on
+                            ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-500/10"
+                            : done
+                              ? "border-rose-200 bg-rose-50/60 text-rose-900 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200"
+                              : "border-slate-200 dark:border-slate-700",
                           !done && "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60"
                         )}
                       >
-                        <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2", on ? "border-lime-600 bg-lime-600 text-white" : "border-slate-300 dark:border-slate-600")}>
-                          {on && <Check className="h-3.5 w-3.5" />}
+                        <span
+                          className={cn(
+                            "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2",
+                            on ? "border-emerald-600 bg-emerald-600 text-white" : done ? "border-rose-500 bg-rose-500 text-white" : "border-slate-300 dark:border-slate-600"
+                          )}
+                        >
+                          {on ? <Check className="h-3.5 w-3.5" /> : done && <X className="h-3.5 w-3.5" />}
                         </span>
                         <span className="flex-1">{it.text}</span>
                         <span className="shrink-0 text-xs font-black tabular-nums text-slate-500">+{it.points}</span>
