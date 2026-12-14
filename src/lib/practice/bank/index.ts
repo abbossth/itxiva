@@ -5,6 +5,7 @@ import * as cs8b from "./cs8-b";
 import * as cs8c from "./cs8-c";
 import * as cs8d from "./cs8-d";
 import * as cs8e from "./cs8-e";
+import * as cs8f from "./cs8-f";
 import * as py9a from "./py9-a";
 import * as py9b from "./py9-b";
 import * as py9c from "./py9-c";
@@ -42,7 +43,7 @@ function collect(...mods: Record<string, unknown>[]): BankQuestion[] {
 
 const BY_COURSE: Record<PracticeCourseId, BankQuestion[]> = {
   // withinSampleLevel — namuna darajasidan yuqori (uzun kodli, formulali) savollar chiqariladi (sample-level.ts)
-  cs8: withinSampleLevel(applyLevelFixes(applyFixes(collect(cs8a, cs8b, cs8c, cs8d, cs8e)))),
+  cs8: withinSampleLevel(applyLevelFixes(applyFixes(collect(cs8a, cs8b, cs8c, cs8d, cs8e, cs8f)))),
   py9: withinSampleLevel(applyLevelFixes(applyFixes(collect(py9a, py9b, py9c, py9d, py9e, py9f, py9g)))),
   ux10: withinSampleLevel(applyLevelFixes(applyFixes(collect(ux10a, ux10b, ux10c, ux10d, ux10e, ux10f)))),
 };

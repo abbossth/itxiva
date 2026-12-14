@@ -388,7 +388,7 @@ export function PracticeSettingsCard({ initial }: { initial: PracticeSettings })
     router.refresh();
   }
 
-  const num = (k: keyof Omit<PracticeSettings, "enabled">, label: string, hint: string) => (
+  const num = (k: "coinsPerStar" | "examCoins" | "dailyCoinCap", label: string, hint: string) => (
     <label className="block space-y-1">
       <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">{label}</span>
       <Input type="number" min={0} max={500} value={s[k]} onChange={(e) => setS({ ...s, [k]: Math.max(0, Math.round(Number(e.target.value) || 0)) })} />
@@ -407,6 +407,11 @@ export function PracticeSettingsCard({ initial }: { initial: PracticeSettings })
         {num("examCoins", "Imtihon sinovidan o'tganda", "60+ ball, kuniga bir marta")}
         {num("dailyCoinCap", "Kunlik coin chegarasi", "Yulduzlardan bir kunda ko'pi bilan")}
       </div>
+      <label className="block space-y-1 sm:max-w-xs">
+        <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Yakuniy nazorat (imtihon) sanasi</span>
+        <Input type="date" value={s.examDate} onChange={(e) => setS({ ...s, examDate: e.target.value })} />
+        <span className="text-[11px] text-slate-400 block">O&apos;quvchilarga «Imtihonga N kun» sanog&apos;i chiqadi va kunlik reja shu sanaga moslanadi. Bo&apos;sh — sanoqsiz.</span>
+      </label>
       <Button onClick={save} isLoading={saving} disabled={!dirty}>
         Saqlash
       </Button>

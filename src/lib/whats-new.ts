@@ -29,6 +29,56 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-practice-exam-countdown-2026-12-14",
+    date: "2026-12-14",
+    audience: "student",
+    badge: "Muhim",
+    title: "Imtihonga 6 kun qoldi ⏳",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⏳",
+        title: "Yakuniy nazorat — 20-dekabr",
+        text: "1-chorak yakuniy nazoratiga atigi 6 kun qoldi. «Testlar» sahifasidagi reja endi shu sanaga moslangan: tepada «N kun qoldi» sanog'i, pastda esa har kuni nima qilish kerakligi ko'rinadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🧗",
+        title: "Har kuni 3 qadam",
+        text: "Birinchi qadam — xatolaringizni takrorlash. Ikkinchisi — hali ishlamagan mavzulardan bugungi ulushingiz: ular qolgan kunlarga teng bo'lingan, shunda imtihongacha hammasi ko'rib chiqiladi. Uchinchisi — har kuni bitta «Imtihon sinovi». Oxirgi 3 kunda reja namuna testni qayta yechishni ham eslatadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🍀",
+        title: "Imtihon kuni",
+        text: "Imtihon kuni yangi mavzu o'rganmang: konspektlarga ko'z yugurtiring, xatolaringizni bir marta takrorlang va xotirjam boring. Omad!",
+      },
+    ],
+    cta: { label: "Bugungi rejani ochish", href: "/practice" },
+  },
+  {
+    id: "mentor-practice-exam-date-2026-12-14",
+    date: "2026-12-14",
+    audience: "mentor",
+    badge: "Testlar",
+    title: "Imtihon sanasi va jadal reja ⏳",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⏳",
+        title: "O'quvchilar rejasi 20-dekabrga moslandi",
+        text: "Yakuniy nazorat sanasi 20-dekabr deb belgilandi. Barcha o'quvchilarda «Imtihonga N kun qoldi» sanog'i chiqadi va «Bugungi reja» jadal rejimga o'tdi. Har kuni xatolar takrorlanadi, ishlanmagan mavzular qolgan kunlarga teng bo'linadi va bitta imtihon sinovi yechiladi. Oxirgi 3 kunda namuna testni qayta yechish eslatiladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "⚙️",
+        title: "Sanani o'zgartirish",
+        text: "Sana boshqacha bo'lsa, «Testlar statistikasi» → «Sozlamalar»dagi «Yakuniy nazorat (imtihon) sanasi» maydonidan o'zgartiring. Maydonni bo'sh qoldirsangiz, sanoq o'chadi. Shuningdek, 8-sinf «Sikllar» va «O'zgaruvchilar», 9-sinf «Funksiyalar», «Inkapsulyatsiya» va «OOP» mavzulariga namuna uslubidagi 24 ta yangi imtihon darajasidagi savol qo'shildi.",
+      },
+    ],
+    cta: { label: "Sozlamalarni ochish", href: "/mentor/practice" },
+  },
+  {
     id: "mentor-practice-attention-2026-12-14",
     date: "2026-12-14",
     audience: "mentor",

@@ -13,6 +13,8 @@ export interface PracticeSettings {
   examCoins: number;
   /** Yulduzlardan bir kunda olinadigan eng ko'p coin */
   dailyCoinCap: number;
+  /** Yakuniy nazorat (imtihon) sanasi, YYYY-MM-DD; "" — belgilanmagan. O'quvchilarga sanoq va reja shunga moslanadi */
+  examDate: string;
 }
 
 export interface HubTopic {
@@ -73,6 +75,8 @@ export interface PracticeHub {
   doneToday: PracticeAttemptKind[];
   /** Oxirgi 7 kunda imtihon sinovi yechilganmi */
   examThisWeek: boolean;
+  /** Imtihongacha qolgan kunlar (0 — bugun); sana belgilanmagan yoki o'tib ketgan bo'lsa null */
+  examDaysLeft: number | null;
 }
 
 export interface AdviceView {

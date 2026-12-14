@@ -167,6 +167,11 @@ export function PracticeHub({ hub }: { hub: Hub }) {
                     <b className="tabular-nums">{hub.accuracy}%</b>
                   </span>
                 )}
+                {hub.examDaysLeft !== null && hub.examDaysLeft <= 30 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 font-bold" title="Yakuniy nazoratgacha">
+                    ⏳ {hub.examDaysLeft === 0 ? "Imtihon bugun" : `${hub.examDaysLeft} kun qoldi`}
+                  </span>
+                )}
                 {hub.bestExam !== null && (
                   <span className="inline-flex items-center gap-1" title="Eng yaxshi imtihon sinovi">
                     <Trophy className="w-4 h-4 text-amber-300" />
@@ -596,6 +601,7 @@ function TodayPlan({
   isBusy: (kind: string, topic?: string, level?: number) => boolean;
   onExam: () => void;
 }) {
+  const router = useRouter();
   const all = hub.chapters.flatMap((c) => c.topics);
   const done = (k: PracticeAttemptKind) => hub.doneToday.includes(k);
   const steps: PlanStep[] = [];
@@ -609,8 +615,24 @@ function TodayPlan({
       busy: isBusy("review"),
       onClick: () => start("review"),
     });
+  // Imtihonga 2 haftadan kam qolsa — «jadal rejim»: ishlanmagan mavzular qolgan kunlarga bo'linadi, imtihon sinovi har kuni
+  const left_ = hub.examDaysLeft;
+  const crunch = left_ !== null && left_ <= 14;
+  const untouched = all.filter((t) => t.answered === 0);
+  const perDay = crunch ? Math.ceil(untouched.length / Math.max(1, left_!)) : 0;
+  const todayTopics = untouched.slice(0, perDay);
   const nextT = hub.next ? all.find((t) => t.id === hub.next!.topic) : null;
-  if (nextT && hub.next)
+  if (crunch && left_! > 0 && todayTopics.length > 0)
+    steps.push({
+      id: "topics",
+      icon: "🧗",
+      title: `Bugun ${todayTopics.length} ta yangi mavzu`,
+      sub: todayTopics.map((t) => `${t.emoji} ${t.short}`).join(" · "),
+      done: false,
+      busy: isBusy("stage", todayTopics[0].id, 1),
+      onClick: () => start("stage", todayTopics[0].id, bestLevel(todayTopics[0])),
+    });
+  else if (nextT && hub.next && !(crunch && left_ === 0))
     steps.push({
       id: "stage",
       icon: "🧗",
@@ -631,16 +653,25 @@ function TodayPlan({
       busy: isBusy("mix"),
       onClick: () => start("mix"),
     });
-  if (hub.seenQuestions >= 60 && (!hub.examThisWeek || done("exam")))
+  if (crunch ? left_! > 0 : hub.seenQuestions >= 60 && (!hub.examThisWeek || done("exam")))
     steps.push({
       id: "exam",
       icon: "🎓",
-      title: "Haftalik imtihon sinovi",
+      title: crunch ? "Kunlik imtihon sinovi" : "Haftalik imtihon sinovi",
       sub: hub.bestExam !== null ? `Eng yaxshi natijangiz — ${hub.bestExam} ball. Undan oshiring!` : "Haqiqiy imtihon formatida o'zingizni sinang",
       done: done("exam"),
       onClick: onExam,
     });
-  if (steps.length === 0) return null;
+  if (crunch && left_! <= 3)
+    steps.push({
+      id: "sample",
+      icon: "📝",
+      title: "Namuna testni qayta yechish",
+      sub: "Maktab bergan namuna — imtihon aynan shu formatda bo'ladi",
+      done: false,
+      onClick: () => router.push("/practice/namuna"),
+    });
+  if (steps.length === 0 && !crunch) return null;
   const doneN = steps.filter((x) => x.done).length;
   const left = Math.max(0, hub.totalQuestions - hub.seenQuestions);
   const days = Math.ceil(left / Math.max(1, hub.dailyGoal));
@@ -649,9 +680,9 @@ function TodayPlan({
   return (
     <Card className="overflow-hidden">
       <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
-        <span className="text-xl" aria-hidden>🗓️</span>
+        <span className="text-xl" aria-hidden>{crunch ? "⏳" : "🗓️"}</span>
         <div className="min-w-0 flex-1">
-          <h3 className="font-black leading-tight">Bugungi reja</h3>
+          <h3 className="font-black leading-tight">{crunch ? (left_ === 0 ? "Imtihon bugun! 🍀" : left_ === 1 ? "Imtihon ertaga — oxirgi reja" : `Imtihonga ${left_} kun qoldi`) : "Bugungi reja"}</h3>
           <p className="text-xs text-slate-500">
             {doneN === steps.length ? "Bugungi reja bajarildi — barakalla! 🎉" : goalLeft > 0 ? `Kunlik maqsadgacha yana ${goalLeft} ta javob` : "Kunlik maqsad bajarildi ✅"}
           </p>
@@ -687,7 +718,22 @@ function TodayPlan({
           </li>
         ))}
       </ol>
-      {left > 0 && (
+      {crunch && left_ === 0 && (
+        <p className="px-4 py-3 text-sm text-slate-600 dark:text-slate-300">
+          Bugun yangi mavzu o&apos;rganmang. Har mavzuning <b>«Konspekt»</b>ini ko&apos;z yugurtirib chiqing, xatolaringizni bir marta takrorlang va imtihonga xotirjam boring. Savolni oxirigacha o&apos;qing — chalg&apos;ituvchi variantlar ham to&apos;g&apos;ridek uzun bo&apos;ladi. Omad! 💪
+        </p>
+      )}
+      {crunch && left_! > 0 ? (
+        <p className="bg-amber-50 px-4 py-2.5 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+          ⏳ Har kuni: xatolarni takrorlash
+          {untouched.length > 0 && (
+            <>
+              {" "}+ <b className="tabular-nums">{perDay}</b> ta yangi mavzu (qolgan <b className="tabular-nums">{untouched.length}</b> ta mavzu {left_} kunga bo&apos;lindi)
+            </>
+          )}{" "}
+          + 1 ta imtihon sinovi. Shunda imtihongacha barcha mavzular ko&apos;rib chiqiladi.
+        </p>
+      ) : !crunch && left > 0 && (
         <p className="bg-slate-50 px-4 py-2.5 text-xs text-slate-500 dark:bg-slate-800/40">
           📈 Kuniga {hub.dailyGoal} ta savol ishlasangiz, qolgan <b className="tabular-nums text-slate-700 dark:text-slate-200">{left}</b> ta savolni taxminan{" "}
           <b className="tabular-nums text-slate-700 dark:text-slate-200">{days}</b> kunda ko&apos;rib chiqasiz.

@@ -275,8 +275,16 @@ export async function getHub(studentId: Id, course: PracticeCourse, now = new Da
     next,
     weakTopics,
     doneToday: [...new Set(attempts.filter((a) => a.status === "finished" && a.finishedAt && toDateKey(a.finishedAt) === toDateKey(now)).map((a) => a.kind))],
+    examDaysLeft: daysUntil(settings.examDate, now),
     examThisWeek: finishedExams.some((a) => now.getTime() - (a.finishedAt ?? a.startedAt).getTime() < 7 * 86_400_000),
   };
+}
+
+/** Imtihongacha qolgan kunlar (Toshkent sanasi bo'yicha); sana yo'q yoki o'tgan bo'lsa — null */
+export function daysUntil(examDate: string, now = new Date()): number | null {
+  if (!examDate) return null;
+  const d = Math.round((dateFromKey(examDate).getTime() - dateFromKey(toDateKey(now)).getTime()) / 86_400_000);
+  return Number.isFinite(d) && d >= 0 ? d : null;
 }
 
 // ---------- Mashqni boshlash ----------

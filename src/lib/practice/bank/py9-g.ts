@@ -120,3 +120,129 @@ export const classesSample = topic(
   },
   "-namuna"
 );
+
+export const functionsSample = topic(
+  "py9",
+  "functions",
+  (t) => {
+    t.c(3, "Natija qanday?\n```\ndef f(x): return x * 2\nprint(f(3) + f(4))\n```", ["14", "12", "7", "10"], "f(3) = 6, f(4) = 8; 6 + 8 = 14.");
+    t.c(
+      3,
+      "def salom(ism=\"Do'st\"): … funksiyasi salom() deb (argumentsiz) chaqirilsa, ism qiymati nima bo'ladi?",
+      [
+        "\"Do'st\" — standart (default) qiymat ishlatiladi",
+        "None — argument berilmagani uchun bo'sh qoladi",
+        "Xato — majburiy argument berilmagan bo'ladi",
+        "Bo'sh satr — ism yozilmagani uchun \"\" bo'ladi",
+      ],
+      "Parametrga = bilan qiymat berilgan bo'lsa, argument yuborilmaganda shu qiymat olinadi."
+    );
+    t.c(3, "return yozilmagan funksiya natijasi print() qilinsa nima chiqadi?", ["None", "0", "Xato", "Bo'sh satr"], "return bo'lmasa, funksiya avtomatik None qaytaradi.");
+    t.c(
+      3,
+      "Funksiya ichida yaratilgan o'zgaruvchi haqida qaysi gap to'g'ri?",
+      [
+        "Lokal — faqat shu funksiya ichida ko'rinadi",
+        "Global — dasturning hamma joyida ko'rinadi",
+        "Funksiya tugagach ham xotirada qolib ishlaydi",
+        "Unga faqat funksiya nomi orqali murojaat qilinadi",
+      ],
+      "Funksiya ichidagi o'zgaruvchilar lokal: funksiya tugashi bilan yo'qoladi va tashqarida ko'rinmaydi."
+    );
+  },
+  "-namuna"
+);
+
+export const encapSample = topic(
+  "py9",
+  "encap",
+  (t) => {
+    t.c(
+      3,
+      "Klass ichida self.__yosh yaratilgan. Tashqaridan t.__yosh deb o'qilsa nima bo'ladi?",
+      [
+        "AttributeError — atribut nomi ichkarida o'zgartirilgan",
+        "Qiymat odatdagidek chiqadi — Python hech narsani cheklamaydi",
+        "SyntaxError — ikki pastki chiziqli nom yozish taqiqlangan",
+        "None qaytadi — yopiq atribut qiymati yashirib qo'yiladi",
+      ],
+      "Ikki pastki chiziqli atribut nomi ichkarida _Klass__yosh ga aylanadi (name mangling), shuning uchun t.__yosh topilmaydi."
+    );
+    t.c(
+      3,
+      "Setter metodida tekshiruv (if) nima uchun yoziladi?",
+      [
+        "Noto'g'ri qiymatni (masalan, manfiy yosh) saqlamaslik uchun",
+        "Atributni boshqa klasslarga meros qilib berish uchun",
+        "Obyekt yaratilishini tezlashtirib, xotirani tejash uchun",
+        "Atribut qiymatini ekranga chiroyli chiqarish uchun",
+      ],
+      "Inkapsulyatsiyaning mohiyati: ma'lumot faqat tekshiruvdan o'tib o'zgaradi."
+    );
+    t.c(
+      3,
+      "Inkapsulyatsiyaga eng to'g'ri misol qaysi?",
+      [
+        "Balans faqat deposit() va withdraw() metodlari orqali o'zgaradi",
+        "Barcha atributlar public — istalgan joyda erkin o'zgartiriladi",
+        "Har bir obyekt uchun alohida klass yozib chiqiladi",
+        "Klass ichida faqat bitta metod bo'lishiga ruxsat beriladi",
+      ],
+      "Ma'lumot yashiriladi, unga faqat tekshiruvchi metodlar orqali kiriladi."
+    );
+    t.c(
+      3,
+      "self._narx (bitta pastki chiziq) haqida qaysi gap to'g'ri?",
+      [
+        "Kelishuv bo'yicha ichki, lekin Python tashqaridan o'qishga ruxsat beradi",
+        "Python uni tashqaridan o'qishni butunlay taqiqlab, xato chiqaradi",
+        "Bu klass atributi — barcha obyektlar uchun bitta umumiy qiymat",
+        "Bu maxsus metod — obyekt yaratilganda avtomatik chaqiriladi",
+      ],
+      "Bitta _ — faqat dasturchilar orasidagi kelishuv («ichki, tegmang»), Python cheklamaydi."
+    );
+  },
+  "-namuna"
+);
+
+export const oopSample = topic(
+  "py9",
+  "oop",
+  (t) => {
+    t.c(3, "Hayvon klassidan meros oluvchi Mushuk klassi qanday yoziladi?", ["class Mushuk(Hayvon):", "class Mushuk extends Hayvon:", "class Hayvon(Mushuk):", "class Mushuk: Hayvon"], "Python'da ota klass qavs ichida yoziladi: class Bola(Ota):");
+    t.c(
+      3,
+      "OOP'ning to'rt asosiy tamoyili qaysi qatorda to'g'ri?",
+      [
+        "Inkapsulyatsiya, meros, polimorfizm, abstraksiya",
+        "Inkapsulyatsiya, meros, kompilyatsiya, iteratsiya",
+        "Klass, obyekt, funksiya, o'zgaruvchi va modul",
+        "Sikl, shart, ro'yxat va lug'at bilan ishlash",
+      ],
+      "OOP tamoyillari: inkapsulyatsiya, meros (inheritance), polimorfizm, abstraksiya."
+    );
+    t.c(
+      3,
+      "Polimorfizmga qaysi misol mos?",
+      [
+        "Mushuk va It klasslarida ovoz() metodi har xil natija beradi",
+        "Bitta klassdan faqat bitta obyekt yaratish mumkin bo'ladi",
+        "Atribut nomi ikki pastki chiziq bilan boshlanib yashiriladi",
+        "Klass ichida __init__ metodi albatta yozilishi kerak bo'ladi",
+      ],
+      "Polimorfizm — bir xil nomli metod turli klasslarda o'zicha ishlaydi."
+    );
+    t.c(
+      3,
+      "Merosxo'r klassdagi super().__init__(ism) qatori nima qiladi?",
+      [
+        "Ota klassning __init__ metodini chaqirib, ism'ni o'rnatadi",
+        "Yangi ota klass yaratib, unga ism degan nom beradi",
+        "Obyektni o'chirib, uning o'rniga yangisini yaratadi",
+        "Ota klassdagi barcha metodlarni bekor qilib qo'yadi",
+      ],
+      "super() — ota klassga murojaat; uning konstruktorini chaqirib, umumiy atributlarni o'rnatadi."
+    );
+  },
+  "-namuna"
+);

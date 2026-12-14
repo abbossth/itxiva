@@ -4,7 +4,7 @@ import type { PracticeSettings } from "./views";
 
 // Mentor sozlaydigan qiymatlar (bitta yozuv). Server nusxasida qisqa muddat keshlanadi.
 
-export const DEFAULT_PRACTICE_SETTINGS: PracticeSettings = { enabled: true, coinsPerStar: 2, examCoins: 10, dailyCoinCap: 40 };
+export const DEFAULT_PRACTICE_SETTINGS: PracticeSettings = { enabled: true, coinsPerStar: 2, examCoins: 10, dailyCoinCap: 40, examDate: "2026-12-20" };
 const KEY = "settings";
 const TTL_MS = process.env.VITEST ? 0 : 30_000;
 let cached: { at: number; value: PracticeSettings } | null = null;
@@ -22,6 +22,7 @@ export function normalizeSettings(raw: unknown): PracticeSettings {
     coinsPerStar: clampInt(r.coinsPerStar, 0, 20, d.coinsPerStar),
     examCoins: clampInt(r.examCoins, 0, 100, d.examCoins),
     dailyCoinCap: clampInt(r.dailyCoinCap, 0, 500, d.dailyCoinCap),
+    examDate: typeof r.examDate === "string" && (r.examDate === "" || /^\d{4}-\d{2}-\d{2}$/.test(r.examDate)) ? r.examDate : d.examDate,
   };
 }
 
