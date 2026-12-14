@@ -29,6 +29,28 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-practice-today-plan-2026-12-14",
+    date: "2026-12-14",
+    audience: "student",
+    badge: "Testlar",
+    title: "Har kuni tayyor reja 🗓️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🗓️",
+        title: "«Bugungi reja»",
+        text: "«Testlar» sahifasida endi har kuni shaxsiy reja chiqadi. Unda xatolaringizni takrorlash, keyingi bosqichni o'tish, zaif mavzularni mustahkamlash va haftada bir marta imtihon sinovi bor. Qadamni bosing — mashq darhol boshlanadi; bajarilgan qadam ✓ bilan belgilanadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "📈",
+        title: "Qancha qoldi?",
+        text: "Reja ostida bashorat bor: kuniga 20 ta savol ishlasangiz, bankdagi qolgan savollarni necha kunda ko'rib chiqishingiz ko'rinadi. Har kuni oz-ozdan — imtihonga to'liq tayyor bo'lasiz.",
+      },
+    ],
+    cta: { label: "Rejani ko'rish", href: "/practice" },
+  },
+  {
     id: "student-news-redesign-2026-12-14",
     date: "2026-12-14",
     audience: "student",

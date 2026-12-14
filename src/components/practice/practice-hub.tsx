@@ -219,6 +219,8 @@ export function PracticeHub({ hub }: { hub: Hub }) {
         </div>
       </Card>
 
+      <TodayPlan hub={hub} start={start} isBusy={isBusy} onExam={() => setExamOpen(true)} />
+
       <CoachCard enabled={hub.seenQuestions >= 10} />
 
       {/* Mavzular: qidiruv va filtrlar (yopishqoq panel) */}
@@ -574,6 +576,124 @@ function ExamChart({ exams }: { exams: { id: string; score: number; at: string }
         </div>
       </div>
     </div>
+  );
+}
+
+type PlanStep = { id: string; icon: string; title: string; sub: string; done: boolean; busy?: boolean; onClick: () => void };
+
+/**
+ * Bugungi reja: imtihonga tayyorlanish uchun bugun nima qilish kerakligi — 2–4 ta aniq qadam.
+ * Qadam bugun shu turdagi mashq yakunlansa belgilanadi; oxirida — hamma savollarni ko'rib chiqish bashorati.
+ */
+function TodayPlan({
+  hub,
+  start,
+  isBusy,
+  onExam,
+}: {
+  hub: Hub;
+  start: (kind: PracticeAttemptKind, topic?: string, level?: PracticeLevel) => void;
+  isBusy: (kind: string, topic?: string, level?: number) => boolean;
+  onExam: () => void;
+}) {
+  const all = hub.chapters.flatMap((c) => c.topics);
+  const done = (k: PracticeAttemptKind) => hub.doneToday.includes(k);
+  const steps: PlanStep[] = [];
+  if (hub.dueCount > 0 || done("review"))
+    steps.push({
+      id: "review",
+      icon: "🔁",
+      title: "Xatolarni takrorlash",
+      sub: done("review") && hub.dueCount === 0 ? "Hammasi takrorlandi" : `${hub.dueCount} ta savol qayta so'ralishi kerak`,
+      done: done("review") && hub.dueCount === 0,
+      busy: isBusy("review"),
+      onClick: () => start("review"),
+    });
+  const nextT = hub.next ? all.find((t) => t.id === hub.next!.topic) : null;
+  if (nextT && hub.next)
+    steps.push({
+      id: "stage",
+      icon: "🧗",
+      title: "Yangi bosqichni o'tish",
+      sub: `${nextT.emoji} ${nextT.short} · ${hub.next.level}-daraja (${LEVEL_NAMES[hub.next.level]})`,
+      done: done("stage"),
+      busy: isBusy("stage", hub.next.topic, hub.next.level),
+      onClick: () => start("stage", hub.next!.topic, hub.next!.level),
+    });
+  const weak = hub.weakTopics.map((id) => all.find((t) => t.id === id)).filter((t): t is HubTopic => !!t);
+  if (weak.length > 0)
+    steps.push({
+      id: "mix",
+      icon: "🎯",
+      title: "Zaif mavzularni mustahkamlash",
+      sub: weak.map((t) => `${t.emoji} ${t.short} ${t.score}%`).join(" · "),
+      done: done("mix"),
+      busy: isBusy("mix"),
+      onClick: () => start("mix"),
+    });
+  if (hub.seenQuestions >= 60 && (!hub.examThisWeek || done("exam")))
+    steps.push({
+      id: "exam",
+      icon: "🎓",
+      title: "Haftalik imtihon sinovi",
+      sub: hub.bestExam !== null ? `Eng yaxshi natijangiz — ${hub.bestExam} ball. Undan oshiring!` : "Haqiqiy imtihon formatida o'zingizni sinang",
+      done: done("exam"),
+      onClick: onExam,
+    });
+  if (steps.length === 0) return null;
+  const doneN = steps.filter((x) => x.done).length;
+  const left = Math.max(0, hub.totalQuestions - hub.seenQuestions);
+  const days = Math.ceil(left / Math.max(1, hub.dailyGoal));
+  const goalLeft = Math.max(0, hub.dailyGoal - hub.today);
+
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+        <span className="text-xl" aria-hidden>🗓️</span>
+        <div className="min-w-0 flex-1">
+          <h3 className="font-black leading-tight">Bugungi reja</h3>
+          <p className="text-xs text-slate-500">
+            {doneN === steps.length ? "Bugungi reja bajarildi — barakalla! 🎉" : goalLeft > 0 ? `Kunlik maqsadgacha yana ${goalLeft} ta javob` : "Kunlik maqsad bajarildi ✅"}
+          </p>
+        </div>
+        <span className={cn("rounded-full px-2.5 py-1 text-xs font-black tabular-nums", doneN === steps.length ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200")}>
+          {doneN}/{steps.length}
+        </span>
+      </div>
+      <ol className="divide-y divide-slate-100 dark:divide-slate-800">
+        {steps.map((st, k) => (
+          <li key={st.id}>
+            <button
+              type="button"
+              onClick={st.onClick}
+              disabled={st.busy}
+              className={cn("flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50", st.done && "opacity-60")}
+            >
+              <span
+                className={cn(
+                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black",
+                  st.done ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                )}
+              >
+                {st.busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : st.done ? <CheckCircle2 className="h-4 w-4" /> : k + 1}
+              </span>
+              <span className="text-lg" aria-hidden>{st.icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className={cn("block text-sm font-bold", st.done && "line-through decoration-slate-400")}>{st.title}</span>
+                <span className="block truncate text-xs text-slate-500">{st.sub}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+            </button>
+          </li>
+        ))}
+      </ol>
+      {left > 0 && (
+        <p className="bg-slate-50 px-4 py-2.5 text-xs text-slate-500 dark:bg-slate-800/40">
+          📈 Kuniga {hub.dailyGoal} ta savol ishlasangiz, qolgan <b className="tabular-nums text-slate-700 dark:text-slate-200">{left}</b> ta savolni taxminan{" "}
+          <b className="tabular-nums text-slate-700 dark:text-slate-200">{days}</b> kunda ko&apos;rib chiqasiz.
+        </p>
+      )}
+    </Card>
   );
 }
 

@@ -274,6 +274,8 @@ export async function getHub(studentId: Id, course: PracticeCourse, now = new Da
     bestExam: finishedExams.length ? Math.max(...finishedExams.map((a) => a.score)) : null,
     next,
     weakTopics,
+    doneToday: [...new Set(attempts.filter((a) => a.status === "finished" && a.finishedAt && toDateKey(a.finishedAt) === toDateKey(now)).map((a) => a.kind))],
+    examThisWeek: finishedExams.some((a) => now.getTime() - (a.finishedAt ?? a.startedAt).getTime() < 7 * 86_400_000),
   };
 }
 

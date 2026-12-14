@@ -69,6 +69,10 @@ export interface PracticeHub {
   next: { topic: string; level: PracticeLevel } | null;
   /** Eng zaif (ishlangan) mavzular, kuchsizidan */
   weakTopics: string[];
+  /** Bugun yakunlangan mashq turlari (bugungi reja belgilari uchun) */
+  doneToday: PracticeAttemptKind[];
+  /** Oxirgi 7 kunda imtihon sinovi yechilganmi */
+  examThisWeek: boolean;
 }
 
 export interface AdviceView {
