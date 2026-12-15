@@ -34,10 +34,12 @@ export default async function PracticePage() {
           href="/practice/loyiha"
           className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-rose-600 to-red-700 p-4 text-white shadow-md transition-transform hover:scale-[1.01]"
         >
-          <span className="text-3xl" aria-hidden>📦</span>
+          <span className="text-3xl" aria-hidden>{project.emoji}</span>
           <span className="min-w-0 flex-1">
             <span className="block font-black">Choraklik loyiha: {project.title}</span>
-            <span className="block text-xs text-white/85">al-xorazmiy.uz → «Loyihalar» ga yuklang va «Choraklik loyiha» katakchasini belgilang — imtihonga kirish sharti</span>
+            <span className="block text-xs text-white/85">
+              {project.kind === "task" ? "Topshiriqni bajarib, " : ""}al-xorazmiy.uz → «Loyihalar» ga yuklang va «Choraklik loyiha» katakchasini belgilang — imtihonga kirish sharti
+            </span>
           </span>
           <span className="shrink-0 rounded-xl bg-white px-3 py-2 text-xs font-black text-rose-700">Yo&apos;riqnoma →</span>
         </Link>

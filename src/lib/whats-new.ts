@@ -29,6 +29,56 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-quarter-project-9-11-2026-12-15",
+    date: "2026-12-15",
+    audience: "student",
+    badge: "Muhim",
+    title: "9- va 11-sinflar: choraklik loyiha topshirig'i 📦",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🏦",
+        title: "9-sinf: «MiniBank» — Python OOP",
+        text: "9-sinf o'quvchilari Python'da konsol bankomati yozadi. Unda hisob ochish, PIN bilan kirish, pul qo'yish, yechish, o'tkazma, tarix va JSON faylga saqlash bo'ladi. Tayyor skeletdagi har bir «# TODO» o'rniga kod yozasiz va «tekshir.py» bilan 6/6 natijaga erishasiz. Bunga jurnal raqamingiz bo'yicha individual variant ham qo'shiladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "📱",
+        title: "11-sinf: mobil ilova — UX va prototip",
+        text: "11-sinf o'quvchilari jurnal raqami bo'yicha mavzu oladi va mobil ilovani loyihalaydi. Ish tadqiqot, persona, CJM va user flow'dan boshlanadi, keyin Figma'da wireframe, UI kit va bosiladigan hi-fi prototip qilinadi. Oxirida usability test o'tkaziladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "☑️",
+        title: "Qanday topshiriladi",
+        text: "Topshiriq to'plamini ITXiva'dagi «Choraklik loyiha» sahifasidan yuklab oling va TOPSHIRIQ.pdf ni o'qing. Ishni bajarib, GitHub'ga yuklang (kamida 5 ta commit) va qisqa video tayyorlang. Keyin «al-xorazmiy.uz» → «Loyihalar» → «Yangi loyiha qo'shish» orqali repo va video havolasini yuboring. «Choraklik loyiha sifatida belgilash» katakchasini albatta belgilang — busiz imtihonga kira olmaysiz. Kod va dizayn o'zingizniki bo'lsin: bir xil ishlar 0 ball.",
+      },
+    ],
+    cta: { label: "Topshiriq va yo'riqnoma", href: "/practice/loyiha" },
+  },
+  {
+    id: "mentor-quarter-project-9-11-2026-12-15",
+    date: "2026-12-15",
+    audience: "mentor",
+    badge: "Muhim",
+    title: "9- va 11-sinf choraklik loyihalari joylandi 📦",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📦",
+        title: "Topshiriq to'plamlari",
+        text: "«Choraklik loyiha» sahifasiga 9-sinf «MiniBank» (Python skeleti va tekshir.py) va 11-sinf «UX tadqiqot va prototip» (hujjat shablonlari) qo'shildi. Har ikkisining ZIP fayli va TOPSHIRIQ.pdf'i bor; ularni faqat shu sinf o'quvchilari va ustozlar yuklab oladi. O'quvchilarga e'lon berildi, u umumiy chatga ham joylandi.",
+      },
+      {
+        art: "emoji",
+        emoji: "ℹ️",
+        title: "10-sinf hali bo'sh",
+        text: "8-sinf tayyor loyihani yuklaydi, 9- va 11-sinflar esa topshiriqni bajarib, GitHub repo va video havolasini yuboradi. Yo'riqnoma ikki turga moslangan. 10-sinf o'quvchilariga hozircha «tez orada» yozuvi chiqadi — 10-sinf uchun fayl bersangiz, qo'shib qo'yaman.",
+      },
+    ],
+    cta: { label: "Sahifani ko'rish", href: "/practice/loyiha" },
+  },
+  {
     id: "student-quarter-project-2026-12-15",
     date: "2026-12-15",
     audience: "student",
