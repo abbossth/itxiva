@@ -25,6 +25,8 @@ export interface SampleTask {
 export interface SampleTest {
   id: SampleId;
   grade: number;
+  /** Shu namunani yana qaysi sinflar yechadi (11-sinf 10-sinf UX/UI dasturi asosida o'qiydi) */
+  extraGrades?: number[];
   quarter: number;
   subject: string;
   emoji: string;
@@ -134,6 +136,7 @@ const S9: SampleTest = {
 const S10: SampleTest = {
   id: "s10-uxui",
   grade: 10,
+  extraGrades: [11],
   quarter: 1,
   subject: "Advanced UX/UI dizayn va Advanced Front-end",
   emoji: "🎨",
@@ -221,8 +224,11 @@ const BY_ID = new Map(SAMPLE_TESTS.map((s) => [s.id, s]));
 
 export const isSampleId = (id: unknown): id is SampleId => typeof id === "string" && BY_ID.has(id as SampleId);
 export const getSample = (id: SampleId): SampleTest => BY_ID.get(id)!;
-/** Sinf bo'yicha namuna test (10 va 11-sinflar alohida) */
-export const sampleForGrade = (grade: number | null | undefined): SampleTest | null => SAMPLE_TESTS.find((s) => s.grade === grade) ?? null;
+/** Sinf yechadigan namunalar: avval o'z sinfiniki, keyin qo'shimchalari (11-sinf: Professional IT + UX/UI) */
+export const samplesForGrade = (grade: number | null | undefined): SampleTest[] =>
+  typeof grade !== "number" ? [] : [...SAMPLE_TESTS.filter((s) => s.grade === grade), ...SAMPLE_TESTS.filter((s) => s.extraGrades?.includes(grade))];
+/** Sinfning asosiy namunasi */
+export const sampleForGrade = (grade: number | null | undefined): SampleTest | null => samplesForGrade(grade)[0] ?? null;
 
 export const sampleTitle = (s: SampleTest) => `${s.grade}-sinf · ${s.subject}`;
 export const sampleMaxScore = (s: SampleTest) => s.choice.length * SAMPLE_CHOICE_POINTS + s.tasks.length * SAMPLE_TASK_POINTS;

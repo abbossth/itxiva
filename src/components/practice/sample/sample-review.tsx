@@ -85,7 +85,7 @@ export function SampleReviewView({ initial }: { initial: SampleReview }) {
             </p>
           </div>
           {done && (
-            <Link href="/practice/namuna" className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-slate-800 hover:bg-slate-100">
+            <Link href={`/practice/namuna?id=${r.sample.id}`} className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-slate-800 hover:bg-slate-100">
               <RotateCcw className="h-4 w-4" /> Qayta yechish
             </Link>
           )}

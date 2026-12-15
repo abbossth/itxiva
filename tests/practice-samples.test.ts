@@ -112,6 +112,20 @@ describe("namuna testlar: yechish", () => {
     expect(await actions.finishSampleAction(r.data!.attemptId, [])).toMatchObject({ success: false });
   });
 
+  it("11-sinf UX/UI namunasini ham yechadi, boshqa sinf yecha olmaydi", async () => {
+    const { ali } = await seed(11);
+    const ux = lib.getSample("s10-uxui");
+    as(ali);
+    const homes = await actions.loadSampleHomes();
+    expect(homes.map((h) => h.sample.id)).toEqual(["s11-pro", "s10-uxui"]);
+    expect((await actions.loadSampleHome("s10-uxui"))?.sample.id).toBe("s10-uxui");
+    const r = await actions.submitSampleAction("s10-uxui", ux.choice.map((q) => q.answer), ux.tasks.map(() => ""), 1);
+    expect(r.success).toBe(true);
+    expect(r.data!.choiceScore).toBe(75);
+    expect(lib.samplesForGrade(9).map((s) => s.id)).toEqual(["s9-backend"]);
+    expect(lib.samplesForGrade(10).map((s) => s.id)).toEqual(["s10-uxui"]);
+  });
+
   it("ustoz guruh natijalarini ko'radi (faqat yakunlanganlar)", async () => {
     const { g, ali, vali, mentor } = await seed(11);
     const s = lib.getSample("s11-pro");
@@ -122,7 +136,11 @@ describe("namuna testlar: yechish", () => {
     await actions.submitSampleAction("s11-pro", s.choice.map(() => null), s.tasks.map(() => ""), 1);
     await expect(actions.loadSampleGroupResults(String(g._id))).rejects.toThrow();
     as(mentor);
-    const res = await actions.loadSampleGroupResults(String(g._id));
+    const all = await actions.loadSampleGroupResults(String(g._id));
+    // 11-sinf: asosiy namuna + 10-sinf UX/UI namunasi
+    expect(all.map((x) => x.sample?.id)).toEqual(["s11-pro", "s10-uxui"]);
+    expect(all[1].rows.every((x) => x.best === null)).toBe(true);
+    const res = all[0];
     expect(res.sample?.id).toBe("s11-pro");
     expect(res.rows.map((x) => [x.name, x.best, x.attempts])).toEqual([
       ["Ali Valiyev", 100, 1],

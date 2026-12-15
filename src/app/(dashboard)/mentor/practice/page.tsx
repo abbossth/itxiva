@@ -29,7 +29,7 @@ export default async function MentorPracticePage({ searchParams }: { searchParam
       ) : (
         <Card className="p-8 text-center text-rose-600">{stats?.message ?? "Statistika yuklanmadi"}</Card>
       )}
-      {samples && <SampleGroupResults data={samples} />}
+      {samples?.map((s) => <SampleGroupResults key={s.sample?.id ?? "none"} data={s} />)}
       <PracticeSettingsCard initial={settings} />
     </div>
   );

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getCurrentUser } from "@/lib/auth/guards";
-import { isSampleId, sampleForGrade, sampleTitle, getSample } from "@/lib/practice/samples";
+import { isSampleId, samplesForGrade, sampleTitle, getSample } from "@/lib/practice/samples";
 import { gradeOfGroup } from "@/lib/practice/sample-service";
 
 // Namuna test PDF'i (content/samples): ustoz — javob kaliti bilan to'liq nusxa (istalgan sinf),
@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   if (!user) return new Response("Tizimga kiring", { status: 401 });
   if (!isSampleId(id)) return new Response("Topilmadi", { status: 404 });
   const mentor = user.role === "mentor";
-  if (!mentor && sampleForGrade(await gradeOfGroup(user.groupId))?.id !== id) return new Response("Bu fayl sizning sinfingiz uchun emas", { status: 403 });
+  if (!mentor && !samplesForGrade(await gradeOfGroup(user.groupId)).some((s) => s.id === id)) return new Response("Bu fayl sizning sinfingiz uchun emas", { status: 403 });
   const file = path.join(process.cwd(), "content", "samples", `${id}${mentor ? "" : ".student"}.pdf`);
   const body = await readFile(file);
   const s = getSample(id);

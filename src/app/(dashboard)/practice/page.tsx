@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { ListChecks } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { loadPracticeHub } from "@/actions/practice.actions";
-import { loadSampleHome } from "@/actions/sample.actions";
+import { loadSampleHomes } from "@/actions/sample.actions";
 import { SamplePracticeCard } from "@/components/practice/sample/sample-cards";
 import { PracticeHub } from "@/components/practice/practice-hub";
 import { PageHeader } from "@/components/ui/page-header";
@@ -21,7 +21,7 @@ export default async function PracticePage() {
   if (!user) redirect("/login");
   if (user.role === "mentor") redirect("/mentor/practice");
 
-  const [res, sample, grade] = await Promise.all([loadPracticeHub(), loadSampleHome(), gradeOfGroup(user.groupId)]);
+  const [res, sample, grade] = await Promise.all([loadPracticeHub(), loadSampleHomes(), gradeOfGroup(user.groupId)]);
   const project = projectForGrade(grade);
 
   return (
@@ -44,7 +44,9 @@ export default async function PracticePage() {
           <span className="shrink-0 rounded-xl bg-white px-3 py-2 text-xs font-black text-rose-700">Yo&apos;riqnoma →</span>
         </Link>
       )}
-      {sample && <SamplePracticeCard home={sample} />}
+      {sample.map((h) => (
+        <SamplePracticeCard key={h.sample.id} home={h} />
+      ))}
       {res.state === "ok" ? (
         <PracticeHub hub={res.hub} />
       ) : (

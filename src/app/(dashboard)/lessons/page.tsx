@@ -10,7 +10,7 @@ import { BookOpen } from "lucide-react";
 import Link from "@/components/ui/link";
 import { cn } from "@/lib/utils";
 import { isLessonNow, isValidSchedule, toDateKey } from "@/lib/schedule";
-import { sampleForGrade } from "@/lib/practice/samples";
+import { samplesForGrade } from "@/lib/practice/samples";
 import { SampleLessonBanner } from "@/components/practice/sample/sample-cards";
 
 export const metadata = {
@@ -97,10 +97,9 @@ export default async function LessonsPage({ searchParams }: LessonsPageProps) {
       </div>
 
       {/* 1-chorak namuna testi (PDF) — darslar ro'yxatidan tepada, alohida ko'rinishda */}
-      {(() => {
-        const sample = sampleForGrade(group?.grade);
-        return sample ? <SampleLessonBanner sample={sample} /> : null;
-      })()}
+      {samplesForGrade(group?.grade).map((sample) => (
+        <SampleLessonBanner key={sample.id} sample={sample} />
+      ))}
 
       {/* Lessons List */}
       {lessons.length === 0 ? (

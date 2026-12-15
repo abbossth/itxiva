@@ -64,13 +64,13 @@ export function SamplePracticeCard({ home }: { home: SampleHome }) {
               <PenLine className="h-4 w-4" /> Amaliy qismni baholash
             </Link>
           ) : (
-            <Link href="/practice/namuna" className={cn(btn, "bg-white text-orange-700 shadow-md hover:bg-orange-50")}>
+            <Link href={`/practice/namuna?id=${s.id}`} className={cn(btn, "bg-white text-orange-700 shadow-md hover:bg-orange-50")}>
               <Play className="h-4 w-4" /> {home.attempts > 0 ? "Qayta yechish" : "Yechishni boshlash"}
             </Link>
           )}
           <div className="flex gap-2">
             {reviewing && (
-              <Link href="/practice/namuna" className={cn(btn, "flex-1 bg-white/15 hover:bg-white/25")}>
+              <Link href={`/practice/namuna?id=${s.id}`} className={cn(btn, "flex-1 bg-white/15 hover:bg-white/25")}>
                 <RotateCcw className="h-4 w-4" /> Qayta
               </Link>
             )}
@@ -123,7 +123,7 @@ export function SampleLessonBanner({ sample }: { sample: SampleTest }) {
           <a href={samplePdfUrl(sample.id, true)} className={cn(btn, "border border-orange-200 bg-white text-orange-700 hover:bg-orange-50 dark:border-orange-500/30 dark:bg-slate-900 dark:text-orange-300")} aria-label="PDF'ni yuklab olish">
             <Download className="h-4 w-4" />
           </a>
-          <Link href="/practice/namuna" className={cn(btn, "bg-slate-900 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900")}>
+          <Link href={`/practice/namuna?id=${sample.id}`} className={cn(btn, "bg-slate-900 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900")}>
             <Play className="h-4 w-4" /> Yechish
           </Link>
         </div>

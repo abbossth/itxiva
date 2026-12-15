@@ -9,7 +9,7 @@ import {
   gradeChoices,
   gradeTasks,
   isSampleId,
-  sampleForGrade,
+  samplesForGrade,
   sampleMaxScore,
   sampleView,
   type SampleId,
@@ -41,9 +41,19 @@ export interface SampleHome {
   last: { id: string; score: number; status: "review" | "done"; at: string } | null;
 }
 
-export async function sampleHome(studentId: string, groupId: string | null): Promise<SampleHome | null> {
-  const sample = sampleForGrade(await gradeOfGroup(groupId));
-  if (!sample) return null;
+/** O'quvchining barcha namunalari (11-sinfda ikkita) */
+export async function sampleHomes(studentId: string, groupId: string | null): Promise<SampleHome[]> {
+  const list = samplesForGrade(await gradeOfGroup(groupId));
+  return Promise.all(list.map((s) => homeOf(studentId, s)));
+}
+
+/** Bitta namuna (id berilmasa — sinfning asosiysi) */
+export async function sampleHome(studentId: string, groupId: string | null, sampleId?: string | null): Promise<SampleHome | null> {
+  const sample = await studentSample(groupId, sampleId);
+  return sample ? homeOf(studentId, sample) : null;
+}
+
+async function homeOf(studentId: string, sample: SampleTest): Promise<SampleHome> {
   const list = await PracticeSampleAttempt.find({ studentId: oid(studentId), sampleId: sample.id })
     .sort({ createdAt: -1 })
     .select("score status createdAt")
@@ -60,9 +70,10 @@ export async function sampleHome(studentId: string, groupId: string | null): Pro
   };
 }
 
-/** O'quvchining sinfiga mos namuna (boshqa sinfnikini yechib bo'lmaydi) */
-export async function studentSample(groupId: string | null): Promise<SampleTest | null> {
-  return sampleForGrade(await gradeOfGroup(groupId));
+/** O'quvchining sinfiga mos namuna (boshqa sinfnikini yechib bo'lmaydi); id berilmasa — asosiysi */
+export async function studentSample(groupId: string | null, sampleId?: string | null): Promise<SampleTest | null> {
+  const list = samplesForGrade(await gradeOfGroup(groupId));
+  return sampleId ? (list.find((s) => s.id === sampleId) ?? null) : (list[0] ?? null);
 }
 
 export interface SampleReview {
@@ -115,8 +126,8 @@ export async function submitSample(
   texts: unknown,
   seconds: unknown
 ): Promise<SampleReview> {
-  const sample = await studentSample(student.groupId);
-  if (!sample || !isSampleId(sampleId) || sample.id !== sampleId) throw new SampleError("Bu namuna test sizning sinfingiz uchun emas");
+  const sample = isSampleId(sampleId) ? await studentSample(student.groupId, sampleId) : null;
+  if (!sample) throw new SampleError("Bu namuna test sizning sinfingiz uchun emas");
   if (!Array.isArray(picks) || picks.length !== sample.choice.length) throw new SampleError("Javoblar noto'g'ri yuborildi");
   if (!Array.isArray(texts) || texts.length !== sample.tasks.length) throw new SampleError("Javoblar noto'g'ri yuborildi");
   const cleanPicks = picks.map((p) => (Number.isInteger(p) && (p as number) >= 0 && (p as number) <= 3 ? (p as number) : null));
@@ -176,11 +187,22 @@ export interface SampleGroupResult {
   rows: { id: string; name: string; attempts: number; best: number | null; last: number | null; lastAt: string | null }[];
 }
 
-/** Ustoz: guruh o'quvchilarining namuna test natijalari (yakunlanganlari) */
+/** Ustoz: guruhning har bir namunasi bo'yicha natijalar (11-sinfda ikkita) */
+export async function sampleResultsForGroupAll(groupId: string): Promise<SampleGroupResult[]> {
+  if (!mongoose.isValidObjectId(groupId)) return [];
+  const list = samplesForGrade(await gradeOfGroup(groupId));
+  return Promise.all(list.map((s) => resultsOf(groupId, s)));
+}
+
+/** Ustoz: guruh o'quvchilarining asosiy namuna test natijalari (yakunlanganlari) */
 export async function sampleResultsForGroup(groupId: string): Promise<SampleGroupResult> {
   if (!mongoose.isValidObjectId(groupId)) return { sample: null, rows: [] };
-  const sample = sampleForGrade(await gradeOfGroup(groupId));
+  const [sample] = samplesForGrade(await gradeOfGroup(groupId));
   if (!sample) return { sample: null, rows: [] };
+  return resultsOf(groupId, sample);
+}
+
+async function resultsOf(groupId: string, sample: SampleTest): Promise<SampleGroupResult> {
   const students = await User.find({ groupId: oid(groupId), role: "student" }).select("fullName").sort({ fullName: 1 }).lean();
   const attempts = await PracticeSampleAttempt.find({ studentId: { $in: students.map((s) => s._id) }, sampleId: sample.id, status: "done" })
     .sort({ createdAt: 1 })

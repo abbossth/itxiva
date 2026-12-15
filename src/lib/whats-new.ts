@@ -29,6 +29,38 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-sample-uxui-11-2026-12-15",
+    date: "2026-12-15",
+    audience: "student",
+    badge: "Yangi",
+    title: "11-sinf: UX/UI bo'yicha namuna test qo'shildi 🎨",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎨",
+        title: "Endi 11-sinfda ikkita namuna bor",
+        text: "«Professional IT Development» namunasiga qo'shimcha ravishda «Advanced UX/UI dizayn va Front-end» namunasi ham ochildi. Unda 25 ta test va 5 ta amaliy topshiriq bor, jami 100 ball. Testlar darhol tekshiriladi, amaliy qismni baholash mezoni bo'yicha o'zingiz baholaysiz. PDF'ini «Darslar» bo'limida ham ko'rish mumkin.",
+      },
+    ],
+    cta: { label: "Namunani yechish", href: "/practice/namuna?id=s10-uxui" },
+  },
+  {
+    id: "mentor-sample-uxui-11-2026-12-15",
+    date: "2026-12-15",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "11-sinfga UX/UI namuna testi ochildi 🎨",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎨",
+        title: "Bir sinfda ikkita namuna",
+        text: "11-sinf o'quvchilari endi o'z namunasidan («Professional IT Development») tashqari 10-sinfning UX/UI namunasini ham yechadi. Bu namuna 10-sinf bilan bir xil, PDF va javob kaliti ham bir xil. «Testlar statistikasi» sahifasida 11-sinf guruhlari uchun ikkala namunaning natijalari alohida jadvalda ko'rinadi.",
+      },
+    ],
+    cta: { label: "Natijalarni ko'rish", href: "/mentor/practice#namuna" },
+  },
+  {
     id: "student-quarter-project-10-2026-12-15",
     date: "2026-12-15",
     audience: "student",

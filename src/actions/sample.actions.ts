@@ -8,7 +8,8 @@ import {
   finishSample,
   loadSampleAttempt,
   sampleHome,
-  sampleResultsForGroup,
+  sampleHomes,
+  sampleResultsForGroupAll,
   submitSample,
   type SampleGroupResult,
   type SampleHome,
@@ -24,10 +25,17 @@ function fail<T>(error: unknown): ActionResult<T> {
   return { success: false, message: "Kutilmagan xatolik. Qayta urinib ko'ring" };
 }
 
-export async function loadSampleHome(): Promise<SampleHome | null> {
+export async function loadSampleHome(sampleId?: string | null): Promise<SampleHome | null> {
   const user = await requireStudent();
   await connectToDatabase();
-  return sampleHome(user.userId, user.groupId);
+  return sampleHome(user.userId, user.groupId, sampleId);
+}
+
+/** O'quvchining barcha namunalari (11-sinfda ikkita) */
+export async function loadSampleHomes(): Promise<SampleHome[]> {
+  const user = await requireStudent();
+  await connectToDatabase();
+  return sampleHomes(user.userId, user.groupId);
 }
 
 export async function loadSampleReview(attemptId: string): Promise<SampleReview | null> {
@@ -56,8 +64,8 @@ export async function finishSampleAction(attemptId: string, checks: boolean[][])
   }
 }
 
-export async function loadSampleGroupResults(groupId: string): Promise<SampleGroupResult> {
+export async function loadSampleGroupResults(groupId: string): Promise<SampleGroupResult[]> {
   await requireMentor();
   await connectToDatabase();
-  return sampleResultsForGroup(groupId);
+  return sampleResultsForGroupAll(groupId);
 }

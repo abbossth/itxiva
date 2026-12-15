@@ -11,11 +11,12 @@ export const metadata = {
   title: "Namuna mashq testi — ITXiva",
 };
 
-export default async function SampleTestPage() {
+export default async function SampleTestPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role === "mentor") redirect("/mentor/practice#namuna");
-  const home = await loadSampleHome();
+  const { id } = await searchParams;
+  const home = await loadSampleHome(id ?? null);
   if (!home) {
     return (
       <div className="mx-auto max-w-md py-12">
