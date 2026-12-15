@@ -29,6 +29,38 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-quarter-project-10-2026-12-15",
+    date: "2026-12-15",
+    audience: "student",
+    badge: "Muhim",
+    title: "10-sinf: tayyor choraklik loyiha — yuklab oling va yuboring 📦",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📱",
+        title: "«XivaGid» — UX va prototip",
+        text: "10-sinf uchun choraklik loyiha tayyor. Bu Xiva bo'yicha turistik gid ilovasi uchun UX loyiha: tadqiqot, persona, CJM, user flow, UI kit va 9 ta ekranli bosiladigan prototip. «Choraklik loyiha» sahifasidan ZIP faylni yuklab oling. Keyin «al-xorazmiy.uz» → «Loyihalar» → «Yangi loyiha qo'shish»ni ochib, ZIP faylni tanlang. «Choraklik loyiha sifatida belgilash» katakchasini albatta belgilang — busiz imtihonga kira olmaysiz.",
+      },
+    ],
+    cta: { label: "Faylni yuklab olish", href: "/practice/loyiha" },
+  },
+  {
+    id: "mentor-quarter-project-10-2026-12-15",
+    date: "2026-12-15",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "10-sinfga ham choraklik loyiha qo'shildi 📦",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📱",
+        title: "XivaGid_UX.zip — 10-sinfga ham",
+        text: "10-sinf ham UX/UI dasturi bo'yicha o'qigani uchun unga 11-sinfdagi tayyor XivaGid loyihasi berildi (fayl bir xil). Endi 8, 9, 10 va 11-sinflarning hammasida tayyor loyiha bor.",
+      },
+    ],
+    cta: { label: "Sahifani ko'rish", href: "/practice/loyiha" },
+  },
+  {
     id: "student-quarter-project-ready-2026-12-15",
     date: "2026-12-15",
     audience: "student",

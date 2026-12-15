@@ -61,6 +61,17 @@ export const QUARTER_PROJECTS: QuarterProject[] = [
     about:
       "XivaGid — Xiva bo'yicha turistik gid mobil ilovasi uchun UX tadqiqot va interaktiv prototip. Ishga muammo bayoni va maqsadlar, 5 ta intervyu, 18 javobli so'rovnoma va kuzatish kiradi. Tadqiqot asosida 2 ta persona va empatiya xaritasi, 9 ta user story, Customer Journey Map va 2 ta user flow tuzilgan. UI kit: WCAG AA kontrastli ranglar, tipografiya, 8-pt grid va komponentlar. 9 ta ekranli bosiladigan hi-fi prototip (marshrut, audio gid, QR chipta) prototip/index.html faylida. Oxirida 3 kishi bilan usability test va Nielsen'ning 10 evristikasi bo'yicha audit o'tkazilgan.",
     features: ["Tadqiqot: 5 intervyu, 18 javob", "2 persona, CJM, user flow", "9 ta user story", "UI kit — WCAG AA", "9 ekranli hi-fi prototip", "Usability test va Nielsen auditi"],
+  },  {
+    id: "xivagid-10",
+    grade: 10,
+    kind: "ready",
+    emoji: "📱",
+    title: "XivaGid",
+    subtitle: "UX tadqiqot va mobil prototip",
+    file: "XivaGid_UX.zip",
+    about:
+      "XivaGid — Xiva bo'yicha turistik gid mobil ilovasi uchun UX tadqiqot va interaktiv prototip. Ishga muammo bayoni va maqsadlar, 5 ta intervyu, 18 javobli so'rovnoma va kuzatish kiradi. Tadqiqot asosida 2 ta persona va empatiya xaritasi, 9 ta user story, Customer Journey Map va 2 ta user flow tuzilgan. UI kit: WCAG AA kontrastli ranglar, tipografiya, 8-pt grid va komponentlar. 9 ta ekranli bosiladigan hi-fi prototip (marshrut, audio gid, QR chipta) prototip/index.html faylida. Oxirida 3 kishi bilan usability test va Nielsen'ning 10 evristikasi bo'yicha audit o'tkazilgan.",
+    features: ["Tadqiqot: 5 intervyu, 18 javob", "2 persona, CJM, user flow", "9 ta user story", "UI kit — WCAG AA", "9 ekranli hi-fi prototip", "Usability test va Nielsen auditi"],
   },
 ];
 
