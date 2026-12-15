@@ -7,6 +7,9 @@ import { SamplePracticeCard } from "@/components/practice/sample/sample-cards";
 import { PracticeHub } from "@/components/practice/practice-hub";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
+import Link from "@/components/ui/link";
+import { gradeOfGroup } from "@/lib/practice/sample-service";
+import { projectForGrade } from "@/lib/practice/projects";
 
 export const metadata = {
   title: "Testlar — ITXiva",
@@ -18,12 +21,27 @@ export default async function PracticePage() {
   if (!user) redirect("/login");
   if (user.role === "mentor") redirect("/mentor/practice");
 
-  const [res, sample] = await Promise.all([loadPracticeHub(), loadSampleHome()]);
+  const [res, sample, grade] = await Promise.all([loadPracticeHub(), loadSampleHome(), gradeOfGroup(user.groupId)]);
+  const project = projectForGrade(grade);
 
   return (
     <div className="space-y-4 pb-16">
       <PageHeader icon={ListChecks} title="Testlar" subtitle="Imtihonga bosqichma-bosqich tayyorlaning: har mavzuda 3 daraja, xatolar ustida ishlash va imtihon sinovi" />
       {/* 1-chorak namuna testi — bo'lim yopiq bo'lsa ham ko'rinadi (maktabning rasmiy namunasi) */}
+      {/* Choraklik loyiha — imtihonga kirish sharti */}
+      {project && (
+        <Link
+          href="/practice/loyiha"
+          className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-rose-600 to-red-700 p-4 text-white shadow-md transition-transform hover:scale-[1.01]"
+        >
+          <span className="text-3xl" aria-hidden>📦</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-black">Choraklik loyiha: {project.title}</span>
+            <span className="block text-xs text-white/85">al-xorazmiy.uz → «Loyihalar» ga yuklang va «Choraklik loyiha» katakchasini belgilang — imtihonga kirish sharti</span>
+          </span>
+          <span className="shrink-0 rounded-xl bg-white px-3 py-2 text-xs font-black text-rose-700">Yo&apos;riqnoma →</span>
+        </Link>
+      )}
       {sample && <SamplePracticeCard home={sample} />}
       {res.state === "ok" ? (
         <PracticeHub hub={res.hub} />

@@ -29,6 +29,56 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-quarter-project-2026-12-15",
+    date: "2026-12-15",
+    audience: "student",
+    badge: "Muhim",
+    title: "Choraklik loyihani yuklang 📦",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📦",
+        title: "Imtihonga kirish sharti",
+        text: "Har bir o'quvchi choraklik loyihasini «al-xorazmiy.uz» saytidagi «Loyihalar» bo'limiga yuklashi shart. Loyiha yuklanmasa va ustoz unga ball qo'ymasa, yakuniy imtihonni boshlay olmaysiz. Imtihondan oldin, imkon qadar bugunoq yuklang!",
+      },
+      {
+        art: "emoji",
+        emoji: "🏧",
+        title: "8-sinflar: «Mini Bankomat»",
+        text: "8-sinf o'quvchilari «Mini Bankomat» loyihasini yuklaydi. Faylni ITXiva'dagi «Choraklik loyiha» sahifasidan yuklab oling (MiniBankomat.zip). Boshqa sinflarning loyiha fayllari ham tez orada shu sahifaga qo'yiladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "☑️",
+        title: "Katakchani belgilashni unutmang!",
+        text: "al-xorazmiy.uz → «Loyihalar» → «Yangi loyiha qo'shish» tugmasini bosing. Loyiha nomini yozing, turini tanlang va «ZIP tanlash» orqali faylni yuklang. Eng muhimi — «Choraklik loyiha sifatida belgilash» katakchasini belgilang, aks holda loyiha choraklik hisoblanmaydi. Keyin «Yuborish»ni bosing.",
+      },
+    ],
+    cta: { label: "Yo'riqnoma va fayl", href: "/practice/loyiha" },
+  },
+  {
+    id: "mentor-quarter-project-2026-12-15",
+    date: "2026-12-15",
+    audience: "mentor",
+    badge: "Muhim",
+    title: "Choraklik loyiha: o'quvchilarga e'lon berildi 📦",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📦",
+        title: "«Choraklik loyiha» sahifasi",
+        text: "O'quvchilarga al-xorazmiy.uz → «Loyihalar» bo'limiga choraklik loyiha yuklash haqida e'lon berildi, u umumiy chatga ham joylandi. ITXiva'da qadamma-qadam yo'riqnoma sahifasi ochildi: ZIP faylni yuklab olish, «Nimalar qildingiz?» uchun tayyor matn va «Choraklik loyiha sifatida belgilash» katakchasi haqida ogohlantirish.",
+      },
+      {
+        art: "emoji",
+        emoji: "🏧",
+        title: "Hozircha — 8-sinf «Mini Bankomat»",
+        text: "MiniBankomat.zip faylini faqat 8-sinf o'quvchilari (va ustozlar) yuklab oladi; boshqa sinflarga «tez orada» yozuvi chiqadi. 8-sinf o'quvchilarining «Testlar» sahifasida ham loyiha kartasi turibdi. Boshqa sinflar fayllarini bersangiz, qo'shib qo'yaman.",
+      },
+    ],
+    cta: { label: "Sahifani ko'rish", href: "/practice/loyiha" },
+  },
+  {
     id: "student-exam-warning-2026-12-14",
     date: "2026-12-14",
     audience: "student",
