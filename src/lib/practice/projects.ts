@@ -1,6 +1,6 @@
 // Choraklik loyihalar: o'quvchi al-xorazmiy.uz → «Loyihalar» bo'limiga yuklaydigan ish (fayllar — content/projects).
-// "ready" — tayyor loyiha, o'zi yuklanadi (8-sinf); "task" — topshiriq to'plami: o'quvchi bajaradi, GitHub repo va video
-// tayyorlaydi, keyin yuklaydi (9, 11-sinf). Fayl /api/projects?id=…[&file=pdf] orqali faqat shu sinf o'quvchilariga va ustozlarga.
+// "ready" — tayyor loyiha, ZIP o'zi yuklanadi (8, 9, 11-sinf); "task" — topshiriq to'plami: o'quvchi bajaradi, GitHub repo
+// va video tayyorlaydi, keyin yuklaydi. Fayl /api/projects?id=…[&file=pdf] orqali faqat shu sinf o'quvchilariga va ustozlarga.
 
 export const PROJECT_SITE = "https://al-xorazmiy.uz/loyihalar";
 
@@ -41,28 +41,26 @@ export const QUARTER_PROJECTS: QuarterProject[] = [
   {
     id: "minibank",
     grade: 9,
-    kind: "task",
+    kind: "ready",
     emoji: "🏦",
-    title: "MiniBank — Python OOP konsol bankomati",
-    subtitle: "Python back-end · topshiriq to'plami",
-    file: "9-sinf_1-chorak_MiniBank_loyiha.zip",
-    pdf: "minibank-topshiriq.pdf",
-    repoName: "minibank-ism-familiya",
-    video: "1–2 daqiqalik video: dasturni ishlatib ko'rsating va individual variantingizni tushuntiring",
-    features: ["Tayyor skelet: # TODO o'rniga kod yozasiz", "tekshir.py → 6/6", "Hisob va Bank klasslari, inkapsulyatsiya", "data/bank.json ga saqlash", "Individual variant (jurnal raqami)", "Baholash — 40 ball"],
+    title: "MiniBank",
+    subtitle: "Python OOP konsol bankomati",
+    file: "MiniBank.zip",
+    about:
+      "Python'da OOP asosidagi konsol bankomati. Hisob va Bank klasslari: yashirin balans va PIN (inkapsulyatsiya), @property, @staticmethod, @classmethod, __str__ va __len__. Imkoniyatlar: hisob ochish, PIN bilan kirish (3 marta xato bo'lsa karta bloklanadi), balans, pul qo'yish va yechish, o'tkazma, tarix, PIN almashtirish, data/bank.json faylga saqlash, noto'g'ri kiritishlarni try/except bilan ushlash. «Qo'shimcha xizmatlar» menyusida 15 ta individual variant bor: valyuta, omonat va kredit kalkulyatori, chek, kommunal va telefon to'lovlari, statistika va boshqalar. tekshir.py natijasi — 6/6.",
+    features: ["Hisob va Bank klasslari, inkapsulyatsiya", "PIN — 3 ta urinish, bloklash", "Pul qo'yish, yechish, o'tkazma, tarix", "data/bank.json ga saqlash", "15 ta individual variant", "tekshir.py → 6/6", "README va skrinshotlar"],
   },
   {
-    id: "ux-chorak1",
+    id: "xivagid",
     grade: 11,
-    kind: "task",
+    kind: "ready",
     emoji: "📱",
-    title: "Mobil ilova: UX tadqiqot, UI kit va interaktiv prototip",
-    subtitle: "UX/UI dizayn · topshiriq to'plami",
-    file: "11-sinf_1-chorak_UX-UI_loyiha.zip",
-    pdf: "ux-topshiriq.pdf",
-    repoName: "ux-chorak1-ism-familiya",
-    video: "2–3 daqiqalik video taqdimot: muammo → tadqiqot xulosasi → persona → prototipni bosib ko'rsatish",
-    features: ["8 ta hujjat shabloni (docs/)", "Tadqiqot, persona, CJM, user flow", "Figma: wireframe, UI kit, hi-fi prototip", "Usability test va Nielsen auditi", "Variant — jurnal raqami bo'yicha ilova", "Baholash — 40 ball"],
+    title: "XivaGid",
+    subtitle: "UX tadqiqot va mobil prototip",
+    file: "XivaGid_UX.zip",
+    about:
+      "XivaGid — Xiva bo'yicha turistik gid mobil ilovasi uchun UX tadqiqot va interaktiv prototip. Ishga muammo bayoni va maqsadlar, 5 ta intervyu, 18 javobli so'rovnoma va kuzatish kiradi. Tadqiqot asosida 2 ta persona va empatiya xaritasi, 9 ta user story, Customer Journey Map va 2 ta user flow tuzilgan. UI kit: WCAG AA kontrastli ranglar, tipografiya, 8-pt grid va komponentlar. 9 ta ekranli bosiladigan hi-fi prototip (marshrut, audio gid, QR chipta) prototip/index.html faylida. Oxirida 3 kishi bilan usability test va Nielsen'ning 10 evristikasi bo'yicha audit o'tkazilgan.",
+    features: ["Tadqiqot: 5 intervyu, 18 javob", "2 persona, CJM, user flow", "9 ta user story", "UI kit — WCAG AA", "9 ekranli hi-fi prototip", "Usability test va Nielsen auditi"],
   },
 ];
 
