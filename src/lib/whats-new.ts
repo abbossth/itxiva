@@ -29,6 +29,49 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-stories-fast-2026-12-17",
+    date: "2026-12-17",
+    audience: "student",
+    badge: "Yaxshilandi",
+    title: "Storislar tez ochiladi, belgilash va instant reaksiyalari 🔥",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚡",
+        title: "Tez ochiladi",
+        text: "Storis ochilganda avval xira oldindan ko'rinish chiqadi, rasm esa to'liq yuklangach paydo bo'ladi. Vaqt rasm ko'ringandan keyin sanala boshlaydi. Keyingi storislar oldindan yuklab qo'yiladi. Katta videolar joylashda avtomatik siqiladi, shuning uchun hamma uchun bir necha barobar tez ochiladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "👆",
+        title: "Bosib turing — to'xtaydi",
+        text: "Storisni bosib tursangiz to'xtaydi, qo'yib yuborsangiz davom etadi. Chap chetga qisqa bossangiz oldingi, o'ng tomonga bossangiz keyingi storis ochiladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🏷️",
+        title: "@ Belgilash va tezkor reaksiya",
+        text: "Storis yoki instant joylayotganda «@ Belgilash» orqali 10 tagacha do'stingizni belgilashingiz mumkin. Ularga xabar boradi va ular albatta ko'radi. Instant kvadratchasi ostida 5 ta tezkor reaksiya va «+» tugmasi bor. Reaksiya instant egasiga shaxsiy xabar bo'lib boradi.",
+      },
+    ],
+    cta: { label: "Chatga o'tish", href: "/chat" },
+  },
+  {
+    id: "mentor-stories-fast-2026-12-17",
+    date: "2026-12-17",
+    audience: "mentor",
+    badge: "Yaxshilandi",
+    title: "Storislar: tez ochilish, @belgilash, instant reaksiyalari",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚡",
+        title: "Nima o'zgardi",
+        text: "Har bir storisga 1 KB'lik xira oldindan ko'rinish saqlanadi va u media yuklanguncha chiqadi. Vaqt media yuklangach sanaladi. Katta videolar joylashda brauzerning o'zida 720p MP4'ga siqiladi. Bosib turish storisni to'xtatadi, chetga bosish o'tkazadi. «@ Belgilash»: belgilanganlarga shaxsiy xabar boradi va ular auditoriyadan qat'i nazar ko'radi. Instant ostidagi tezkor reaksiya egasiga shaxsiy xabar bo'lib boradi va «Ko'rganlar» ro'yxatida ko'rinadi.",
+      },
+    ],
+  },
+  {
     id: "student-instant-ptr-2026-12-17",
     date: "2026-12-17",
     audience: "student",

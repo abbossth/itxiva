@@ -11,9 +11,11 @@ import {
   STORY_TTL_MS,
   STORY_VIDEO_MAX_BYTES,
   STORY_VIDEO_MAX_S,
+  STORY_MENTIONS_MAX,
   STORY_VIDEO_TYPES,
   Story,
   canSeeStory,
+  isStoryThumb,
   type StoryKind,
 } from "@/lib/db/models/story.model";
 import { dropFeed } from "@/lib/stories-feed";
@@ -21,6 +23,7 @@ import { Follow } from "@/lib/db/models/follow.model";
 import { isPremium } from "@/lib/premium";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getDownloadPresignedUrl, getUploadPresignedUrl, uploadBuffer } from "@/lib/storage/r2";
+import { sendDirect } from "@/lib/chat/direct";
 
 // Storis / instant: faqat Premium (ustoz — har doim). Kuniga storis — 5 ta, instant — 10 ta.
 // Rasm: POST multipart (kind, file, caption, audience, allow, hide) — brauzerda siqilgan, server tekshirib omborga yozadi.
@@ -69,6 +72,23 @@ function audienceOf(get: Get, user: SessionPayload) {
   return { audience, groupId: audience === "group" ? user.groupId : null, allowIds, hideIds: audience === "custom" ? [] : ids("hide") };
 }
 
+/** Belgilanganlar (@): mavjud foydalanuvchilar, o'zi emas, ko'pi bilan 10 ta */
+async function mentionsOf(raw: unknown, user: SessionPayload) {
+  const list = Array.isArray(raw) ? raw.map(String) : String(raw ?? "").split(",");
+  const ids = [...new Set(list.map((x) => x.trim()).filter((x) => mongoose.isValidObjectId(x) && x !== user.userId))].slice(0, STORY_MENTIONS_MAX);
+  if (!ids.length) return [];
+  const users = await User.find({ _id: { $in: ids } }).select("fullName").lean();
+  return users.map((u) => ({ userId: u._id, name: u.fullName }));
+}
+
+/** Belgilanganlarga shaxsiy xabar (fonda; xatolar joylashga ta'sir qilmaydi) */
+function tellMentioned(user: SessionPayload, kind: StoryKind, mentions: { userId: mongoose.Types.ObjectId }[]) {
+  if (!mentions.length) return;
+  const me = { userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName };
+  const text = kind === "instant" ? "⚡ Sizni instantimda belgiladim — chatdagi o'ng o'rtadagi kvadratchada" : "📸 Sizni storisimda belgiladim — chat tepasidagi storislarda";
+  void Promise.allSettled(mentions.map((m) => sendDirect(me, String(m.userId), text))).catch(() => {});
+}
+
 const kindOf = (v: unknown): StoryKind => (String(v ?? "story") === "instant" ? "instant" : "story");
 const captionOf = (kind: StoryKind, v: unknown) => (kind === "instant" ? "" : String(v ?? "").replace(/\s+/g, " ").trim().slice(0, 150));
 
@@ -107,6 +127,8 @@ export async function POST(req: NextRequest) {
       if (body.action === "create") {
         const key = String(body.key ?? "");
         if (!key.startsWith(`stories/${user.userId}/`) || key.includes("..") || !key.endsWith(`.${ext}`)) return err("Fayl topilmadi");
+        const mentions = await mentionsOf(body.mentions, user);
+        const tagged = new Set(mentions.map((m) => String(m.userId)));
         const s = await Story.create({
           userId: user.userId,
           kind,
@@ -116,9 +138,14 @@ export async function POST(req: NextRequest) {
           duration: image ? null : Math.round(duration * 10) / 10,
           caption: captionOf(kind, body.caption),
           ...aud,
+          // Belgilangan odamdan yashirib bo'lmaydi
+          hideIds: aud.hideIds.filter((id) => !tagged.has(String(id))),
+          thumb: isStoryThumb(body.thumb) ? body.thumb : "",
+          mentions,
           expiresAt: new Date(Date.now() + STORY_TTL_MS),
         });
         dropFeed();
+        tellMentioned(user, kind, mentions);
         return NextResponse.json({ success: true, data: { id: String(s._id) } }, { headers: NO_STORE });
       }
       return err("Noto'g'ri so'rov");
@@ -158,7 +185,7 @@ export async function GET(req: NextRequest) {
   await connectToDatabase();
   // Faqat shu ko'ruvchining ko'rish yozuvi olinadi (butun ro'yxat emas)
   const s = await Story.findOne({ _id: id, expiresAt: { $gt: new Date() } })
-    .select({ key: 1, kind: 1, userId: 1, audience: 1, groupId: 1, allowIds: 1, hideIds: 1, views: { $elemMatch: { userId: new mongoose.Types.ObjectId(user.userId) } } })
+    .select({ key: 1, kind: 1, userId: 1, audience: 1, groupId: 1, allowIds: 1, hideIds: 1, mentions: 1, views: { $elemMatch: { userId: new mongoose.Types.ObjectId(user.userId) } } })
     .lean();
   const following = s?.audience === "followers" && String(s.userId) !== user.userId && user.role !== "mentor" ? new Set((await Follow.exists({ followerId: user.userId, followeeId: s.userId })) ? [String(s.userId)] : []) : undefined;
   if (!s || !canSeeStory(s, user, following)) return err("Topilmadi", 404);

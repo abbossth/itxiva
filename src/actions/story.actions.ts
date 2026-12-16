@@ -4,13 +4,12 @@ import mongoose from "mongoose";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { connectToDatabase } from "@/lib/db/connect";
 import { User } from "@/lib/db/models/user.model";
-import { ChatRoom } from "@/lib/db/models/chat.model";
 import { STORY_COMMENTS_MAX, Story, canSeeStory, type IStory, type StoryAudience, type StoryKind } from "@/lib/db/models/story.model";
 import { AuditLog } from "@/lib/db/models/audit-log.model";
 import { isPremium } from "@/lib/premium";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { dmKeyOf, postChatMessage } from "@/lib/chat/core";
-import { refusing } from "@/lib/chat/privacy";
+import { sendDirect } from "@/lib/chat/direct";
+import { isPremiumReaction, isReaction } from "@/lib/chat/reactions";
 import { dropFeed, feedRows, mediaUrl, patchFeed } from "@/lib/stories-feed";
 import { followingIds } from "@/lib/follows";
 
@@ -37,6 +36,10 @@ export interface StoryItem {
   audience: StoryAudience | null;
   /** Media: to'g'ridan-to'g'ri ombordan (imzolangan, ~10 daqiqa o'zgarmaydi — brauzer keshlaydi) */
   src: string;
+  /** Kichik xira oldindan ko'rinish (data:image) — media yuklanguncha */
+  thumb: string;
+  /** Belgilanganlar (@) */
+  mentions: { id: string; name: string }[];
 }
 export interface StoryUser {
   userId: string;
@@ -106,6 +109,8 @@ export async function getStoriesAction(): Promise<Result<StoriesFeed>> {
       views: mine || mentor ? x.views.length : null,
       audience: mine || mentor ? x.audience ?? "all" : null,
       src: x.key ? await mediaUrl(x.key) : `/api/stories?s=${String(x._id)}`,
+      thumb: x.thumb ?? "",
+      mentions: (x.mentions ?? []).map((m) => ({ id: String(m.userId), name: m.name })),
     });
     if (!mine && !seen) entry.unseen = true;
     byUser.set(uid, entry);
@@ -158,7 +163,7 @@ export interface StoryComment {
 export interface StoryDetails {
   comments: StoryComment[];
   /** Egasi va ustozga: kim ko'rdi va kim ❤️ bosdi */
-  viewers: { name: string; at: string; liked: boolean }[] | null;
+  viewers: { name: string; at: string; liked: boolean; reaction: string | null }[] | null;
   likers: string[] | null;
 }
 
@@ -175,7 +180,15 @@ function detailsOf(st: IStory, s: Me, names: Map<string, string>): StoryDetails 
       canDelete: owner || String(c.userId) === s.userId,
     })),
     viewers: owner
-      ? [...st.views].reverse().flatMap((v) => (names.has(String(v.userId)) ? [{ name: names.get(String(v.userId))!, at: new Date(v.at).toISOString(), liked: likedBy.has(String(v.userId)) }] : []))
+      ? (() => {
+          // Ko'rganlar va (ochmasdan) reaksiya bildirganlar — eng yangisi tepada
+          const react = new Map((st.reactions ?? []).map((r) => [String(r.userId), r]));
+          const rows = st.views.map((v) => ({ id: String(v.userId), at: new Date(v.at) }));
+          for (const r of st.reactions ?? []) if (!rows.some((x) => x.id === String(r.userId))) rows.push({ id: String(r.userId), at: new Date(r.at) });
+          return rows
+            .sort((a, b) => b.at.getTime() - a.at.getTime())
+            .flatMap((v) => (names.has(v.id) ? [{ name: names.get(v.id)!, at: v.at.toISOString(), liked: likedBy.has(v.id), reaction: react.get(v.id)?.emoji ?? null }] : []));
+        })()
       : null,
     likers: owner ? (st.likes ?? []).flatMap((l) => (names.has(String(l.userId)) ? [names.get(String(l.userId))!] : [])) : null,
   };
@@ -183,7 +196,7 @@ function detailsOf(st: IStory, s: Me, names: Map<string, string>): StoryDetails 
 
 async function detailsFor(st: IStory, s: Me): Promise<StoryDetails> {
   const owner = String(st.userId) === s.userId || s.role === "mentor";
-  const ids = owner ? [...st.views.map((v) => v.userId), ...(st.likes ?? []).map((l) => l.userId)] : [];
+  const ids = owner ? [...st.views.map((v) => v.userId), ...(st.likes ?? []).map((l) => l.userId), ...(st.reactions ?? []).map((r) => r.userId)] : [];
   const names = new Map((ids.length ? await User.find({ _id: { $in: ids } }).select("fullName").lean() : []).map((u) => [String(u._id), u.fullName]));
   return detailsOf(st, s, names);
 }
@@ -246,18 +259,30 @@ export async function replyStoryAction(id: string, text: string): Promise<Result
   if (!st) return fail("Topilmadi");
   const ownerId = String(st.userId);
   if (ownerId === s.userId) return fail("O'z storisingizga javob yozib bo'lmaydi");
-  const key = dmKeyOf(s.userId, ownerId);
-  // Yangi suhbat — egasining «kim yoza oladi» sozlamasi va bloklashi hisobga olinadi
-  if (!(await ChatRoom.exists({ dmKey: key })) && (await refusing([ownerId], s, "dm")).has(ownerId)) return fail("Bu foydalanuvchi shaxsiy xabarlarni cheklagan");
-  const room = await ChatRoom.findOneAndUpdate(
-    { dmKey: key },
-    { $setOnInsert: { kind: "dm", dmKey: key, members: [oid(s.userId), oid(ownerId)] } },
-    { upsert: true, returnDocument: "after" }
-  ).lean();
   const label = st.kind === "instant" ? "⚡ Instantingizga javob" : `📸 Storisingizga javob${st.caption ? ` («${st.caption.slice(0, 40)}»)` : ""}`;
-  const posted = await postChatMessage(String(room!._id), { userId: s.userId, role: s.role, groupId: s.groupId ?? null, fullName: s.fullName }, { text: `${label}:\n${body}` });
-  if (!posted.ok) return fail(posted.error);
-  return { success: true, data: { roomId: String(room!._id) } };
+  const sent = await sendDirect(s, ownerId, `${label}:\n${body}`);
+  return sent.ok ? { success: true, data: { roomId: sent.roomId } } : fail(sent.error);
+}
+
+/** Tezkor reaksiya (instant kvadratchasi ostidan yoki ko'rishda): egasiga shaxsiy xabar bo'lib boradi, ko'rganlar ro'yxatida ko'rinadi */
+export async function reactStoryAction(id: string, emoji: string): Promise<Result<{ emoji: string }>> {
+  const s = await me();
+  if (!s) return fail("Tizimga kiring");
+  if (!valid(id)) return fail("Topilmadi");
+  if (typeof emoji !== "string" || !isReaction(emoji) || isPremiumReaction(emoji)) return fail("Bu reaksiya yo'q");
+  if (!checkRateLimit(`story_react_${s.userId}`, 20, 60_000).allowed) return fail("Juda tez — birozdan keyin");
+  await connectToDatabase();
+  const st = await visible(id, s, false);
+  if (!st) return fail("Topilmadi");
+  const ownerId = String(st.userId);
+  if (ownerId === s.userId) return fail("O'zingiznikiga reaksiya bo'lmaydi");
+  const prev = (st.reactions ?? []).find((r) => String(r.userId) === s.userId);
+  if (prev?.emoji === emoji) return { success: true, data: { emoji } };
+  await Story.updateOne({ _id: st._id }, { $pull: { reactions: { userId: oid(s.userId) } } });
+  await Story.updateOne({ _id: st._id }, { $push: { reactions: { userId: oid(s.userId), emoji, at: new Date() } } });
+  // Egasi shaxsiy xabarni cheklagan bo'lsa ham reaksiya saqlanadi (ko'rganlar ro'yxatida ko'rinadi)
+  await sendDirect(s, ownerId, `${st.kind === "instant" ? "⚡ Instantingizga" : "📸 Storisingizga"} reaksiya: ${emoji}`).catch(() => null);
+  return { success: true, data: { emoji } };
 }
 
 /** O'chirish: egasi yoki ustoz (ustoz o'chirgani qayd qilinadi) */

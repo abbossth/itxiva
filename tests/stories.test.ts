@@ -11,7 +11,7 @@ vi.mock("@/lib/storage/r2", () => ({
 }));
 
 const { POST, GET } = await import("@/app/api/stories/route");
-const { getStoriesAction, markStorySeenAction, deleteStoryAction, storyDetailsAction, toggleStoryLikeAction, commentStoryAction, deleteStoryCommentAction, replyStoryAction } = await import(
+const { getStoriesAction, markStorySeenAction, deleteStoryAction, storyDetailsAction, toggleStoryLikeAction, commentStoryAction, deleteStoryCommentAction, replyStoryAction, reactStoryAction } = await import(
   "@/actions/story.actions"
 );
 const { setFollowAction } = await import("@/actions/follow.actions");
@@ -181,5 +181,33 @@ describe("storis va instant", () => {
     for (let i = 0; i < 3; i++) expect((await post("story")).status).toBe(200);
     expect((await post("story")).status).toBe(400); // kuniga 5 ta storis
     expect((await post("instant")).status).toBe(200); // instant — alohida (10 ta)
+  });
+  it("belgilash (@): belgilanganga xabar boradi va u yashirin auditoriyada ham ko'radi; oldindan ko'rinish saqlanadi; reaksiya egasiga boradi", async () => {
+    const ali = await User.create({ login: "ali", fullName: "Ali Valiyev", role: "student", passwordHash: "x", premiumUntil: new Date(Date.now() + 86_400_000) });
+    const vali = await User.create({ login: "vali", fullName: "Vali Karimov", role: "student", passwordHash: "x" });
+    const soli = await User.create({ login: "soli", fullName: "Soli", role: "student", passwordHash: "x" });
+    actAs(sessionFor(ali));
+    const json = (body: object) => POST(new NextRequest("http://localhost/api/stories", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+    const thumb = "data:image/webp;base64,UklGRhIAAABXRUJQVlA4IAYAAAAwAQCdASo=";
+    const base = { kind: "instant", contentType: "image/webp", size: 1000, audience: "custom", allow: [String(soli._id)], hide: [String(vali._id)], mentions: [String(vali._id), "yomon", String(ali._id)], thumb };
+    const si = await (await json({ ...base, action: "sign" })).json();
+    expect((await json({ ...base, action: "create", key: si.data.key })).status).toBe(200);
+    const st = await Story.findOne().lean();
+    expect(st).toMatchObject({ thumb, mentions: [{ name: "Vali Karimov" }], hideIds: [] });
+    await new Promise((r) => setTimeout(r, 50)); // xabar fonda yuboriladi
+    expect(await ChatMessage.findOne({ senderId: ali._id }).lean()).toMatchObject({ text: expect.stringContaining("belgiladim") });
+
+    actAs(sessionFor(vali));
+    const feed = await getStoriesAction();
+    expect(feed.success && feed.data.users[0].items[0]).toMatchObject({ thumb, mentions: [{ name: "Vali Karimov" }] });
+    expect(await reactStoryAction(String(st!._id), "nimadir")).toMatchObject({ success: false });
+    expect(await reactStoryAction(String(st!._id), "🔥")).toEqual({ success: true, data: { emoji: "🔥" } });
+    expect(await reactStoryAction(String(st!._id), "😂")).toEqual({ success: true, data: { emoji: "😂" } });
+    expect((await Story.findById(st!._id).lean())!.reactions).toMatchObject([{ emoji: "😂" }]);
+    expect(await ChatMessage.findOne({ senderId: vali._id, text: /reaksiya: 😂/ }).lean()).toBeTruthy();
+
+    actAs(sessionFor(ali));
+    expect(await reactStoryAction(String(st!._id), "🔥")).toMatchObject({ success: false }); // o'zinikiga emas
+    expect(await storyDetailsAction(String(st!._id))).toMatchObject({ success: true, data: { viewers: [{ name: "Vali Karimov", reaction: "😂" }] } });
   });
 });

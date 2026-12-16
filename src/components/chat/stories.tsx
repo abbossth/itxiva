@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Eye, Heart, ImagePlus, MessageCircle, Plus, Send, Trash2, X, Zap } from "lucide-react";
+import { AtSign, Eye, Heart, ImagePlus, Loader2, MessageCircle, Plus, Send, SmilePlus, Trash2, X, Zap } from "lucide-react";
 import {
   commentStoryAction,
   deleteStoryAction,
   deleteStoryCommentAction,
   getStoriesAction,
   markStorySeenAction,
+  reactStoryAction,
   replyStoryAction,
   storyDetailsAction,
   toggleStoryLikeAction,
@@ -24,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { Initials, PeoplePicker } from "./people-picker";
 import { ShotGuard } from "./shot-guard";
 import { REFRESH_EVENT } from "@/lib/refresh-event";
+import { QUICK_REACTIONS, REACTION_GROUPS, isPremiumReaction, isReaction } from "@/lib/chat/reactions";
 
 // Storislar va instantlar (Premium; rasm yoki video — storis 20 s, instant 10 s gacha).
 // Storislar — chat ro'yxati tepasida doirachalar; instantlar — alohida, o'ng o'rtada yarmi ko'rinib turgan kichik kvadrat
@@ -62,13 +64,31 @@ function videoDuration(file: File): Promise<number> {
 }
 
 type Draft = { kind: Kind; file: File; url: string; video: boolean; duration: number };
-type AudienceForm = { audience: Audience; allow: ChatPerson[]; hide: ChatPerson[]; caption: string };
+type AudienceForm = { audience: Audience; allow: ChatPerson[]; hide: ChatPerson[]; mentions: ChatPerson[]; caption: string };
+const MENTIONS_MAX = 10;
 
-/** Tez siqish: createImageBitmap + canvas, uzun tomoni 1280 px, WEBP ~0.8 (odatda 100–300 KB) */
-async function squeeze(file: File): Promise<Blob> {
+/** Juda kichik oldindan ko'rinish (eni 20 px, ~1 KB): ko'ruvchida media yuklanguncha xira holda darhol chiqadi */
+function tinyThumb(src: CanvasImageSource, w: number, h: number): string {
+  try {
+    const tw = 20;
+    const th = Math.max(1, Math.min(40, Math.round((h / w) * tw)));
+    const c = document.createElement("canvas");
+    c.width = tw;
+    c.height = th;
+    c.getContext("2d")!.drawImage(src, 0, 0, tw, th);
+    const webp = c.toDataURL("image/webp", 0.5);
+    const url = webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/jpeg", 0.5);
+    return url.length <= 4000 ? url : "";
+  } catch {
+    return "";
+  }
+}
+
+/** Tez siqish: createImageBitmap + canvas, uzun tomoni 1080 px, WEBP ~0.78 (odatda 80–200 KB) + oldindan ko'rinish */
+async function squeeze(file: File): Promise<{ blob: Blob; thumb: string }> {
   try {
     const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-    const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+    const k = Math.min(1, 1080 / Math.max(bmp.width, bmp.height));
     const w = Math.round(bmp.width * k);
     const h = Math.round(bmp.height * k);
     const canvas = document.createElement("canvas");
@@ -76,20 +96,153 @@ async function squeeze(file: File): Promise<Blob> {
     canvas.height = h;
     canvas.getContext("2d")!.drawImage(bmp, 0, 0, w, h);
     bmp.close();
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", 0.8));
-    if (blob && blob.type === "image/webp") return blob;
-    return (await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.82))) ?? file;
+    const thumb = tinyThumb(canvas, w, h);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", 0.78));
+    if (blob && blob.type === "image/webp") return { blob, thumb };
+    return { blob: (await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.8))) ?? file, thumb };
   } catch {
-    return file;
+    return { blob: file, thumb: "" };
+  }
+}
+
+/** Videoning birinchi kadridan oldindan ko'rinish */
+function videoThumb(file: File): Promise<string> {
+  return new Promise((resolve) => {
+    const v = document.createElement("video");
+    const url = URL.createObjectURL(file);
+    const done = (t: string) => {
+      URL.revokeObjectURL(url);
+      resolve(t);
+    };
+    const timer = setTimeout(() => done(""), 4000);
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    v.onloadeddata = () => (v.currentTime = Math.min(0.2, (v.duration || 1) / 2));
+    v.onseeked = () => {
+      clearTimeout(timer);
+      done(v.videoWidth ? tinyThumb(v, v.videoWidth, v.videoHeight) : "");
+    };
+    v.onerror = () => {
+      clearTimeout(timer);
+      done("");
+    };
+    v.src = url;
+  });
+}
+
+const MP4_TYPES = ["video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/mp4;codecs=avc1,mp4a", "video/mp4"];
+/**
+ * Katta videoni brauzerning o'zida siqish (kichik tomoni 720 px, ~1,8 Mbit/s, MP4 — iPhone'da ham ochiladi).
+ * Telefon videosi odatda 10–30 MB — natija 2–5 MB, hamma uchun bir necha barobar tez ochiladi.
+ * Faqat ishonchli bo'lsa: MP4 yozish qo'llansa, ovoz yo'qolmasa, sahifa ochiq tursa va natija kichikroq chiqsa — aks holda asl fayl.
+ */
+async function shrinkVideo(file: File, maxS: number): Promise<Blob | null> {
+  if (file.size < 3 * 1024 * 1024 || typeof MediaRecorder === "undefined" || typeof AudioContext === "undefined") return null;
+  const type = MP4_TYPES.find((t) => MediaRecorder.isTypeSupported(t));
+  if (!type) return null;
+  const url = URL.createObjectURL(file);
+  const v = document.createElement("video");
+  v.playsInline = true;
+  v.preload = "auto";
+  let ac: AudioContext | null = null;
+  let aborted = false;
+  const onHide = () => {
+    if (document.visibilityState === "hidden") aborted = true;
+  };
+  document.addEventListener("visibilitychange", onHide);
+  try {
+    v.src = url;
+    await new Promise<void>((ok, bad) => {
+      v.onloadedmetadata = () => ok();
+      v.onerror = () => bad(new Error("video"));
+    });
+    const short = Math.min(v.videoWidth, v.videoHeight);
+    if (!short) return null;
+    const k = Math.min(1, 720 / short);
+    const w = Math.round((v.videoWidth * k) / 2) * 2;
+    const h = Math.round((v.videoHeight * k) / 2) * 2;
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d")!;
+    const stream = c.captureStream(30);
+    // Ovoz: video karnayga emas, faqat yozuvga ulanadi (foydalanuvchi eshitmaydi)
+    ac = new AudioContext();
+    await ac.resume().catch(() => {});
+    if (ac.state !== "running") return null;
+    const dst = ac.createMediaStreamDestination();
+    ac.createMediaElementSource(v).connect(dst);
+    dst.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 1_800_000, audioBitsPerSecond: 96_000 });
+    const chunks: Blob[] = [];
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    const stopped = new Promise<void>((r) => (rec.onstop = () => r()));
+    let raf = 0;
+    const draw = () => {
+      ctx.drawImage(v, 0, 0, w, h);
+      raf = requestAnimationFrame(draw);
+    };
+    ctx.drawImage(v, 0, 0, w, h);
+    rec.start(1000);
+    await v.play();
+    draw();
+    await new Promise<void>((r) => {
+      v.onended = () => r();
+      const t = setInterval(() => (aborted || v.currentTime > maxS + 1) && (clearInterval(t), r()), 250);
+      setTimeout(() => (clearInterval(t), r()), (maxS + 4) * 1000);
+    });
+    cancelAnimationFrame(raf);
+    v.pause();
+    if (rec.state !== "inactive") rec.stop();
+    await stopped;
+    stream.getTracks().forEach((t) => t.stop());
+    if (aborted) return null;
+    const out = new Blob(chunks, { type: "video/mp4" });
+    if (!out.size || out.size > file.size * 0.8) return null;
+    // Tekshiruv: natija ochiladimi
+    const ok = await new Promise<boolean>((resolve) => {
+      const t = document.createElement("video");
+      const u = URL.createObjectURL(out);
+      const end = (x: boolean) => (URL.revokeObjectURL(u), resolve(x));
+      t.muted = true;
+      t.onloadedmetadata = () => end(t.videoWidth > 0);
+      t.onerror = () => end(false);
+      setTimeout(() => end(false), 4000);
+      t.src = u;
+    });
+    return ok ? out : null;
+  } catch {
+    return null;
+  } finally {
+    document.removeEventListener("visibilitychange", onHide);
+    void ac?.close().catch(() => {});
+    v.removeAttribute("src");
+    v.load();
+    URL.revokeObjectURL(url);
   }
 }
 
 /** Joylash: fayl serverdan o'tmaydi — imzolangan havola, omborga to'g'ridan-to'g'ri, keyin yozuv */
 async function publish(d: Draft, f: AudienceForm): Promise<string | null> {
-  const aud = { audience: f.audience, allow: f.allow.map((p) => p.id), hide: f.hide.map((p) => p.id) };
-  const body = d.video ? d.file : await squeeze(d.file);
-  const type = d.video ? d.file.type || "video/mp4" : body.type || "image/jpeg";
-  const base = { kind: d.kind, contentType: type, duration: d.duration, caption: f.caption, ...aud };
+  const aud = { audience: f.audience, allow: f.allow.map((p) => p.id), hide: f.hide.map((p) => p.id), mentions: f.mentions.map((p) => p.id) };
+  let body: Blob = d.file;
+  let type = d.file.type || "video/mp4";
+  let thumb = "";
+  if (d.video) {
+    const [small, t] = await Promise.all([shrinkVideo(d.file, VIDEO_MAX_S[d.kind]), videoThumb(d.file)]);
+    thumb = t;
+    if (small) {
+      body = small;
+      type = "video/mp4";
+    }
+  } else {
+    const r = await squeeze(d.file);
+    body = r.blob;
+    type = body.type || "image/jpeg";
+    thumb = r.thumb;
+  }
+  const base = { kind: d.kind, contentType: type, duration: d.duration, caption: f.caption, thumb, ...aud };
   const call = async (extra: object) => {
     const r = await fetch("/api/stories", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...base, ...extra }) });
     return (await r.json().catch(() => ({}))) as { success?: boolean; error?: string; data?: { uploadUrl: string; key: string } };
@@ -120,9 +273,28 @@ function loadFeed(force = false) {
       feedStore.feed = r.data;
       feedStore.at = Date.now();
       feedStore.subs.forEach((f) => f());
+      prefetch(r.data);
     })
     .finally(() => (feedStore.busy = false));
 }
+/** Tasma kelgach, bo'sh paytda: birinchi 4 odamning ko'rilmagan birinchi storis rasmi oldindan yuklanadi (bosilganda darhol ochiladi) */
+const prefetched = new Set<string>();
+function prefetch(feed: StoriesFeed) {
+  const run = () => {
+    for (const u of feed.users.filter((x) => !x.mine && x.unseen).slice(0, 4)) {
+      const it = u.items.find((i) => !i.seen && i.kind === "story" && i.media === "image");
+      if (!it || prefetched.has(it.id)) continue;
+      prefetched.add(it.id);
+      const img = new Image();
+      img.decoding = "async";
+      img.fetchPriority = "low";
+      img.src = it.src;
+    }
+  };
+  if ("requestIdleCallback" in window) window.requestIdleCallback(run, { timeout: 3000 });
+  else setTimeout(run, 1500);
+}
+
 function subscribeFeed(cb: () => void) {
   feedStore.subs.add(cb);
   if (!feedStore.stop) {
@@ -322,35 +494,118 @@ export function StoriesBar() {
 
 const DOCK_PX = 64;
 
-/** O'ng o'rtadagi instant: kichik kvadrat, yarmi ekran chetidan tashqarida; bosilsa — to'liq ochiladi (boshqalarga bir marta) */
+// Tezkor reaksiyalar: 5 ta — sukut bo'yicha mashhurlari, keyin shu foydalanuvchi ko'p bosganlari birinchi (faqat brauzerda saqlanadi)
+const QUICK_DEFAULT = ["❤️", "🔥", "😂", "😍", "👏"];
+const USE_KEY = "itxiva_story_reacts";
+function readUse(): Record<string, number> {
+  try {
+    return JSON.parse(window.localStorage.getItem(USE_KEY) || "{}") as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+function quickFive(): string[] {
+  const use = readUse();
+  const top = Object.entries(use)
+    .sort((a, b) => b[1] - a[1])
+    .map(([e]) => e)
+    .filter((e) => isReaction(e) && !isPremiumReaction(e));
+  return [...new Set([...top, ...QUICK_DEFAULT])].slice(0, 5);
+}
+function countUse(e: string) {
+  try {
+    const use = readUse();
+    use[e] = (use[e] ?? 0) + 1;
+    window.localStorage.setItem(USE_KEY, JSON.stringify(use));
+  } catch {}
+}
+const MORE_REACTIONS = [...new Set([...QUICK_REACTIONS, ...REACTION_GROUPS.flatMap((g) => g.emojis)])];
+
+/** O'ng o'rtadagi instant: kichik kvadrat, yarmi ekran chetidan tashqarida; bosilsa — to'liq ochiladi (boshqalarga bir marta).
+ *  Ostida — tezkor reaksiyalar (egasiga shaxsiy xabar bo'lib boradi) va «+» bilan qolganlari. */
 function InstantDock({ users, onOpen }: { users: StoryUser[]; onOpen: () => void }) {
+  const { toast } = useToast();
   const first = users[0];
   const item = first.items.find((i) => !i.seen) ?? first.items[0];
   const total = users.reduce((n, u) => n + u.items.length, 0);
   const fresh = users.some((u) => u.unseen);
+  const [quick] = useState(() => (typeof window === "undefined" ? QUICK_DEFAULT : quickFive()));
+  const [more, setMore] = useState(false);
+  const [sent, setSent] = useState<Record<string, string>>({});
+  const react = async (e: string) => {
+    setMore(false);
+    setSent((x) => ({ ...x, [item.id]: e }));
+    countUse(e);
+    const r = await reactStoryAction(item.id, e);
+    if (!r.success) {
+      setSent((x) => ({ ...x, [item.id]: "" }));
+      return toast.error(r.error);
+    }
+    toast.success(`${e} yuborildi`);
+  };
+  const chosen = sent[item.id];
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={`Instant — ${first.mine ? "sizniki" : first.name}${total > 1 ? `, jami ${total} ta` : ""}`}
-      title={first.mine ? "Sizning instantingiz" : `${first.name} — instant`}
-      className="group fixed right-0 top-1/2 z-[44] -translate-y-1/2 translate-x-1/2 cursor-pointer transition-transform duration-300 ease-out hover:translate-x-[30%] focus-visible:translate-x-[30%]"
-      style={{ width: DOCK_PX, height: DOCK_PX }}
-    >
-      <span className={cn("block h-full w-full rounded-2xl p-[2px] shadow-lg shadow-black/25", fresh ? "bg-gradient-to-br from-amber-400 via-fuchsia-500 to-violet-600" : "bg-white/90 dark:bg-slate-700")}>
-        <span className="block h-full w-full overflow-hidden rounded-[14px] bg-slate-900">
-          {item.media === "video" ? (
-            <Boomerang key={item.id} src={item.src} size={DOCK_PX} />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={item.src} alt="" draggable={false} decoding="async" className="h-full w-full object-cover" />
-          )}
+    <div className="fixed right-0 top-1/2 z-[44] flex -translate-y-1/2 flex-col items-end gap-1.5">
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Instant — ${first.mine ? "sizniki" : first.name}${total > 1 ? `, jami ${total} ta` : ""}`}
+        title={first.mine ? "Sizning instantingiz" : `${first.name} — instant`}
+        className="relative translate-x-1/2 cursor-pointer transition-transform duration-300 ease-out hover:translate-x-[30%] focus-visible:translate-x-[30%]"
+        style={{ width: DOCK_PX, height: DOCK_PX }}
+      >
+        <span className={cn("block h-full w-full rounded-2xl p-[2px] shadow-lg shadow-black/25", fresh ? "bg-gradient-to-br from-amber-400 via-fuchsia-500 to-violet-600" : "bg-white/90 dark:bg-slate-700")}>
+          <span className="relative block h-full w-full overflow-hidden rounded-[14px] bg-slate-900">
+            {item.thumb && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={item.thumb} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover blur-md" />
+            )}
+            {item.media === "video" ? (
+              <Boomerang key={item.id} src={item.src} size={DOCK_PX} />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={item.src} alt="" draggable={false} decoding="async" className="relative h-full w-full object-cover" />
+            )}
+          </span>
         </span>
-      </span>
-      {total > 1 && (
-        <span className="absolute -left-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-fuchsia-600 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-slate-900">{total}</span>
+        {total > 1 && (
+          <span className="absolute -left-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-fuchsia-600 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-slate-900">{total}</span>
+        )}
+      </button>
+      {!first.mine && (
+        <div className="relative mr-1.5">
+          <div role="group" aria-label="Tezkor reaksiya" className="flex items-center rounded-full bg-white/90 p-0.5 shadow-lg ring-1 ring-black/5 backdrop-blur dark:bg-slate-800/90 dark:ring-white/10">
+            {quick.map((e) => (
+              <button
+                key={e}
+                type="button"
+                onClick={() => void react(e)}
+                aria-label={`Reaksiya ${e}`}
+                aria-pressed={chosen === e}
+                className={cn("grid h-7 w-7 cursor-pointer place-items-center rounded-full text-[17px] leading-none transition-transform hover:scale-125 active:scale-90", chosen === e && "scale-110 bg-fuchsia-100 dark:bg-fuchsia-900/60")}
+              >
+                {e}
+              </button>
+            ))}
+            <button type="button" onClick={() => setMore((v) => !v)} aria-label="Boshqa reaksiyalar" aria-expanded={more} className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700">
+              <SmilePlus className="h-4 w-4" />
+            </button>
+          </div>
+          {more && (
+            <>
+              <div className="fixed inset-0 z-[1]" onClick={() => setMore(false)} />
+              <div role="menu" aria-label="Barcha reaksiyalar" className="absolute right-0 top-full z-[2] mt-1.5 grid max-h-[40vh] w-64 grid-cols-7 overflow-y-auto gap-0.5 rounded-2xl bg-white p-2 shadow-2xl ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700">
+                {MORE_REACTIONS.map((e) => (
+                  <button key={e} type="button" role="menuitem" onClick={() => void react(e)} aria-label={`Reaksiya ${e}`} className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-xl hover:bg-slate-100 dark:hover:bg-slate-700">
+                    {e}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
       )}
-    </button>
+    </div>
   );
 }
 
@@ -435,10 +690,14 @@ function Boomerang({ src, size }: { src: string; size: number }) {
 
 /** Joylashdan oldin: ko'rish, izoh va kimga ko'rinishi (sukut — hammaga) */
 function Composer({ draft, hasGroup, onClose, onSubmit }: { draft: Draft; hasGroup: boolean; onClose: () => void; onSubmit: (f: AudienceForm) => void }) {
-  const [f, setF] = useState<AudienceForm>({ audience: "all", allow: [], hide: [], caption: "" });
+  const [f, setF] = useState<AudienceForm>({ audience: "all", allow: [], hide: [], mentions: [], caption: "" });
   const [hiding, setHiding] = useState(false);
-  const toggle = (key: "allow" | "hide") => (p: ChatPerson) =>
-    setF((x) => ({ ...x, [key]: x[key].some((y) => y.id === p.id) ? x[key].filter((y) => y.id !== p.id) : [...x[key], p] }));
+  const [tagging, setTagging] = useState(false);
+  const toggle = (key: "allow" | "hide" | "mentions") => (p: ChatPerson) =>
+    setF((x) => ({
+      ...x,
+      [key]: x[key].some((y) => y.id === p.id) ? x[key].filter((y) => y.id !== p.id) : key === "mentions" && x.mentions.length >= MENTIONS_MAX ? x[key] : [...x[key], p],
+    }));
   const opts: { id: Audience; label: string }[] = [
     { id: "all", label: "Hammaga" },
     { id: "followers", label: "Obunachilarga" },
@@ -464,6 +723,26 @@ function Composer({ draft, hasGroup, onClose, onSubmit }: { draft: Draft; hasGro
             className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
           />
         )}
+        <div className="space-y-1.5">
+          <button type="button" onClick={() => setTagging((v) => !v)} className="flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-fuchsia-700 hover:underline dark:text-fuchsia-300">
+            <AtSign className="h-4 w-4" /> Belgilash{f.mentions.length ? ` (${f.mentions.length})` : ""}
+          </button>
+          {f.mentions.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {f.mentions.map((p) => (
+                <button key={p.id} type="button" onClick={() => toggle("mentions")(p)} className="cursor-pointer rounded-full bg-fuchsia-50 px-2.5 py-1 text-xs font-semibold text-fuchsia-700 hover:bg-fuchsia-100 dark:bg-fuchsia-950 dark:text-fuchsia-200" aria-label={`${p.name} belgisini olib tashlash`}>
+                  @{p.name} ✕
+                </button>
+              ))}
+            </div>
+          )}
+          {tagging && (
+            <>
+              <p className="text-[11px] text-slate-500">Belgilanganlarga shaxsiy xabar boradi va ular albatta ko&apos;radi (ko&apos;pi bilan {MENTIONS_MAX} ta).</p>
+              <PeoplePicker selected={f.mentions} onToggle={toggle("mentions")} />
+            </>
+          )}
+        </div>
         <div>
           <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-slate-400">Kim ko&apos;radi</p>
           <div role="radiogroup" aria-label="Kim ko'radi" className="flex rounded-xl bg-slate-100 p-0.5 dark:bg-slate-800">
@@ -508,6 +787,23 @@ function Composer({ draft, hasGroup, onClose, onSubmit }: { draft: Draft; hasGro
   );
 }
 
+/** Oldindan yuklash: rasm — brauzer keshiga; video — yashirin element boshini yuklab qo'yadi (ko'pi bilan 3 ta) */
+function warmUp(x: StoryItem, videos: Map<string, HTMLVideoElement>) {
+  if (x.media === "image") {
+    const img = new Image();
+    img.decoding = "async";
+    img.src = x.src;
+    return;
+  }
+  if (videos.has(x.id) || videos.size >= 3) return;
+  const v = document.createElement("video");
+  v.muted = true;
+  v.playsInline = true;
+  v.preload = "auto";
+  v.src = x.src;
+  videos.set(x.id, v);
+}
+
 function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryUser[]; start: number; isMentor: boolean; onClose: () => void }) {
   const { toast } = useToast();
   // Ochilgan paytdagi ro'yxat: tasma fonda yangilansa (ko'rilgan instant yo'qolsa) ko'rish sakramaydi
@@ -527,16 +823,31 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
   const [local, setLocal] = useState<Record<string, Partial<StoryItem>>>({});
   const [gone, setGone] = useState<Set<string>>(new Set());
   const videoRef = useRef<HTMLVideoElement>(null);
+  /** Media to'liq yuklangan element (shu paytgacha vaqt sanalmaydi, rasm yarim-yorti chizilmaydi) */
+  const [readyId, setReadyId] = useState<string | null>(null);
+  const press = useRef<{ timer: ReturnType<typeof setTimeout> | undefined; long: boolean }>({ timer: undefined, long: false });
   const u = users[ui];
   const base = u?.items[ii];
   const item = base ? { ...base, ...local[base.id] } : null;
-  const paused = held || typing || sheet !== null;
+  const ready = Boolean(item && readyId === item.id);
+  const paused = held || typing || sheet !== null || !ready;
   const owner = Boolean(u?.mine) || isMentor;
-  // Keyingi rasm oldindan yuklanadi — o'tish darhol bo'ladi (brauzer keshidan)
-  const upcoming = u?.items[ii + 1] ?? users[ui + 1]?.items[0];
+  // Oldindan yuklash: shu odamning qolganlari va keyingi odamning birinchisi — o'tish darhol bo'ladi (brauzer keshidan)
+  const ahead = [...(u?.items.slice(ii + 1, ii + 3) ?? []), ...(users[ui + 1]?.items.slice(0, 1) ?? [])];
+  const aheadKey = ahead.map((x) => x.id).join(",");
+  const warm = useRef(new Map<string, HTMLVideoElement>());
   useEffect(() => {
-    if (upcoming?.media === "image") new Image().src = upcoming.src;
-  }, [upcoming]);
+    for (const x of ahead) warmUp(x, warm.current);
+    // ahead — aheadKey bo'yicha
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aheadKey]);
+  useEffect(() => {
+    const w = warm.current;
+    return () => {
+      w.forEach((v) => (v.removeAttribute("src"), v.load()));
+      w.clear();
+    };
+  }, []);
 
   const next = useCallback(() => {
     setProgress(0);
@@ -639,7 +950,7 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/95" role="dialog" aria-label={`${u.name} ${item.kind === "instant" ? "instanti" : "storisi"}`}>
       <div className="relative flex h-full max-h-[100dvh] w-full max-w-md flex-col">
-        <div className="absolute inset-x-0 top-0 z-10 space-y-2 bg-gradient-to-b from-black/60 to-transparent p-3">
+        <div className={cn("absolute inset-x-0 top-0 z-10 space-y-2 bg-gradient-to-b from-black/60 to-transparent p-3 transition-opacity", held && "opacity-0")}>
           <div className="flex gap-1">
             {u.items.map((it, i) => (
               <span key={it.id} className="h-0.5 flex-1 overflow-hidden rounded-full bg-white/30">
@@ -658,23 +969,56 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
               <X className="h-5 w-5" />
             </button>
           </div>
+          {item.mentions.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {item.mentions.map((m) => (
+                <a key={m.id} href={`/u/${m.id}`} className="rounded-full bg-white/15 px-2 py-0.5 text-xs font-semibold text-white backdrop-blur hover:bg-white/25">
+                  @{m.name}
+                </a>
+              ))}
+            </div>
+          )}
         </div>
 
+        {/* Bosib turish — pauza (qo'yib yuborilsa davom etadi); qisqa bosish: chap chet — oldingi, o'ng tomon — keyingi */}
         <div
-          className="relative flex min-h-0 flex-1 select-none items-center justify-center"
-          onPointerDown={() => setHeld(true)}
+          className="relative flex min-h-0 flex-1 touch-none select-none items-center justify-center overflow-hidden [-webkit-touch-callout:none]"
+          onContextMenu={(e) => e.preventDefault()}
+          onPointerDown={() => {
+            clearTimeout(press.current.timer);
+            press.current.long = false;
+            press.current.timer = setTimeout(() => {
+              press.current.long = true;
+              setHeld(true);
+            }, 220);
+          }}
           onPointerUp={(e) => {
+            clearTimeout(press.current.timer);
             setHeld(false);
+            if (press.current.long) return;
             const r = e.currentTarget.getBoundingClientRect();
-            if (e.clientX - r.left < r.width / 3) prev();
+            if (e.clientX - r.left < r.width * 0.3) prev();
             else next();
           }}
-          onPointerLeave={() => setHeld(false)}
+          onPointerCancel={() => {
+            clearTimeout(press.current.timer);
+            setHeld(false);
+          }}
+          onPointerLeave={() => {
+            clearTimeout(press.current.timer);
+            setHeld(false);
+          }}
         >
+          {/* Yuklanguncha: xira kichik nusxa va aylanuvchi belgi (o'rniga yarim chizilgan rasm emas) */}
+          {item.thumb && !gone.has(item.id) && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={item.thumb} alt="" aria-hidden className={cn("pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover blur-2xl transition-opacity duration-300", ready ? "opacity-40" : "opacity-90")} />
+          )}
+          {!ready && !gone.has(item.id) && <Loader2 className="absolute h-9 w-9 animate-spin text-white/80" aria-label="Yuklanmoqda" />}
           {gone.has(item.id) ? (
             <p className="text-sm text-white/60">O&apos;chirildi</p>
           ) : (
-            <ShotGuard on={u.guard} className="max-h-full max-w-full">
+            <ShotGuard on={u.guard} className="relative max-h-full max-w-full">
             {item.media === "video" ? (
             <video
               key={item.id}
@@ -682,22 +1026,37 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
               src={src}
               autoPlay
               playsInline
-              className="max-h-full max-w-full object-contain"
+              preload="auto"
+              className={cn("max-h-full max-w-full object-contain transition-opacity duration-200", ready ? "opacity-100" : "opacity-0")}
+              onPlaying={() => setReadyId(item.id)}
               onTimeUpdate={(e) => {
                 const v = e.currentTarget;
-                if (v.duration) setProgress(v.currentTime / v.duration);
+                const total = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : item.duration || 0;
+                if (total) setProgress(Math.min(1, v.currentTime / total));
               }}
               onEnded={next}
             />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={item.id} src={src} alt={item.caption || "Storis"} draggable={false} className="max-h-full max-w-full object-contain" />
+            <img
+              key={item.id}
+              ref={(el) => {
+                if (el?.complete && el.naturalWidth && readyId !== item.id) setReadyId(item.id);
+              }}
+              src={src}
+              alt={item.caption || "Storis"}
+              draggable={false}
+              decoding="async"
+              fetchPriority="high"
+              onLoad={() => setReadyId(item.id)}
+              className={cn("max-h-full max-w-full object-contain transition-opacity duration-200", ready ? "opacity-100" : "opacity-0")}
+            />
             )}
             </ShotGuard>
           )}
         </div>
 
-        <div className="z-10 space-y-2 bg-gradient-to-t from-black/80 to-transparent p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className={cn("z-10 space-y-2 bg-gradient-to-t from-black/80 to-transparent p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-opacity", held && "opacity-0")}>
           {item.caption && <p className="text-center text-sm text-white">{item.caption}</p>}
           <div className="flex items-center gap-2 text-white">
             {!u.mine && (
@@ -803,6 +1162,7 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
                     <li key={i} className="flex items-center gap-3 py-2">
                       <Initials name={v.name} size="sm" />
                       <span className="flex-1 truncate text-sm">{v.name}</span>
+                      {v.reaction && <span className="text-lg" aria-label={`Reaksiya ${v.reaction}`}>{v.reaction}</span>}
                       {v.liked && <Heart className="h-4 w-4 fill-rose-500 text-rose-500" aria-label="Yoqtirgan" />}
                       <span className="text-xs text-slate-400">{ago(v.at)}</span>
                     </li>

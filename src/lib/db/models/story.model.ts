@@ -27,6 +27,12 @@ export interface IStory {
   hideIds: mongoose.Types.ObjectId[];
   likes: { userId: mongoose.Types.ObjectId; at: Date }[];
   comments: { _id: mongoose.Types.ObjectId; userId: mongoose.Types.ObjectId; name: string; text: string; at: Date }[];
+  /** Juda kichik xira oldindan ko'rinish (data:image, ~1 KB) — media yuklanguncha darhol ko'rinadi */
+  thumb?: string;
+  /** Belgilangan odamlar (@): ularga xabar boradi va storisni ko'ra oladi */
+  mentions: { userId: mongoose.Types.ObjectId; name: string }[];
+  /** Tezkor reaksiyalar (instant kvadratchasi ostidan): har kimdan bitta, oxirgisi */
+  reactions: { userId: mongoose.Types.ObjectId; emoji: string; at: Date }[];
   expiresAt: Date;
   createdAt: Date;
 }
@@ -50,6 +56,9 @@ const StorySchema = new Schema<IStory>(
       type: [new Schema({ userId: Schema.Types.ObjectId, name: String, text: { type: String, maxlength: 300 }, at: Date })],
       default: [],
     },
+    thumb: { type: String, default: "", maxlength: 4000 },
+    mentions: { type: [new Schema({ userId: Schema.Types.ObjectId, name: String }, { _id: false })], default: [] },
+    reactions: { type: [new Schema({ userId: Schema.Types.ObjectId, emoji: String, at: Date }, { _id: false })], default: [] },
     expiresAt: { type: Date, required: true },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
@@ -68,16 +77,21 @@ export const STORY_VIDEO_MAX_S = { story: 20, instant: 10 } as const;
 export const STORY_VIDEO_MAX_BYTES = { story: 30 * 1024 * 1024, instant: 15 * 1024 * 1024 } as const;
 export const STORY_VIDEO_TYPES: Record<string, string> = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
 export const STORY_COMMENTS_MAX = 200;
+export const STORY_MENTIONS_MAX = 10;
+/** Oldindan ko'rinish: faqat kichik data:image (webp/jpeg/png) */
+export const isStoryThumb = (v: unknown): v is string => typeof v === "string" && v.length <= 4000 && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(v);
 
 /** Shu odam storisni ko'ra oladimi: ustoz va egasi — har doim; yashirilganlar — yo'q; keyin auditoriya bo'yicha */
 export function canSeeStory(
-  s: Pick<IStory, "userId" | "audience" | "groupId" | "allowIds" | "hideIds">,
+  s: Pick<IStory, "userId" | "audience" | "groupId" | "allowIds" | "hideIds"> & { mentions?: { userId: mongoose.Types.ObjectId }[] },
   v: { userId: string; role: string; groupId?: string | null },
   /** Ko'ruvchi obuna bo'lganlar («Obunachilarimga» uchun) */
   following?: Set<string>
 ): boolean {
   if (v.role === "mentor" || String(s.userId) === v.userId) return true;
   if ((s.hideIds ?? []).some((id) => String(id) === v.userId)) return false;
+  // Belgilangan odam — auditoriyadan qat'i nazar ko'radi
+  if ((s.mentions ?? []).some((m) => String(m.userId) === v.userId)) return true;
   const audience = s.audience ?? "all";
   if (audience === "followers") return Boolean(following?.has(String(s.userId)));
   if (audience === "group") return Boolean(v.groupId) && String(s.groupId ?? "") === v.groupId;
