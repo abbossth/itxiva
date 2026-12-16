@@ -6,6 +6,7 @@ import { getHomeworkJournal, getHomeworkOverviewForMentor, getHomeworkStatsForLe
 import { LessonsManager } from "@/components/mentor/lessons-manager";
 import { QuizQualityCard } from "@/components/mentor/quiz-quality-card";
 import { ExamPrepCard } from "@/components/mentor/exam-prep-card";
+import { LessonReorderCard } from "@/components/mentor/lesson-reorder-card";
 import { SampleLessonShelf } from "@/components/practice/sample/sample-cards";
 import { pickNearestLessonGroup } from "@/lib/schedule";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -67,6 +68,7 @@ export default async function MentorLessonsPage({ searchParams }: MentorLessonsP
   return (
     <>
     <div className="mb-4"><SampleLessonShelf /></div>
+    <LessonReorderCard />
     <ExamPrepCard />
     <QuizQualityCard />
     <LessonsManager

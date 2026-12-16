@@ -29,6 +29,22 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-lesson-reorder-2026-12-17",
+    date: "2026-12-17",
+    audience: "mentor",
+    badge: "Darslar",
+    title: "Darslarni qo'llanma bo'yicha tartiblash va yangi vazifa muddatlari 🔢",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🔢",
+        title: "«Darslar» sahifasida bir bosishda",
+        text: "«Darslarni qo'llanma bo'yicha tartiblash» kartasidagi «Ko'rib chiqish» tugmasi avval har bir guruh bo'yicha nima o'zgarishini ko'rsatadi. Tasdiqlansa: 1-chorak darslari qo'llanma tartibida 1, 2, 3… raqamlanadi. Qo'llanmadan tashqari darslar yashiriladi va oxiriga qo'yiladi, ular o'chirilmaydi. Dars sanalari jadval bo'yicha ketma-ket qo'yiladi. Oldindagi vazifalarning muddati eng yaqin yarmi 29-dekabr, qolgani 10-yanvar (23:59) bo'ladi. O'quvchilarga e'lon chiqadi. Amal bir marta bajariladi.",
+      },
+    ],
+    cta: { label: "Darslarga o'tish", href: "/mentor/lessons" },
+  },
+  {
     id: "student-gifts-premium-2026-12-17",
     date: "2026-12-17",
     audience: "student",

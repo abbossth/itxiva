@@ -15,6 +15,7 @@ import { matchPlan, planFor } from "@/lib/curriculum";
 /** Imtihon oldidan topshirish muddati: 2026-yil 28-dekabr, 23:59 (Toshkent) */
 export const EXAM_PREP_DUE = new Date("2026-12-28T23:59:00+05:00");
 const DUE_LABEL = "28-dekabr, 23:59";
+export const EXAM_PREP_TITLE = "Imtihonga tayyorgarlik: barcha vazifa va testlar ochiq 📚";
 
 export function reviewHomework(title: string): string {
   return [
@@ -104,7 +105,8 @@ export async function applyExamPrep(actorId: string, opts: { dryRun?: boolean; a
       continue;
     }
     const open = Boolean(l.homework?.isEnabled);
-    const sameDue = l.homework?.dueAt && new Date(l.homework.dueAt).getTime() === EXAM_PREP_DUE.getTime();
+    // Muddat imtihon kunidan keyin (masalan, keyin 29-dekabr / 10-yanvarga surilgan) — qaytarib qisqartirilmaydi
+    const sameDue = l.homework?.dueAt && new Date(l.homework.dueAt).getTime() >= EXAM_PREP_DUE.getTime();
     if (open && sameDue) continue;
     if (!open) opened++;
     if (!sameDue) moved++;
@@ -121,7 +123,7 @@ export async function applyExamPrep(actorId: string, opts: { dryRun?: boolean; a
 
   if (opts.announce !== false && groups.length) {
     const a = await Announcement.create({
-      title: "Imtihonga tayyorgarlik: barcha vazifa va testlar ochiq 📚",
+      title: EXAM_PREP_TITLE,
       body: [
         "Hurmatli o'quvchilar! Imtihonga yaxshi tayyorlanishingiz uchun barcha darslarning uyga vazifalari va testlari ochildi.",
         `Barcha uyga vazifalarni topshirish muddati — ${DUE_LABEL}. Ilgari topshirmagan vazifalaringizni ham shu kungacha topshirishingiz mumkin.`,
