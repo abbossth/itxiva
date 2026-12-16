@@ -22,6 +22,7 @@ import { gifOf, isGif, isPremiumSticker } from "@/lib/chat/media-catalog";
 import { isPremium } from "@/lib/premium";
 import { popularMedia } from "@/lib/chat/core";
 import { topTitles, type UserTitle } from "@/lib/titles";
+import { forgetPrivacy, hidesOnline, isChatAllow, refusing, type ChatAllow } from "@/lib/chat/privacy";
 
 type Result<T> = { success: true; data: T } | { success: false; error: string };
 const fail = (error: string): { success: false; error: string } => ({ success: false, error });
@@ -255,6 +256,10 @@ export async function openDirectChatAction(userId: string): Promise<Result<{ roo
     if (!(await User.exists({ _id: userId }))) return fail("Foydalanuvchi topilmadi");
     if (await User.exists({ _id: userId, chatBlocked: oid(v.userId) })) return fail("Bu foydalanuvchi sizdan xabar qabul qilmaydi");
     const key = dmKeyOf(v.userId, userId);
+    // Yangi suhbat: o'quvchining «kim yoza oladi» sozlamasi (avval boshlangan suhbat ochilaveradi)
+    if (!(await ChatRoom.exists({ dmKey: key })) && (await refusing([userId], v, "dm")).has(userId)) {
+      return fail("Bu o'quvchi shaxsiy xabarlarni cheklagan");
+    }
     const room = await ChatRoom.findOneAndUpdate(
       { dmKey: key },
       { $setOnInsert: { kind: "dm", dmKey: key, members: [oid(v.userId), oid(userId)] } },
@@ -290,8 +295,11 @@ export async function createChatGroupAction(name: string, memberIds: string[]): 
     if ((await ChatRoom.countDocuments({ kind: "custom", ownerId: oid(v.userId) })) >= MAX_OWNED_GROUPS) {
       return fail(`Ko'pi bilan ${MAX_OWNED_GROUPS} ta guruh yarata olasiz`);
     }
-    const members = [v.userId, ...(await existingUserIds(memberIds)).filter((id) => id !== v.userId)].slice(0, MAX_CUSTOM_MEMBERS);
-    if (members.length < 2) return fail("Kamida bitta a'zo qo'shing");
+    const picked = (await existingUserIds(memberIds)).filter((id) => id !== v.userId);
+    // Sizni bloklagan yoki «kim qo'sha oladi» sozlamasi ruxsat bermaganlar qo'shilmaydi
+    const refused = await refusing(picked, v, "add");
+    const members = [v.userId, ...picked.filter((id) => !refused.has(id))].slice(0, MAX_CUSTOM_MEMBERS);
+    if (members.length < 2) return fail(refused.size ? "Tanlangan odam(lar)ni guruhga qo'shib bo'lmaydi (sozlamasi ruxsat bermaydi)" : "Kamida bitta a'zo qo'shing");
     const room = await ChatRoom.create({ kind: "custom", name: title, ownerId: v.userId, members: members.map(oid) });
     await ChatMessage.create({ roomId: room._id, senderId: v.userId, senderName: v.fullName, senderRole: v.role, text: `"${title}" guruhini yaratdi 👋` });
     await ChatRoom.updateOne({ _id: room._id }, { $set: { lastMessageAt: new Date(), lastMessage: { text: "guruh yaratildi", senderName: v.fullName.split(" ")[0] } } });
@@ -324,8 +332,8 @@ export async function addChatMembersAction(roomId: string, userIds: string[]): P
     if (!room) return fail("Faqat guruh egasi a'zo qo'sha oladi");
     const current = new Set(room.members.map(String));
     const candidates = (await existingUserIds(userIds)).filter((id) => !current.has(id));
-    // Sizni bloklagan odamni guruhga qo'shib bo'lmaydi
-    const blockers = new Set((await User.find({ _id: { $in: candidates.map(oid) }, chatBlocked: oid(v.userId) }).select("_id").lean()).map((u) => String(u._id)));
+    // Sizni bloklagan yoki «kim qo'sha oladi» sozlamasi ruxsat bermagan odamni guruhga qo'shib bo'lmaydi
+    const blockers = await refusing(candidates, v, "add");
     const add = candidates.filter((id) => !blockers.has(id));
     if (add.length === 0) return fail(blockers.size ? "Tanlangan odam(lar)ni qo'shib bo'lmaydi" : "Yangi a'zo tanlanmadi");
     if (current.size + add.length > MAX_CUSTOM_MEMBERS) return fail(`Guruhda ko'pi bilan ${MAX_CUSTOM_MEMBERS} kishi bo'ladi`);
@@ -535,7 +543,36 @@ export async function toggleChatReactionAction(messageId: string, emoji: string)
   }
 }
 
-export type ChatSettings = { premium: boolean; hideReads: boolean };
+export interface ChatSettings {
+  premium: boolean;
+  /** Premium: guruhlarda o'qiganini yashirish */
+  hideReads: boolean;
+  /** Premium: onlayn holatini yashirish */
+  hideOnline: boolean;
+  /** Premium: «yozmoqda»ni yashirish */
+  hideTyping: boolean;
+  /** Kim yangi shaxsiy suhbat boshlay oladi */
+  dmFrom: ChatAllow;
+  /** Kim chat guruhiga qo'sha oladi */
+  addFrom: ChatAllow;
+  /** Bloklanganlar */
+  blocked: { id: string; name: string }[];
+}
+
+async function settingsOf(v: ChatViewer): Promise<ChatSettings | null> {
+  const u = await User.findById(v.userId).select("chatHideReads chatHideOnline chatHideTyping chatDmFrom chatAddFrom chatBlocked premiumUntil").lean();
+  if (!u) return null;
+  const blocked = (u.chatBlocked ?? []).length ? await User.find({ _id: { $in: u.chatBlocked } }).select("fullName").sort({ fullName: 1 }).lean() : [];
+  return {
+    premium: v.role === "mentor" || isPremium(u.premiumUntil),
+    hideReads: Boolean(u.chatHideReads),
+    hideOnline: Boolean(u.chatHideOnline),
+    hideTyping: Boolean(u.chatHideTyping),
+    dmFrom: isChatAllow(u.chatDmFrom) ? u.chatDmFrom : "all",
+    addFrom: isChatAllow(u.chatAddFrom) ? u.chatAddFrom : "all",
+    blocked: blocked.map((b) => ({ id: String(b._id), name: b.fullName })),
+  };
+}
 
 /** Chat sozlamalari (o'ziniki) */
 export async function getChatSettingsAction(): Promise<Result<ChatSettings>> {
@@ -543,24 +580,50 @@ export async function getChatSettingsAction(): Promise<Result<ChatSettings>> {
     const v = await viewer();
     if (!v) return fail("Tizimga kiring");
     await connectToDatabase();
-    const u = await User.findById(v.userId).select("chatHideReads premiumUntil").lean();
-    if (!u) return fail("Tizimga kiring");
-    return { success: true, data: { premium: v.role === "mentor" || isPremium(u.premiumUntil), hideReads: Boolean(u.chatHideReads) } };
+    const s = await settingsOf(v);
+    return s ? { success: true, data: s } : fail("Tizimga kiring");
   } catch (err) {
     return errorOf(err, "Sozlamalarni olib bo'lmadi");
   }
 }
 
-/** Premium: guruhlarda o'qiganini yashirish (o'chirish — hammaga mumkin) */
-export async function setChatHideReadsAction(on: boolean): Promise<Result<ChatSettings>> {
+const PREMIUM_KEYS = { hideReads: "chatHideReads", hideOnline: "chatHideOnline", hideTyping: "chatHideTyping" } as const;
+
+/**
+ * Sozlamalarni o'zgartirish. Yashirish sozlamalarini yoqish — faqat Premium (o'chirish — hammaga mumkin);
+ * kim yoza oladi / qo'sha oladi — hammaga. Hech biri ustozga ta'sir qilmaydi.
+ */
+export async function setChatSettingsAction(patch: Partial<Pick<ChatSettings, "hideReads" | "hideOnline" | "hideTyping" | "dmFrom" | "addFrom">>): Promise<Result<ChatSettings>> {
   try {
     const v = await viewer();
     if (!v) return fail("Tizimga kiring");
-    if (typeof on !== "boolean") return fail("Noto'g'ri qiymat");
-    const premium = await hasPremium(v);
-    if (on && !premium) return fail("Bu sozlama — IT Xiva Premium uchun");
-    await User.updateOne({ _id: oid(v.userId) }, { $set: { chatHideReads: on } });
-    return { success: true, data: { premium, hideReads: on } };
+    if (!patch || typeof patch !== "object") return fail("Noto'g'ri qiymat");
+    const rate = checkRateLimit(`chat_settings_${v.userId}`, 30, 60_000);
+    if (!rate.allowed) return fail("Juda tez");
+    await connectToDatabase();
+    const $set: Record<string, unknown> = {};
+    let premium: boolean | null = null;
+    for (const [key, field] of Object.entries(PREMIUM_KEYS) as [keyof typeof PREMIUM_KEYS, string][]) {
+      const val = patch[key];
+      if (val === undefined) continue;
+      if (typeof val !== "boolean") return fail("Noto'g'ri qiymat");
+      if (val) {
+        premium ??= await hasPremium(v);
+        if (!premium) return fail("Bu sozlama — IT Xiva Premium uchun");
+      }
+      $set[field] = val;
+    }
+    for (const [key, field] of [["dmFrom", "chatDmFrom"], ["addFrom", "chatAddFrom"]] as const) {
+      const val = patch[key];
+      if (val === undefined) continue;
+      if (!isChatAllow(val)) return fail("Noto'g'ri qiymat");
+      $set[field] = val;
+    }
+    if (Object.keys($set).length === 0) return fail("Hech narsa o'zgarmadi");
+    await User.updateOne({ _id: oid(v.userId) }, { $set });
+    forgetPrivacy(v.userId);
+    const s = await settingsOf(v);
+    return s ? { success: true, data: s } : fail("Tizimga kiring");
   } catch (err) {
     return errorOf(err, "Sozlamani saqlab bo'lmadi");
   }
@@ -810,8 +873,11 @@ export async function getRoomPeopleAction(roomId: string): Promise<Result<{ peop
       filter = { lastActiveAt: { $gt: since } };
       onlyOnline = true;
     }
-    const users = await User.find(filter).select("fullName role lastActiveAt").sort({ lastActiveAt: -1 }).limit(onlyOnline ? 100 : 200).lean();
+    const found = await User.find(filter).select("fullName role lastActiveAt premiumUntil chatHideOnline").sort({ lastActiveAt: -1 }).limit(onlyOnline ? 100 : 200).lean();
     const now = Date.now();
+    // Onlaynligini yashirgan Premium egalari: o'quvchilarga «oxirgi marta faol» ko'rinmaydi, umumiy chat ro'yxatida chiqmaydi (ustozga — ko'rinadi)
+    const hide = (u: (typeof found)[number]) => v.role !== "mentor" && hidesOnline(u, now);
+    const users = found.filter((u) => !(onlyOnline && hide(u))).map((u) => (hide(u) ? { ...u, lastActiveAt: null } : u));
     const titles = await topTitles();
     // Unvonlilar (Millioner, Boy, XP lideri) ro'yxat boshida
     const rank = (t: UserTitle | null) => (t?.coin ? 4 - t.coin : 0) * 2 + (t?.xp ? 1 : 0);

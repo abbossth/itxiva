@@ -194,18 +194,74 @@ describe("chat: javob, reaksiya, stiker", () => {
     const names = async (roomId: string, kind: "group" | "dm") => (await core.roomReaders(roomId, String(ali._id), kind)).map((r) => r.name);
 
     as(vali);
-    expect(await chat.setChatHideReadsAction(true)).toMatchObject({ success: false });
-    expect(await chat.getChatSettingsAction()).toEqual({ success: true, data: { premium: false, hideReads: false } });
+    expect(await chat.setChatSettingsAction({ hideReads: true })).toMatchObject({ success: false });
+    expect(await chat.getChatSettingsAction()).toEqual({
+      success: true,
+      data: { premium: false, hideReads: false, hideOnline: false, hideTyping: false, dmFrom: "all", addFrom: "all", blocked: [] },
+    });
     expect(await names(group.id, "group")).toEqual(["Vali Karimov"]);
 
     await User.updateOne({ _id: vali._id }, { $set: { premiumUntil: new Date(Date.now() + 86_400_000) } });
-    expect(await chat.setChatHideReadsAction(true)).toEqual({ success: true, data: { premium: true, hideReads: true } });
+    expect(await chat.setChatSettingsAction({ hideReads: true })).toMatchObject({ success: true, data: { premium: true, hideReads: true } });
     expect(await names(group.id, "group")).toEqual([]);
+    // Ustozga ta'sir qilmaydi
+    expect((await core.roomReaders(group.id, String(ali._id), "group", "mentor")).map((r) => r.name)).toEqual(["Vali Karimov"]);
     expect(await names(dm.data.roomId, "dm")).toEqual(["Vali Karimov"]);
 
     await User.updateOne({ _id: vali._id }, { $set: { premiumUntil: new Date(Date.now() - 1000) } });
     expect(await names(group.id, "group")).toEqual(["Vali Karimov"]);
-    expect(await chat.setChatHideReadsAction(false)).toEqual({ success: true, data: { premium: false, hideReads: false } });
+    expect(await chat.setChatSettingsAction({ hideReads: false })).toMatchObject({ success: true, data: { premium: false, hideReads: false } });
+  });
+
+  it("Premium: onlayn va «yozmoqda» o'quvchilardan yashiriladi, ustozga ko'rinadi", async () => {
+    const { ali, vali, mentor, v } = await seed();
+    const group = (await core.listRooms(v(ali))).find((r) => r.kind === "group");
+    if (!group) throw new Error("guruh chati yo'q");
+    await User.updateOne({ _id: vali._id }, { $set: { premiumUntil: new Date(Date.now() + 86_400_000), lastActiveAt: new Date() } });
+    as(vali);
+    expect(await chat.setChatSettingsAction({ hideOnline: true, hideTyping: true })).toMatchObject({ success: true, data: { hideOnline: true, hideTyping: true } });
+    await core.setTyping(group.id, v(vali), true);
+    expect(await core.typingIn(group.id, String(ali._id), "student")).toEqual([]);
+    expect(await core.typingIn(group.id, String(mentor._id), "mentor")).toEqual(["Vali"]);
+
+    const people = async () => {
+      const r = await chat.getRoomPeopleAction(group.id);
+      if (!r.success) throw new Error(r.error);
+      return r.data.people.find((p) => p.id === String(vali._id));
+    };
+    as(ali);
+    expect(await people()).toMatchObject({ online: false, lastActiveAt: null });
+    as(mentor);
+    expect(await people()).toMatchObject({ online: true });
+  });
+
+  it("kim shaxsiy yoza oladi / guruhga qo'sha oladi: hamma, guruhdoshlar, hech kim; ustoz — har doim", async () => {
+    const { ali, vali, guli, mentor } = await seed();
+    as(vali);
+    expect(await chat.setChatSettingsAction({ dmFrom: "group", addFrom: "none" })).toMatchObject({ success: true, data: { dmFrom: "group", addFrom: "none" } });
+    expect(await chat.setChatSettingsAction({ dmFrom: "kimdir" as never })).toMatchObject({ success: false });
+
+    as(guli); // boshqa guruh
+    expect(await chat.openDirectChatAction(String(vali._id))).toMatchObject({ success: false });
+    as(ali); // guruhdosh
+    expect(await chat.openDirectChatAction(String(vali._id))).toMatchObject({ success: true });
+    expect(await chat.createChatGroupAction("Do'stlar", [String(vali._id)])).toMatchObject({ success: false });
+    const g = await chat.createChatGroupAction("Do'stlar", [String(vali._id), String(guli._id)]);
+    if (!g.success) throw new Error(g.error);
+    const room = await ChatRoom.findById(g.data.roomId).lean();
+    expect(room!.members.map(String).sort()).toEqual([String(ali._id), String(guli._id)].sort());
+
+    as(mentor);
+    expect(await chat.openDirectChatAction(String(vali._id))).toMatchObject({ success: true });
+    const mg = await chat.createChatGroupAction("Ustoz guruhi", [String(vali._id)]);
+    expect(mg.success).toBe(true);
+
+    as(vali);
+    expect(await chat.setChatSettingsAction({ dmFrom: "none" })).toMatchObject({ success: true });
+    as(guli);
+    expect(await chat.openDirectChatAction(String(vali._id))).toMatchObject({ success: false });
+    as(ali); // boshlangan suhbat ochilaveradi
+    expect(await chat.openDirectChatAction(String(vali._id))).toMatchObject({ success: true });
   });
 
   it("kim reaksiya qilgani ism bilan ko'rinadi; xabarni ko'rmaydigan odamga — yo'q", async () => {

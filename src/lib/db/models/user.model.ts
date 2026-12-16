@@ -31,6 +31,14 @@ export interface IUserData {
   chatBlocked?: (string | mongoose.Types.ObjectId)[];
   /** Premium: guruh chatlarida o'qiganini boshqalar ko'rmaydi (✓✓ va «kim o'qidi»da chiqmaydi; Premium tugasa — yana ko'rinadi) */
   chatHideReads?: boolean;
+  /** Premium: onlayn holati va «oxirgi marta faol» boshqa o'quvchilarga ko'rinmaydi (ustozga ko'rinadi) */
+  chatHideOnline?: boolean;
+  /** Premium: «yozmoqda…» boshqa o'quvchilarga ko'rinmaydi (ustozga ko'rinadi) */
+  chatHideTyping?: boolean;
+  /** Kim yangi shaxsiy suhbat boshlay oladi: hamma / faqat guruhdoshlar / hech kim (ustoz — har doim) */
+  chatDmFrom?: "all" | "group" | "none";
+  /** Kim chat guruhiga qo'sha oladi: hamma / faqat guruhdoshlar / hech kim (ustoz — har doim) */
+  chatAddFrom?: "all" | "group" | "none";
   /** Mukofot tabrigi ko'rsatilgan oxirgi coin/XP yozuvi vaqti; null — hali boshlanmagan */
   rewardsSeenAt?: Date | null;
   /** Tajriba: hech qachon sarflanmaydi; daraja va reyting shu bo'yicha (gamifikatsiya) */
@@ -145,6 +153,10 @@ const UserSchema = new Schema<IUser>(
     premiumStyle: { type: new Schema({ font: String, badge: String, bubble: String, color: String, effect: String, aura: String, v: Number }, { _id: false }), default: null },
     chatBlocked: { type: [{ type: Schema.Types.ObjectId, ref: "User" }], default: [] },
     chatHideReads: { type: Boolean, default: false },
+    chatHideOnline: { type: Boolean, default: false },
+    chatHideTyping: { type: Boolean, default: false },
+    chatDmFrom: { type: String, enum: ["all", "group", "none"], default: "all" },
+    chatAddFrom: { type: String, enum: ["all", "group", "none"], default: "all" },
     rewardsSeenAt: { type: Date, default: null },
     xp: { type: Number, default: 0, min: 0 },
     level: { type: Number, default: 1, min: 1 },

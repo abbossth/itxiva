@@ -77,7 +77,7 @@ import { ChatGif } from "./chat-gif";
 import { NewsPost } from "./news-post";
 import { PremiumName } from "@/components/premium/premium-name";
 import { TitleTags, titleRing, titleRow } from "@/components/premium/title-tag";
-import { OnlineDot, RoomAvatar, RoomTitle, chatDayLabel, readDraft, sameChatDay, saveDraft, uploadRoomAvatar, useNow } from "./chat-ui";
+import { CHAT_FONT_CLASS, OnlineDot, RoomAvatar, RoomTitle, chatDayLabel, readDraft, sameChatDay, saveDraft, uploadRoomAvatar, useChatPrefs, useNow } from "./chat-ui";
 import { DeleteChatModal, ForwardModal, RoomMenu, RoomPeopleModal, presenceLine, roomMenuItems, type RoomPresenceInfo } from "./room-extras";
 import { Initials, PeoplePicker } from "./people-picker";
 
@@ -258,6 +258,7 @@ export function RoomView({
   const [typing, setTypingList] = useState<string[]>([]);
   // Yozilgan, lekin yuborilmagan matn (qoralama) suhbatga qaytganda tiklanadi
   const [text, setText] = useState(() => (room.watching ? "" : readDraft(room.id)));
+  const prefs = useChatPrefs();
   const [sending, setSending] = useState(false);
   /** Tahrirlash boshlanganda qoralama shu yerda kutadi, tugagach qaytadi */
   const [draftBeforeEdit, setDraftBeforeEdit] = useState("");
@@ -1249,7 +1250,8 @@ export function RoomView({
                         return;
                       }
                     }
-                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    // Sozlamada: Enter — yuborish (Shift+Enter — yangi qator) yoki Enter — yangi qator (Ctrl/⌘+Enter — yuborish)
+                    if (e.key === "Enter" && !e.nativeEvent.isComposing && (prefs.enterSends ? !e.shiftKey : e.ctrlKey || e.metaKey)) {
                       e.preventDefault();
                       void send();
                     }
@@ -1535,6 +1537,7 @@ const Bubble = memo(function Bubble({
   onAction: (a: Action) => void;
 }) {
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prefs = useChatPrefs();
   const cancelPress = () => {
     if (press.current) clearTimeout(press.current);
   };
@@ -1554,7 +1557,7 @@ const Bubble = memo(function Bubble({
     onTouchMove: cancelPress,
     // Ikki marta bosish — ❤️ (Instagram kabi)
     onDoubleClick: (e: React.MouseEvent) => {
-      if (m.deleted) return;
+      if (m.deleted || !prefs.doubleTapHeart) return;
       e.preventDefault();
       window.getSelection()?.removeAllRanges();
       onAction({ t: "react", m, emoji: "❤️" });
@@ -1612,7 +1615,8 @@ const Bubble = memo(function Bubble({
         <div
           {...handlers}
           className={cn(
-            "relative min-w-0 max-w-full select-text text-sm [overflow-wrap:anywhere]",
+            "relative min-w-0 max-w-full select-text [overflow-wrap:anywhere]",
+            CHAT_FONT_CLASS[prefs.fontSize],
             bare
               ? "px-1"
               : cn(

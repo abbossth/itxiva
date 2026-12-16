@@ -7,10 +7,11 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
-import { createChatGroupAction, getChatSettingsAction, markChatRoomReadAction, setChatHideReadsAction, openDirectChatAction, setChatRoomMuteAction, setChatRoomPinAction, type ChatPerson } from "@/actions/chat.actions";
+import { createChatGroupAction, getChatSettingsAction, markChatRoomReadAction, setChatBlockAction, setChatSettingsAction, type ChatSettings, openDirectChatAction, setChatRoomMuteAction, setChatRoomPinAction, type ChatPerson } from "@/actions/chat.actions";
 import type { ChatRoomItem } from "@/lib/chat/core";
 import { PeoplePicker } from "./people-picker";
-import { OnlineDot, RoomAvatar, RoomTitle, chatListTime, isOnlineNow, readDraft, useNow } from "./chat-ui";
+import { OnlineDot, RoomAvatar, RoomTitle, chatListTime, isOnlineNow, readDraft, setChatPrefs, useChatPrefs, useNow, type ChatFontSize } from "./chat-ui";
+import type { ChatAllow } from "@/lib/chat/privacy";
 import { ContextMenu, DeleteChatModal, type MenuItem } from "./room-extras";
 import { RoomView, getJson } from "./room-view";
 import { enablePush } from "@/lib/push-client";
@@ -446,8 +447,8 @@ export function ChatApp({
       <Modal isOpen={dialog === "dm"} onClose={() => setDialog(null)} title="Yangi xabar" maxWidth="md">
         <PeoplePicker onPick={(p) => void openDm(p)} />
       </Modal>
-      <Modal isOpen={dialog === "settings"} onClose={() => setDialog(null)} title="Chat sozlamalari" maxWidth="sm">
-        {dialog === "settings" && <ChatSettingsPanel />}
+      <Modal isOpen={dialog === "settings"} onClose={() => setDialog(null)} title="Chat sozlamalari" maxWidth="md">
+        {dialog === "settings" && <ChatSettingsPanel role={role} />}
       </Modal>
       <Modal isOpen={dialog === "group"} onClose={() => setDialog(null)} title="Guruh yaratish" maxWidth="md">
         <CreateGroup
@@ -464,59 +465,177 @@ export function ChatApp({
   );
 }
 
-/** Chat sozlamalari: Premium — guruhlarda o'qiganini yashirish */
-function ChatSettingsPanel() {
+type SettingsPatch = Parameters<typeof setChatSettingsAction>[0];
+
+function Switch({ on, disabled, label, onToggle }: { on: boolean; disabled?: boolean; label: string; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onToggle}
+      className={cn(
+        "relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        on ? "bg-teal-500" : "bg-slate-300 dark:bg-slate-600"
+      )}
+    >
+      <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", on ? "left-[22px]" : "left-0.5")} />
+    </button>
+  );
+}
+
+function Segmented<T extends string>({ value, options, disabled, label, onChange }: { value: T; options: { id: T; label: string }[]; disabled?: boolean; label: string; onChange: (v: T) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex rounded-xl bg-slate-100 p-0.5 dark:bg-slate-800">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role="radio"
+          aria-checked={value === o.id}
+          disabled={disabled}
+          onClick={() => value !== o.id && onChange(o.id)}
+          className={cn(
+            "min-h-[34px] flex-1 cursor-pointer rounded-[10px] px-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed",
+            value === o.id ? "bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Row({ title, hint, children }: { title: React.ReactNode; hint?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-3 py-2.5">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-slate-900 dark:text-white">{title}</p>
+        {hint && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{hint}</p>}
+      </div>
+      <div className="mt-0.5">{children}</div>
+    </div>
+  );
+}
+
+const Section = ({ title, extra, children }: { title: string; extra?: React.ReactNode; children: React.ReactNode }) => (
+  <section>
+    <h3 className="mb-1 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+      {title} {extra}
+    </h3>
+    <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 px-3 dark:divide-slate-800 dark:border-slate-700">{children}</div>
+  </section>
+);
+
+const ALLOW_OPTIONS: { id: ChatAllow; label: string }[] = [
+  { id: "all", label: "Hamma" },
+  { id: "group", label: "Guruhdoshlar" },
+  { id: "none", label: "Hech kim" },
+];
+
+/** Chat sozlamalari: maxfiylik (Premium), kim yoza / qo'sha oladi, bloklanganlar va shu qurilma sozlamalari */
+function ChatSettingsPanel({ role }: { role: "mentor" | "student" }) {
   const { toast } = useToast();
-  const [s, setS] = useState<{ premium: boolean; hideReads: boolean } | null>(null);
+  const prefs = useChatPrefs();
+  const [s, setS] = useState<ChatSettings | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     void getChatSettingsAction().then((r) => (r.success ? setS(r.data) : toast.error(r.error)));
   }, [toast]);
-  const toggle = async () => {
-    if (!s) return;
+  const save = async (patch: SettingsPatch) => {
     setBusy(true);
-    const r = await setChatHideReadsAction(!s.hideReads);
+    const r = await setChatSettingsAction(patch);
     setBusy(false);
     if (!r.success) return toast.error(r.error);
     setS(r.data);
-    toast.success(r.data.hideReads ? "Guruhlarda o'qiganingiz endi ko'rinmaydi" : "Guruhlarda o'qiganingiz yana ko'rinadi");
+  };
+  const unblock = async (id: string) => {
+    setBusy(true);
+    const r = await setChatBlockAction(id, false);
+    setBusy(false);
+    if (!r.success) return toast.error(r.error);
+    setS((x) => (x ? { ...x, blocked: x.blocked.filter((b) => b.id !== id) } : x));
+    toast.success("Blokdan chiqarildi");
   };
   if (!s) return <p className="py-4 text-sm text-slate-500">Yuklanmoqda…</p>;
-  const locked = !s.premium && !s.hideReads;
+  const student = role === "student";
+  const hide = (key: "hideReads" | "hideOnline" | "hideTyping", title: string, hint: string) => (
+    <Row title={title} hint={hint}>
+      <Switch on={s[key]} label={title} disabled={busy || (!s.premium && !s[key])} onToggle={() => void save({ [key]: !s[key] })} />
+    </Row>
+  );
   return (
-    <div className="space-y-3">
-      <div className="flex items-start gap-3 rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white">
-            O&apos;qiganimni yashirish
-            <span className="rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Premium</span>
-          </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Guruh chatlarida xabarni o&apos;qisangiz ham boshqalarga o&apos;qilmagandek ko&apos;rinadi: ✓✓ belgisida va «Kim o&apos;qidi» ro&apos;yxatida chiqmaysiz. Shaxsiy suhbatlarda o&apos;qilgani ko&apos;rinib turadi.
-          </p>
-          {!s.premium && s.hideReads && <p className="mt-1 text-xs font-semibold text-amber-600">Premium muddati tugagan: sozlama hozir ishlamayapti.</p>}
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={s.hideReads}
-          aria-label="O'qiganimni yashirish"
-          disabled={busy || locked}
-          onClick={() => void toggle()}
-          className={cn(
-            "relative mt-0.5 h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-            s.hideReads ? "bg-teal-500" : "bg-slate-300 dark:bg-slate-600"
-          )}
-        >
-          <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", s.hideReads ? "left-[22px]" : "left-0.5")} />
-        </button>
-      </div>
+    <div className="space-y-4">
+      <Section
+        title="Maxfiylik"
+        extra={<span className="rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-1.5 py-0.5 text-[9px] font-bold text-white">Premium</span>}
+      >
+        {hide("hideReads", "O'qiganimni yashirish", "Guruh chatlarida ✓✓ va «Kim o'qidi»da chiqmaysiz. Shaxsiy suhbatlarda ko'rinadi.")}
+        {hide("hideOnline", "Onlayn ekanimni yashirish", "«Onlayn» va «oxirgi marta faol» boshqalarga ko'rinmaydi.")}
+        {hide("hideTyping", "«Yozmoqda…»ni yashirish", "Yozayotganingiz boshqalarga ko'rinmaydi.")}
+      </Section>
+      {student && <p className="-mt-2 px-1 text-[11px] text-slate-500 dark:text-slate-400">🛡️ Bu sozlamalar ustozlarga ta&apos;sir qilmaydi: ustozlar hammasini ko&apos;radi.</p>}
       {!s.premium && (
-        <a href="/premium" className="flex items-center justify-between rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-2 text-xs font-bold text-white">
-          <span>Bu sozlama IT Xiva Premium egalari uchun</span>
+        <a href="/premium" className="-mt-1 flex items-center justify-between rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-2 text-xs font-bold text-white">
+          <span>Maxfiylik sozlamalari — IT Xiva Premium egalari uchun</span>
           <span>Premium →</span>
         </a>
       )}
+
+      {student && (
+        <Section title="Kim bilan">
+          <div className="space-y-1.5 py-2.5">
+            <p className="text-sm font-semibold text-slate-900 dark:text-white">Kim menga shaxsiy yoza oladi</p>
+            <Segmented label="Kim shaxsiy yoza oladi" value={s.dmFrom} options={ALLOW_OPTIONS} disabled={busy} onChange={(v) => void save({ dmFrom: v })} />
+            <p className="text-xs text-slate-500 dark:text-slate-400">Yangi suhbatlar uchun. Boshlangan suhbatlar davom etadi, ustozlar har doim yoza oladi.</p>
+          </div>
+          <div className="space-y-1.5 py-2.5">
+            <p className="text-sm font-semibold text-slate-900 dark:text-white">Kim meni guruhga qo&apos;sha oladi</p>
+            <Segmented label="Kim guruhga qo'sha oladi" value={s.addFrom} options={ALLOW_OPTIONS} disabled={busy} onChange={(v) => void save({ addFrom: v })} />
+            <p className="text-xs text-slate-500 dark:text-slate-400">Ustozlar har doim qo&apos;sha oladi.</p>
+          </div>
+        </Section>
+      )}
+
+      <Section title="Shu qurilmada">
+        <Row title="Enter bilan yuborish" hint={prefs.enterSends ? "Shift+Enter — yangi qator" : "Enter — yangi qator, Ctrl/⌘+Enter — yuborish"}>
+          <Switch on={prefs.enterSends} label="Enter bilan yuborish" onToggle={() => setChatPrefs({ enterSends: !prefs.enterSends })} />
+        </Row>
+        <Row title="Ikki marta bosib ❤️" hint="Xabarni ikki marta bossangiz ❤️ qo'yiladi">
+          <Switch on={prefs.doubleTapHeart} label="Ikki marta bosib yurakcha" onToggle={() => setChatPrefs({ doubleTapHeart: !prefs.doubleTapHeart })} />
+        </Row>
+        <div className="space-y-1.5 py-2.5">
+          <p className="text-sm font-semibold text-slate-900 dark:text-white">Xabar matni o&apos;lchami</p>
+          <Segmented<ChatFontSize>
+            label="Matn o'lchami"
+            value={prefs.fontSize}
+            options={[
+              { id: "sm", label: "Kichik" },
+              { id: "md", label: "O'rta" },
+              { id: "lg", label: "Katta" },
+            ]}
+            onChange={(v) => setChatPrefs({ fontSize: v })}
+          />
+        </div>
+      </Section>
+
+      <Section title={`Bloklanganlar (${s.blocked.length})`}>
+        {s.blocked.length === 0 ? (
+          <p className="py-2.5 text-xs text-slate-500 dark:text-slate-400">Hech kim bloklanmagan. Bloklash — shaxsiy suhbat sozlamalarida.</p>
+        ) : (
+          s.blocked.map((b) => (
+            <div key={b.id} className="flex items-center gap-3 py-2">
+              <span className="min-w-0 flex-1 truncate text-sm">{b.name}</span>
+              <button type="button" disabled={busy} onClick={() => void unblock(b.id)} className="cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-50 dark:text-teal-300 dark:hover:bg-teal-500/10">
+                Blokdan chiqarish
+              </button>
+            </div>
+          ))
+        )}
+      </Section>
     </div>
   );
 }

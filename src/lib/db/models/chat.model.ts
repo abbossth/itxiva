@@ -174,12 +174,15 @@ export interface IChatTyping {
   userId: mongoose.Types.ObjectId;
   name: string;
   at: Date;
+  /** Premium «yozmoqda»ni yashirgan: faqat ustozlarga ko'rinadi */
+  hidden?: boolean;
 }
 const ChatTypingSchema = new Schema<IChatTyping>({
   roomId: { type: Schema.Types.ObjectId, required: true },
   userId: { type: Schema.Types.ObjectId, required: true },
   name: { type: String, required: true },
   at: { type: Date, required: true },
+  hidden: { type: Boolean, default: false },
 });
 ChatTypingSchema.index({ roomId: 1, userId: 1 }, { unique: true });
 // Eski yozuvlarni baza o'zi tozalaydi (so'rovda baribir oxirgi soniyalar olinadi)

@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { User } from "@/lib/db/models/user.model";
 import { ChatRead, type IChatRoom } from "@/lib/db/models/chat.model";
+import { hidesOnline } from "./privacy";
 
 // Onlayn holat: foydalanuvchi sayt ochiq turganda (chat paneli har ~20 s, ochiq suhbat har ~2,5 s so'raydi)
 // `lastActiveAt` yangilanadi. Yozuv bazaga 45 soniyada ko'pi bilan bir marta tushadi.
@@ -40,7 +41,7 @@ export type RoomPresence = { peerLastActive: string | null; online: number; tota
 const cache = new Map<string, { at: number; data: RoomPresence }>();
 const CACHE_MS = 15_000;
 
-export async function roomPresence(room: Pick<IChatRoom, "_id" | "kind" | "members" | "groupId">, viewerId: string): Promise<RoomPresence> {
+export async function roomPresence(room: Pick<IChatRoom, "_id" | "kind" | "members" | "groupId">, viewerId: string, viewerRole?: string): Promise<RoomPresence> {
   // Shaxsiy xabarda natija ko'ruvchiga bog'liq (suhbatdosh — ikkinchisi)
   const key = room.kind === "dm" ? `${room._id}:${viewerId}` : String(room._id);
   const hit = cache.get(key);
@@ -49,8 +50,9 @@ export async function roomPresence(room: Pick<IChatRoom, "_id" | "kind" | "membe
   let data: RoomPresence;
   if (room.kind === "dm") {
     const peer = room.members.map(String).find((m) => m !== viewerId);
-    const u = peer ? await User.findById(peer).select("lastActiveAt").lean() : null;
-    data = { peerLastActive: iso(u?.lastActiveAt), online: 0, total: 2 };
+    const u = peer ? await User.findById(peer).select("lastActiveAt role premiumUntil chatHideOnline").lean() : null;
+    // Onlaynligini yashirgan Premium egasi — faqat ustozga ko'rinadi
+    data = { peerLastActive: u && (viewerRole === "mentor" || !hidesOnline(u)) ? iso(u.lastActiveAt) : null, online: 0, total: 2 };
   } else if (room.kind === "custom") {
     const ids = room.members.map(oid);
     const online = await User.countDocuments({ _id: { $in: ids }, lastActiveAt: { $gt: since } });

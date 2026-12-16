@@ -10,6 +10,7 @@ import { User } from "@/lib/db/models/user.model";
 import { groupShortName } from "@/lib/group-name";
 import { newsCard, syncNewsToChat, type NewsCard } from "./news-feed";
 import { topTitles, type UserTitle } from "@/lib/titles";
+import { hidesOnline, hidesTyping } from "./privacy";
 
 // Chat qoidalari (server, "use server" emas):
 // - Umumiy chat: hamma o'qiydi va yozadi.
@@ -199,7 +200,7 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
   const groups = await Group.find({ _id: { $in: groupIds } }).select("name shortName grade").lean();
   const groupName = new Map(groups.map((g) => [String(g._id), groupShortName(g)]));
   const peopleIds = [...new Set(rooms.filter((r) => r.kind === "dm").flatMap((r) => r.members.map(String)))];
-  const people = await User.find({ _id: { $in: peopleIds } }).select("fullName role groupId premiumUntil premiumStyle character level lastActiveAt").lean();
+  const people = await User.find({ _id: { $in: peopleIds } }).select("fullName role groupId premiumUntil premiumStyle character level lastActiveAt chatHideOnline").lean();
   const personName = new Map(people.map((p) => [String(p._id), p.fullName]));
   const personOf = new Map(people.map((p) => [String(p._id), p]));
   const nowMs = Date.now();
@@ -214,7 +215,8 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
       role: p.role === "mentor" ? "mentor" : "student",
       style: isPremium(p.premiumUntil, nowMs) ? nameStyleOf(cleanStyle(p.premiumStyle)) : null,
       look: p.role === "student" ? gameLook(cleanLook(raw, p.character?.owned ?? [], lvl, p.character?.power ?? 0, raw?.color), lvl) : null,
-      lastActiveAt: p.lastActiveAt ? new Date(p.lastActiveAt).toISOString() : null,
+      // Onlaynligini yashirgan Premium egasi — o'quvchilarga ko'rinmaydi (ustozga ko'rinadi)
+      lastActiveAt: p.lastActiveAt && (v.role === "mentor" || !hidesOnline(p, nowMs)) ? new Date(p.lastActiveAt).toISOString() : null,
       title: titles.get(String(p._id)) ?? null,
     };
   };
@@ -760,8 +762,11 @@ export interface ChatReader {
 export const hidesReads = (u: { role?: string; chatHideReads?: boolean; premiumUntil?: Date | string | null }, now = Date.now()) =>
   Boolean(u.chatHideReads) && (u.role === "mentor" || isPremium(u.premiumUntil, now));
 
-/** Suhbatdagi o'qilgan joylar (✓✓ va "kim o'qidi" uchun). Guruhlarda o'qiganini yashirgan Premium egalari chiqmaydi (shaxsiy suhbatda — chiqadi) */
-export async function roomReaders(roomId: Id, exceptUserId: string, kind?: IChatRoom["kind"]): Promise<ChatReader[]> {
+/**
+ * Suhbatdagi o'qilgan joylar (✓✓ va "kim o'qidi" uchun). Guruhlarda o'qiganini yashirgan Premium egalari chiqmaydi
+ * (shaxsiy suhbatda — chiqadi; ustoz esa hammasini ko'radi)
+ */
+export async function roomReaders(roomId: Id, exceptUserId: string, kind?: IChatRoom["kind"], viewerRole?: string): Promise<ChatReader[]> {
   const reads = await ChatRead.find({ roomId: oid(roomId), userId: { $ne: oid(exceptUserId) } })
     .select("userId lastReadId")
     .sort({ lastReadId: -1 })
@@ -769,7 +774,7 @@ export async function roomReaders(roomId: Id, exceptUserId: string, kind?: IChat
     .lean();
   const users = await User.find({ _id: { $in: reads.map((r) => r.userId) } }).select("fullName role chatHideReads premiumUntil").lean();
   const now = Date.now();
-  const name = new Map(users.filter((u) => kind === "dm" || !hidesReads(u, now)).map((u) => [String(u._id), u.fullName]));
+  const name = new Map(users.filter((u) => kind === "dm" || viewerRole === "mentor" || !hidesReads(u, now)).map((u) => [String(u._id), u.fullName]));
   return reads.filter((r) => name.has(String(r.userId))).map((r) => ({ userId: String(r.userId), name: name.get(String(r.userId))!, lastReadId: String(r.lastReadId) }));
 }
 
@@ -785,14 +790,16 @@ export async function setTyping(roomId: Id, v: ChatViewer, on: boolean) {
   }
   await ChatTyping.updateOne(
     { roomId: oid(roomId), userId: oid(v.userId) },
-    { $set: { at: new Date(), name: v.fullName.split(" ")[0] || v.fullName } },
+    { $set: { at: new Date(), name: v.fullName.split(" ")[0] || v.fullName, hidden: await hidesTyping(v.userId) } },
     { upsert: true }
   );
 }
 
-/** Hozir yozayotganlar (o'zidan tashqari) */
-export async function typingIn(roomId: Id, exceptUserId: string): Promise<string[]> {
-  const list = await ChatTyping.find({ roomId: oid(roomId), userId: { $ne: oid(exceptUserId) }, at: { $gt: new Date(Date.now() - TYPING_FRESH_MS) } })
+/** Hozir yozayotganlar (o'zidan tashqari). «Yozmoqda»ni yashirgan Premium egalari faqat ustozga ko'rinadi */
+export async function typingIn(roomId: Id, exceptUserId: string, viewerRole?: string): Promise<string[]> {
+  const filter: Record<string, unknown> = { roomId: oid(roomId), userId: { $ne: oid(exceptUserId) }, at: { $gt: new Date(Date.now() - TYPING_FRESH_MS) } };
+  if (viewerRole !== "mentor") filter.hidden = { $ne: true };
+  const list = await ChatTyping.find(filter)
     .select("name")
     .limit(5)
     .lean();

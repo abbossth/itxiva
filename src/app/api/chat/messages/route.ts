@@ -35,14 +35,14 @@ export async function GET(req: NextRequest) {
     const messages = await loadMessages(room._id, { after: p.get("after"), before: p.get("before"), limit: 30, minId });
     const sinceRaw = Number(p.get("since"));
     const changed = Number.isFinite(sinceRaw) && sinceRaw > 0 ? await loadChanged(room._id, new Date(sinceRaw), minId) : [];
-    const presence = p.get("before") ? null : await roomPresence(room, user.userId);
+    const presence = p.get("before") ? null : await roomPresence(room, user.userId, user.role);
     const last = messages[messages.length - 1];
     if (!p.get("before") && canWrite(room, v)) {
       if (last) await markRead(room._id, user.userId, last.id);
       await markSeen(room._id, user.userId);
     }
     // O'qiganlar: ✓✓ va "kim o'qidi" (umumiy chatda ham — faqat ism va qayergacha o'qigani)
-    const [readers, typing] = p.get("before") ? [[], []] : await Promise.all([roomReaders(room._id, user.userId, room.kind), typingIn(room._id, user.userId)]);
+    const [readers, typing] = p.get("before") ? [[], []] : await Promise.all([roomReaders(room._id, user.userId, room.kind, user.role), typingIn(room._id, user.userId, user.role)]);
     let mutedUntil: string | null = null;
     if (user.role === "student") {
       const me = await User.findById(user.userId).select("chatMutedUntil").lean();

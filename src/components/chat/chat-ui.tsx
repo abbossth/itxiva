@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Globe, Users, UsersRound } from "lucide-react";
 import type { ChatRoomItem } from "@/lib/chat/core";
 import { CharacterSvg } from "@/components/character/character-svg";
@@ -175,3 +175,68 @@ export function saveDraft(roomId: string, text: string) {
     // xotira to'la yoki yopiq — qoralama shunchaki saqlanmaydi
   }
 }
+
+// ---- Shu qurilmadagi chat sozlamalari (brauzerda saqlanadi): Enter bilan yuborish, matn o'lchami, ikki bosishda ❤️ ----
+export type ChatFontSize = "sm" | "md" | "lg";
+export interface ChatPrefs {
+  /** Enter — yuborish (o'chirilsa: Enter — yangi qator, Ctrl/⌘+Enter — yuborish) */
+  enterSends: boolean;
+  fontSize: ChatFontSize;
+  /** Xabarni ikki marta bosish — ❤️ */
+  doubleTapHeart: boolean;
+}
+const PREFS_KEY = "itxiva:chat-prefs";
+const DEFAULT_PREFS: ChatPrefs = { enterSends: true, fontSize: "md", doubleTapHeart: true };
+const prefsListeners = new Set<() => void>();
+let prefsCache: { raw: string | null; value: ChatPrefs } | null = null;
+
+function readPrefs(): ChatPrefs {
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(PREFS_KEY);
+  } catch {
+    raw = null;
+  }
+  if (prefsCache && prefsCache.raw === raw) return prefsCache.value;
+  let value = DEFAULT_PREFS;
+  try {
+    const p = raw ? (JSON.parse(raw) as Partial<ChatPrefs>) : {};
+    value = {
+      enterSends: typeof p.enterSends === "boolean" ? p.enterSends : DEFAULT_PREFS.enterSends,
+      fontSize: p.fontSize === "sm" || p.fontSize === "lg" ? p.fontSize : "md",
+      doubleTapHeart: typeof p.doubleTapHeart === "boolean" ? p.doubleTapHeart : DEFAULT_PREFS.doubleTapHeart,
+    };
+  } catch {
+    value = DEFAULT_PREFS;
+  }
+  prefsCache = { raw, value };
+  return value;
+}
+
+export function setChatPrefs(patch: Partial<ChatPrefs>) {
+  try {
+    window.localStorage.setItem(PREFS_KEY, JSON.stringify({ ...readPrefs(), ...patch }));
+  } catch {
+    // xotira yopiq — sozlama shu safar saqlanmaydi
+  }
+  prefsListeners.forEach((l) => l());
+}
+
+export function useChatPrefs(): ChatPrefs {
+  return useSyncExternalStore(
+    (cb) => {
+      prefsListeners.add(cb);
+      const onStorage = (e: StorageEvent) => e.key === PREFS_KEY && cb();
+      window.addEventListener("storage", onStorage);
+      return () => {
+        prefsListeners.delete(cb);
+        window.removeEventListener("storage", onStorage);
+      };
+    },
+    readPrefs,
+    () => DEFAULT_PREFS
+  );
+}
+
+/** Xabar matni o'lchami (pufakchadagi matn) */
+export const CHAT_FONT_CLASS: Record<ChatFontSize, string> = { sm: "text-[13px]", md: "text-sm", lg: "text-base" };

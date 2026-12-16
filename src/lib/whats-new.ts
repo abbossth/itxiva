@@ -29,6 +29,43 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-chat-settings-2026-12-16",
+    date: "2026-12-16",
+    audience: "student",
+    badge: "Yangi",
+    title: "Chat sozlamalari kengaydi ⚙️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚙️",
+        title: "Chatni o'zingizga moslang",
+        text: "Chat sarlavhasidagi ⚙️ tugma orqali: kim sizga shaxsiy yoza olishi va kim sizni guruhga qo'sha olishini tanlang (hamma, guruhdoshlar yoki hech kim), bloklanganlarni boshqaring, Enter bilan yuborish, ikki marta bosib ❤️ va xabar matni o'lchamini sozlang.",
+      },
+      {
+        art: "emoji",
+        emoji: "🙈",
+        title: "Premium: to'liq maxfiylik",
+        text: "Premium egalari o'qiganini (guruhlarda), onlayn ekanini va «yozmoqda…»ni yashira oladi. Ustozlar baribir hammasini ko'radi.",
+      },
+    ],
+    cta: { label: "Chatni ochish", href: "/chat" },
+  },
+  {
+    id: "mentor-chat-settings-2026-12-16",
+    date: "2026-12-16",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "Chat sozlamalari: o'quvchilar maxfiyligini o'zi boshqaradi ⚙️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🛡️",
+        title: "Ustozga ta'sir qilmaydi",
+        text: "O'quvchi kim unga shaxsiy yoza olishi va kim uni guruhga qo'sha olishini tanlaydi. Premium egalari o'qiganini, onlaynligini va «yozmoqda»ni yashira oladi. Ustozlar har doim yoza oladi, guruhga qo'sha oladi va o'qigani, onlaynligi, «yozmoqda»ni ko'radi.",
+      },
+    ],
+  },
+  {
     id: "student-titles-rich-xp-2026-12-16",
     date: "2026-12-16",
     audience: "student",
