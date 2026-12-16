@@ -29,6 +29,37 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-gifts-2026-12-16",
+    date: "2026-12-16",
+    audience: "student",
+    badge: "Yangi",
+    title: "Do'stlaringizga coin evaziga sovg'a yuboring 🎁",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎁",
+        title: "Profilda — «Sovg'a yuborish»",
+        text: "O'quvchining ismini bosib profilini oching va «Sovg'a yuborish»ni tanlang: 🌹 Atirgul (15 coin) dan 👑 Toj (1000 coin) gacha 10 xil sovg'a bor. Qisqa tilak ham yozish mumkin, uni faqat oluvchi ko'radi. Olingan sovg'alar profilda ko'rinadi. Coin sizning balansingizdan yechiladi, kuniga ko'pi bilan 20 ta sovg'a yuborish mumkin.",
+      },
+    ],
+    cta: { label: "Reytingdan do'stingizni toping", href: "/leaderboard" },
+  },
+  {
+    id: "mentor-gifts-2026-12-16",
+    date: "2026-12-16",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "O'quvchilar bir-biriga sovg'a yubora oladi 🎁",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎁",
+        title: "Coin evaziga sovg'alar",
+        text: "O'quvchi profil sahifasidan boshqa o'quvchiga yoki ustozga sovg'a yuboradi (15–1000 coin). Coin faqat yuboruvchidan yechiladi, oluvchiga coin o'tmaydi, reyting (jami coin) o'zgarmaydi. Kuniga 20 tadan ko'p yuborib bo'lmaydi. Tilaklarni oluvchi va ustozlar ko'radi.",
+      },
+    ],
+  },
+  {
     id: "student-public-profile-2026-12-16",
     date: "2026-12-16",
     audience: "student",

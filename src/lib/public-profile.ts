@@ -14,6 +14,8 @@ import { getDownloadPresignedUrl } from "@/lib/storage/r2";
 import { titleOf, type UserTitle } from "@/lib/titles";
 import { hidesOnline } from "@/lib/chat/privacy";
 import { isOnline } from "@/lib/chat/presence";
+import { Gift } from "@/lib/db/models/gift.model";
+import { giftOf } from "@/lib/gifts";
 
 // Ommaviy profil: o'quvchilar bir-birining profilini ko'radi — faqat kerakli ma'lumotlar (login, coin, baholar,
 // davomat va shaxsiy ma'lumotlar ko'rinmaydi). Onlaynlikni yashirgan Premium egasi — faqat ustozga ko'rinadi.
@@ -35,6 +37,10 @@ export interface PublicProfile {
   online: boolean;
   lastActiveAt: string | null;
   isMe: boolean;
+  /** Olingan sovg'alar: turi bo'yicha soni (ko'pidan) va oxirgilari (tilak — faqat egasiga va ustozga) */
+  gifts: { total: number; counts: { id: string; emoji: string; title: string; n: number }[]; recent: { from: string; fromId: string; emoji: string; title: string; message: string | null; at: string }[] };
+  /** Ko'ruvchi o'quvchi bo'lsa — uning coin balansi (sovg'a yuborish uchun) */
+  viewerBalance: number | null;
 }
 
 const TIER_RANK: Record<BadgeTier, number> = { bronze: 1, silver: 2, gold: 3 };
@@ -59,6 +65,26 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
     const prev = best.get(b.badge as BadgeId);
     if (!prev || TIER_RANK[b.tier] > TIER_RANK[prev]) best.set(b.badge as BadgeId, b.tier);
   }
+  const [giftCounts, recentGifts, viewerUser] = await Promise.all([
+    Gift.aggregate<{ _id: string; n: number }>([{ $match: { toId: u._id } }, { $group: { _id: "$gift", n: { $sum: 1 } } }]),
+    Gift.find({ toId: u._id }).sort({ createdAt: -1 }).limit(8).lean(),
+    viewer.role === "student" ? User.findById(viewer.userId).select("spendableBalance").lean() : null,
+  ]);
+  const senders = new Map(
+    (await User.find({ _id: { $in: recentGifts.map((g) => g.fromId) } }).select("fullName").lean()).map((s) => [String(s._id), s.fullName])
+  );
+  const seesMessages = viewer.role === "mentor" || viewer.userId === String(u._id);
+  const counts = giftCounts
+    .map((c) => ({ def: giftOf(c._id), n: c.n }))
+    .filter((c): c is { def: NonNullable<ReturnType<typeof giftOf>>; n: number } => Boolean(c.def))
+    .sort((a, b) => b.def.price - a.def.price)
+    .map((c) => ({ id: c.def.id, emoji: c.def.emoji, title: c.def.title, n: c.n }));
+  const recent = recentGifts.flatMap((g) => {
+    const def = giftOf(g.gift);
+    if (!def) return [];
+    return [{ from: senders.get(String(g.fromId)) ?? "—", fromId: String(g.fromId), emoji: def.emoji, title: def.title, message: seesMessages && g.message ? g.message : null, at: new Date(g.createdAt).toISOString() }];
+  });
+
   const now = Date.now();
   const showOnline = viewer.role === "mentor" || viewer.userId === String(u._id) || !hidesOnline(u, now);
   const lvl = Math.max(1, u.level ?? 1);
@@ -80,5 +106,7 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
     online: showOnline && isOnline(u.lastActiveAt, now),
     lastActiveAt: showOnline && u.lastActiveAt ? new Date(u.lastActiveAt).toISOString() : null,
     isMe: viewer.userId === String(u._id),
+    gifts: { total: counts.reduce((n, c) => n + c.n, 0), counts, recent },
+    viewerBalance: viewerUser ? viewerUser.spendableBalance ?? 0 : null,
   };
 }
