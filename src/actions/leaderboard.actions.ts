@@ -6,6 +6,7 @@ import { User, IUser } from "@/lib/db/models/user.model";
 import { Group } from "@/lib/db/models/group.model";
 import { CoinLedger } from "@/lib/db/models/coin-ledger.model";
 import { groupShortName } from "@/lib/group-name";
+import { topTitles, type UserTitle } from "@/lib/titles";
 import { requireAuth } from "@/lib/auth/guards";
 import { formatShortName, isFresh } from "@/lib/utils";
 import { getAppSettings } from "@/lib/settings";
@@ -28,6 +29,8 @@ export interface LeaderboardEntry {
   levelName?: string;
   /** Faqat o'quvchining o'zi uchun: hozirgi (sarflanadigan) balansi — reytingdagi "jami yig'ilgan"dan farqi tushunarli bo'lsin */
   balance?: number;
+  /** Faxriy unvon: Millioner / Boy (coin balansi top-3), XP lideri */
+  title?: UserTitle;
 }
 
 export interface LeaderboardData {
@@ -141,6 +144,7 @@ export async function getLeaderboardAction({
   // Compute ranks with tie handling
   let currentRank = 1;
   const entries: LeaderboardEntry[] = [];
+  const titles = await topTitles();
 
   for (let i = 0; i < students.length; i++) {
     const student = students[i];
@@ -172,6 +176,7 @@ export async function getLeaderboardAction({
       isCurrentUser,
       ...(level ? { level: level.level, levelName: level.name } : {}),
       ...(isCurrentUser ? { balance: student.spendableBalance ?? 0 } : {}),
+      ...(titles.has(student._id.toString()) ? { title: titles.get(student._id.toString()) } : {}),
     });
   }
 

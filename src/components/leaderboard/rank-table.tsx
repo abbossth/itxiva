@@ -3,6 +3,7 @@ import { LeaderboardEntry } from "@/actions/leaderboard.actions";
 import { RankDelta } from "@/components/leaderboard/rank-delta";
 import { NameAvatar } from "@/components/leaderboard/name-avatar";
 import { LevelBadge } from "@/components/gamification/level-badge";
+import { TitleTags } from "@/components/premium/title-tag";
 import { cn, formatNumberUz } from "@/lib/utils";
 
 interface RankTableProps {
@@ -71,6 +72,7 @@ export function RankTable({ entries, unit = "coin" }: RankTableProps) {
                   <span className="shrink-0 rounded-full bg-teal-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Siz</span>
                 )}
                 {entry.isCurrentUser && <RankDelta rank={entry.rank} />}
+                <TitleTags title={entry.title} />
                 {entry.level !== undefined && (
                   <span
                     className="inline-flex shrink-0 items-center gap-1 rounded-md bg-violet-500/10 py-0.5 pl-0.5 pr-1.5 font-mono text-[10px] font-bold text-violet-700 dark:text-violet-300"

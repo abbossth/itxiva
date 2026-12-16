@@ -9,6 +9,7 @@ import { Group } from "@/lib/db/models/group.model";
 import { User } from "@/lib/db/models/user.model";
 import { groupShortName } from "@/lib/group-name";
 import { newsCard, syncNewsToChat, type NewsCard } from "./news-feed";
+import { topTitles, type UserTitle } from "@/lib/titles";
 
 // Chat qoidalari (server, "use server" emas):
 // - Umumiy chat: hamma o'qiydi va yozadi.
@@ -120,7 +121,7 @@ export interface ChatRoomItem {
   /** Rasmini o'zgartira oladimi (guruh egasi/admini; o'quv guruhi va umumiy chat — ustoz) */
   canEditAvatar: boolean;
   /** Shaxsiy xabarda suhbatdosh: Premium ism uslubi va personaji (ro'yxat va sarlavhada) */
-  peer: { id: string; role: "mentor" | "student"; style: NameStyle | null; look: GameLook | null; lastActiveAt: string | null } | null;
+  peer: { id: string; role: "mentor" | "student"; style: NameStyle | null; look: GameLook | null; lastActiveAt: string | null; title?: UserTitle | null } | null;
 }
 
 /** O'zgartirish huquqi: custom — egasi/admini yoki ustoz; o'quv guruhi va umumiy — faqat ustoz */
@@ -202,6 +203,7 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
   const personName = new Map(people.map((p) => [String(p._id), p.fullName]));
   const personOf = new Map(people.map((p) => [String(p._id), p]));
   const nowMs = Date.now();
+  const titles = await topTitles();
   const peerOf = (id: string | undefined): ChatRoomItem["peer"] => {
     const p = id ? personOf.get(id) : undefined;
     if (!p) return null;
@@ -213,6 +215,7 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
       style: isPremium(p.premiumUntil, nowMs) ? nameStyleOf(cleanStyle(p.premiumStyle)) : null,
       look: p.role === "student" ? gameLook(cleanLook(raw, p.character?.owned ?? [], lvl, p.character?.power ?? 0, raw?.color), lvl) : null,
       lastActiveAt: p.lastActiveAt ? new Date(p.lastActiveAt).toISOString() : null,
+      title: titles.get(String(p._id)) ?? null,
     };
   };
   const muted = new Set<string>();
@@ -297,6 +300,8 @@ export interface ChatMessageItem {
   gif: string | null;
   /** Yuboruvchi Premium bo'lsa — ism shrifti, belgi, xabar rangi */
   senderStyle: PremiumStyle | null;
+  /** Faxriy unvon (Millioner, Boy, XP lideri) */
+  senderTitle?: UserTitle | null;
   /** Personajli GIF uchun yuboruvchining personaji */
   senderLook: GameLook | null;
   /** Platforma yangiligi posti (rasm + matn karta) */
@@ -531,6 +536,7 @@ export async function withSenders(items: ChatMessageItem[]): Promise<ChatMessage
   if (ids.length === 0) return items;
   const users = await User.find({ _id: { $in: ids.map(oid) } }).select("premiumUntil premiumStyle character level").lean();
   const byId = new Map(users.map((u) => [String(u._id), u]));
+  const titles = await topTitles();
   const now = Date.now();
   return items.map((m) => {
     const u = byId.get(m.senderId);
@@ -538,7 +544,8 @@ export async function withSenders(items: ChatMessageItem[]): Promise<ChatMessage
     const style = isPremium(u.premiumUntil, now) ? cleanStyle(u.premiumStyle) : null;
     const wantsLook = m.gif ? gifOf(m.gif)?.kind === "char" : false;
     const look = wantsLook ? gameLook((u.character?.look ?? null) as Partial<GameLook> | null, u.level ?? 1) : null;
-    return style || look ? { ...m, senderStyle: style, senderLook: look } : m;
+    const title = titles.get(m.senderId) ?? null;
+    return style || look || title ? { ...m, senderStyle: style, senderLook: look, senderTitle: title } : m;
   });
 }
 

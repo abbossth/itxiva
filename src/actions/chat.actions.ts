@@ -21,6 +21,7 @@ import { isSticker } from "@/lib/chat/stickers";
 import { gifOf, isGif, isPremiumSticker } from "@/lib/chat/media-catalog";
 import { isPremium } from "@/lib/premium";
 import { popularMedia } from "@/lib/chat/core";
+import { topTitles, type UserTitle } from "@/lib/titles";
 
 type Result<T> = { success: true; data: T } | { success: false; error: string };
 const fail = (error: string): { success: false; error: string } => ({ success: false, error });
@@ -407,6 +408,7 @@ export interface ChatMember {
   role: "mentor" | "student";
   owner: boolean;
   admin: boolean;
+  title?: UserTitle | null;
 }
 
 export interface ChatGroupInfo {
@@ -428,6 +430,7 @@ export async function getChatMembersAction(roomId: string): Promise<Result<ChatG
     const room = await ChatRoom.findById(roomId).lean();
     if (!room || !canRead(room, v) || (room.kind !== "custom" && room.kind !== "dm")) return fail("Guruh topilmadi");
     const users = await User.find({ _id: { $in: room.members } }).select("fullName role").sort({ fullName: 1 }).lean();
+    const titles = await topTitles();
     return {
       success: true,
       data: {
@@ -437,6 +440,7 @@ export async function getChatMembersAction(roomId: string): Promise<Result<ChatG
           role: u.role,
           owner: String(room.ownerId) === String(u._id),
           admin: room.kind === "custom" && isGroupAdmin(room, String(u._id)),
+          title: titles.get(String(u._id)) ?? null,
         })),
         name: room.name ?? "",
         onlyAdmins: Boolean(room.onlyAdmins),
@@ -785,6 +789,7 @@ export interface ChatPresencePerson {
   role: "mentor" | "student";
   lastActiveAt: string | null;
   online: boolean;
+  title?: UserTitle | null;
 }
 
 /** Suhbat a'zolari va ularning onlayn holati (umumiy chatda — faqat hozir onlayn bo'lganlar) */
@@ -807,9 +812,12 @@ export async function getRoomPeopleAction(roomId: string): Promise<Result<{ peop
     }
     const users = await User.find(filter).select("fullName role lastActiveAt").sort({ lastActiveAt: -1 }).limit(onlyOnline ? 100 : 200).lean();
     const now = Date.now();
+    const titles = await topTitles();
+    // Unvonlilar (Millioner, Boy, XP lideri) ro'yxat boshida
+    const rank = (t: UserTitle | null) => (t?.coin ? 4 - t.coin : 0) * 2 + (t?.xp ? 1 : 0);
     const people = users
-      .map((u) => ({ id: String(u._id), name: u.fullName, role: u.role, lastActiveAt: u.lastActiveAt ? new Date(u.lastActiveAt).toISOString() : null, online: isOnline(u.lastActiveAt, now) }))
-      .sort((a, b) => Number(b.online) - Number(a.online) || (b.lastActiveAt ?? "").localeCompare(a.lastActiveAt ?? "") || a.name.localeCompare(b.name));
+      .map((u) => ({ id: String(u._id), name: u.fullName, role: u.role, lastActiveAt: u.lastActiveAt ? new Date(u.lastActiveAt).toISOString() : null, online: isOnline(u.lastActiveAt, now), title: titles.get(String(u._id)) ?? null }))
+      .sort((a, b) => rank(b.title) - rank(a.title) || Number(b.online) - Number(a.online) || (b.lastActiveAt ?? "").localeCompare(a.lastActiveAt ?? "") || a.name.localeCompare(b.name));
     const total = onlyOnline ? await User.estimatedDocumentCount() : people.length;
     return { success: true, data: { people, total, online: people.filter((p) => p.online).length, onlyOnline } };
   } catch (err) {

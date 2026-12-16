@@ -5,6 +5,7 @@ import { Globe, Users, UsersRound } from "lucide-react";
 import type { ChatRoomItem } from "@/lib/chat/core";
 import { CharacterSvg } from "@/components/character/character-svg";
 import { PremiumName } from "@/components/premium/premium-name";
+import { TitleTags } from "@/components/premium/title-tag";
 import { Initials } from "./people-picker";
 import { cn } from "@/lib/utils";
 
@@ -117,8 +118,14 @@ export function useNow(stepMs = 30_000): number {
 
 /** Suhbat nomi: shaxsiy xabarda Premium o'quvchining shrifti va galochkasi */
 export function RoomTitle({ room, className }: { room: Pick<ChatRoomItem, "kind" | "title" | "peer">; className?: string }) {
-  if (room.kind === "dm" && room.peer?.style) return <PremiumName name={room.title} style={room.peer.style} className={className} />;
-  return <span className={cn("truncate", className)}>{room.title}</span>;
+  const name = room.kind === "dm" && room.peer?.style ? <PremiumName name={room.title} style={room.peer.style} className={className} /> : <span className={cn("truncate", className)}>{room.title}</span>;
+  if (room.kind !== "dm" || !room.peer?.title) return name;
+  return (
+    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+      {name}
+      <TitleTags title={room.peer.title} compact />
+    </span>
+  );
 }
 
 /** Rasmni kvadrat qilib (markazdan) 256 px WEBP ga kichraytiradi — guruh rasmi uchun */

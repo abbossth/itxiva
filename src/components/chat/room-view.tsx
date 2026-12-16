@@ -76,6 +76,7 @@ import { AnimatedEmoji, AnimatedSticker } from "./animated-sticker";
 import { ChatGif } from "./chat-gif";
 import { NewsPost } from "./news-post";
 import { PremiumName } from "@/components/premium/premium-name";
+import { TitleTags, titleRing, titleRow } from "@/components/premium/title-tag";
 import { OnlineDot, RoomAvatar, RoomTitle, chatDayLabel, readDraft, sameChatDay, saveDraft, uploadRoomAvatar, useNow } from "./chat-ui";
 import { DeleteChatModal, ForwardModal, RoomMenu, RoomPeopleModal, presenceLine, roomMenuItems, type RoomPresenceInfo } from "./room-extras";
 import { Initials, PeoplePicker } from "./people-picker";
@@ -1627,6 +1628,7 @@ const Bubble = memo(function Bubble({
             <p className={cn("mb-0.5 text-xs font-bold", m.image && "px-2 pt-1", m.senderRole === "mentor" ? "text-amber-600" : "text-teal-700 dark:text-teal-300")}>
               <PremiumName name={m.senderName} style={pstyle} className={bubble ? "[&_.premium-name]:!text-white [&_.premium-name]:![background-image:none]" : undefined} />
               {m.senderRole === "mentor" && " · Ustoz"}
+              <TitleTags title={m.senderTitle} className="ml-1.5 -translate-y-px" />
             </p>
           )}
           {m.forwardedFrom && !m.deleted && (
@@ -2380,12 +2382,17 @@ function RoomInfo({
             <p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">{data.members.length} a&apos;zo</p>
             <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
               {data.members.map((u) => (
-                <li key={u.id} className="flex items-center gap-3 py-2">
-                  <Initials name={u.name} mentor={u.role === "mentor"} size="sm" />
+                <li key={u.id} className={cn("-mx-2 flex items-center gap-3 rounded-xl px-2 py-2", titleRow(u.title))}>
+                  <span className={cn("shrink-0", titleRing(u.title))}>
+                    <Initials name={u.name} mentor={u.role === "mentor"} size="sm" />
+                  </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm">
-                      {u.name}
-                      {u.id === me && " (siz)"}
+                    <span className="flex min-w-0 items-center gap-1.5 text-sm">
+                      <span className="truncate">
+                        {u.name}
+                        {u.id === me && " (siz)"}
+                      </span>
+                      <TitleTags title={u.title} />
                     </span>
                     {(u.owner || u.admin) && (
                       <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold", u.owner ? "text-amber-600" : "text-teal-600")}>

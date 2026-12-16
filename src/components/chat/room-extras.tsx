@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/toast";
 import { clearChatForMeAction, deleteChatGroupAction, deleteDirectChatAction, forwardChatMessageAction, getRoomPeopleAction, leaveChatGroupAction, type ChatPresencePerson } from "@/actions/chat.actions";
 import type { ChatMessageItem, ChatRoomItem } from "@/lib/chat/core";
 import { Initials } from "./people-picker";
+import { TitleTags, titleRing, titleRow } from "@/components/premium/title-tag";
 import { RoomAvatar, RoomTitle, presenceText, useNow } from "./chat-ui";
 
 // Suhbat sarlavhasidagi qo'shimchalar: «⋮» menyu, a'zolar va ularning onlayn holati, suhbatni o'chirish oynasi.
@@ -250,16 +251,19 @@ export function RoomPeopleModal({ room, me, onClose }: { room: ChatRoomItem; me:
                 const text = presenceText(p.lastActiveAt, now);
                 const online = text === "onlayn";
                 return (
-                  <li key={p.id} className="flex items-center gap-3 py-2.5">
-                    <span className="relative shrink-0">
+                  <li key={p.id} className={cn("-mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5", titleRow(p.title))}>
+                    <span className={cn("relative shrink-0", titleRing(p.title))}>
                       <Initials name={p.name} mentor={p.role === "mentor"} size="sm" />
                       {online && <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
-                        {p.name}
-                        {p.id === me && <span className="font-normal text-slate-400"> (siz)</span>}
-                        {p.role === "mentor" && <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Ustoz</span>}
+                      <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-slate-100">
+                        <span className="truncate">
+                          {p.name}
+                          {p.id === me && <span className="font-normal text-slate-400"> (siz)</span>}
+                        </span>
+                        {p.role === "mentor" && <span className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Ustoz</span>}
+                        <TitleTags title={p.title} />
                       </span>
                       <span className={cn("block truncate text-xs", online ? "font-semibold text-emerald-600 dark:text-emerald-400" : "text-slate-500")}>{text}</span>
                     </span>

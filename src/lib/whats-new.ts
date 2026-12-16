@@ -29,6 +29,37 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-titles-rich-xp-2026-12-16",
+    date: "2026-12-16",
+    audience: "student",
+    badge: "Yangi",
+    title: "Millioner, Boy va XP lideri unvonlari 💎",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "💎",
+        title: "Eng boylar va eng tajribali — ism yonida",
+        text: "Coin balansi eng ko'p o'quvchining ismi yonida «💎 Millioner», 2- va 3-o'rindagilarda «💰 Boy», eng ko'p XP to'plaganida esa «⚡ XP lideri» yozuvi chiqadi. Ular chatda, a'zolar ro'yxatida (u yerda boshida, rangli halqa bilan) va reytingda ko'rinadi. Unvon balansga qarab har daqiqada yangilanadi.",
+      },
+    ],
+    cta: { label: "Reytingni ko'rish", href: "/leaderboard" },
+  },
+  {
+    id: "mentor-titles-rich-xp-2026-12-16",
+    date: "2026-12-16",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "O'quvchilarga faxriy unvonlar: Millioner, Boy, XP lideri 💎",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "💎",
+        title: "Unvonlar avtomatik beriladi",
+        text: "Coin balansi bo'yicha 1-o'rin «Millioner», 2–3-o'rinlar «Boy», eng ko'p XP «XP lideri» bo'ladi. Unvonlar chatda, a'zolar ro'yxatida va reytingda ko'rinadi. Reytingdan yashirilgan o'quvchilar va ustozlar hisobga olinmaydi.",
+      },
+    ],
+  },
+  {
     id: "mentor-exam-prep-open-all-2026-12-16",
     date: "2026-12-16",
     audience: "mentor",
