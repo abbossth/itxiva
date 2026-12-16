@@ -14,6 +14,7 @@ import { OnlineDot, RoomAvatar, RoomTitle, chatListTime, isOnlineNow, readDraft,
 import type { ChatAllow } from "@/lib/chat/privacy";
 import { ContextMenu, DeleteChatModal, type MenuItem } from "./room-extras";
 import { StoriesBar } from "./stories";
+import { REFRESH_EVENT } from "@/lib/refresh-event";
 import { RoomView, getJson } from "./room-view";
 import { enablePush } from "@/lib/push-client";
 
@@ -105,9 +106,13 @@ export function ChatApp({
   useEffect(() => {
     const first = setTimeout(() => void loadRooms(), 0);
     const id = setInterval(() => document.visibilityState === "visible" && void loadRooms(), ROOMS_POLL_MS);
+    // Ilovada tepadan tortib yangilanganda
+    const pulled = () => void loadRooms();
+    window.addEventListener(REFRESH_EVENT, pulled);
     return () => {
       clearTimeout(first);
       clearInterval(id);
+      window.removeEventListener(REFRESH_EVENT, pulled);
     };
   }, [loadRooms]);
 
@@ -258,7 +263,7 @@ export function ChatApp({
               </IconButton>
             </div>
           </div>
-          <StoriesBar compact={compact} />
+          <StoriesBar />
           <label className="flex h-10 items-center gap-2 rounded-full bg-slate-100 px-3.5 transition-shadow focus-within:ring-2 focus-within:ring-teal-500/40 dark:bg-slate-800">
             <Search className="h-4 w-4 shrink-0 text-slate-400" />
             <input

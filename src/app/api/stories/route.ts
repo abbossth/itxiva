@@ -26,7 +26,7 @@ import { getDownloadPresignedUrl, getUploadPresignedUrl, uploadBuffer } from "@/
 // Rasm: POST multipart (kind, file, caption, audience, allow, hide) — brauzerda siqilgan, server tekshirib omborga yozadi.
 // Tezkor yo'l (sayt shuni ishlatadi): rasm ham, video ham (storis — 20 s, instant — 10 s gacha) server xotirasidan o'tmaydi —
 // POST JSON {action:"sign"} imzolangan havola beradi, brauzer to'g'ridan-to'g'ri omborga yuklaydi, {action:"create"} yozuv yaratadi.
-// GET ?s=<id> — ko'rishga ruxsat bo'lsa, vaqtinchalik havolaga yo'naltiriladi. Fayllar stories/ ostida, kunlik cron o'chiradi.
+// GET ?s=<id> — ko'rishga ruxsat bo'lsa, vaqtinchalik havolaga yo'naltiriladi (sayt tasmadagi to'g'ridan-to'g'ri havolani ishlatadi). Fayllar stories/ ostida, kunlik cron o'chiradi.
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "no-store" };
 const IMAGE_MAX_BYTES = 4 * 1024 * 1024;
@@ -156,14 +156,18 @@ export async function GET(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("s");
   if (!id || !mongoose.isValidObjectId(id)) return err("Topilmadi", 404);
   await connectToDatabase();
-  const s = await Story.findOne({ _id: id, expiresAt: { $gt: new Date() } }).select("key kind userId views audience groupId allowIds hideIds").lean();
+  // Faqat shu ko'ruvchining ko'rish yozuvi olinadi (butun ro'yxat emas)
+  const s = await Story.findOne({ _id: id, expiresAt: { $gt: new Date() } })
+    .select({ key: 1, kind: 1, userId: 1, audience: 1, groupId: 1, allowIds: 1, hideIds: 1, views: { $elemMatch: { userId: new mongoose.Types.ObjectId(user.userId) } } })
+    .lean();
   const following = s?.audience === "followers" && String(s.userId) !== user.userId && user.role !== "mentor" ? new Set((await Follow.exists({ followerId: user.userId, followeeId: s.userId })) ? [String(s.userId)] : []) : undefined;
   if (!s || !canSeeStory(s, user, following)) return err("Topilmadi", 404);
   // Instant — bir marta: ko'rilganidan bir daqiqa o'tgach qayta ochilmaydi (egasi va ustoz — har doim)
   if (s.kind === "instant" && user.role !== "mentor" && String(s.userId) !== user.userId) {
-    const seen = s.views.find((x) => String(x.userId) === user.userId);
+    const seen = (s.views ?? []).find((x) => String(x.userId) === user.userId);
     if (seen && Date.now() - new Date(seen.at).getTime() > 60_000) return err("Instant faqat bir marta ko'riladi", 404);
   }
   const url = await getDownloadPresignedUrl({ key: s.key, expiresInSeconds: 600 });
-  return NextResponse.redirect(url, { status: 302, headers: NO_STORE });
+  // Shu brauzer bir necha daqiqa qayta so'ramaydi (instant — 1 daqiqa)
+  return NextResponse.redirect(url, { status: 302, headers: { "Cache-Control": `private, max-age=${s.kind === "instant" ? 60 : 540}` } });
 }

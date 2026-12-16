@@ -80,9 +80,12 @@ export async function getDownloadPresignedUrl({
   key,
   expiresInSeconds = 3600, // 1 hour
   downloadName,
+  signingDate,
 }: {
   key: string;
   expiresInSeconds?: number;
+  /** Berilsa — imzo shu vaqt bilan: bir oraliqda havola bir xil chiqadi (brauzer keshidan olinadi) */
+  signingDate?: Date;
   /** Berilsa — brauzer faylni ochmasdan shu nom bilan yuklab oladi (Content-Disposition: attachment) */
   downloadName?: string;
 }): Promise<string> {
@@ -97,7 +100,7 @@ export async function getDownloadPresignedUrl({
     ResponseCacheControl: `private, max-age=${expiresInSeconds}, immutable`,
   });
 
-  return getSignedUrl(client, command, { expiresIn: expiresInSeconds });
+  return getSignedUrl(client, command, { expiresIn: expiresInSeconds, ...(signingDate ? { signingDate } : {}) });
 }
 
 /**

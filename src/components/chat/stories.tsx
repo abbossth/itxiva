@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Eye, Heart, ImagePlus, MessageCircle, Plus, Send, Trash2, X, Zap } from "lucide-react";
 import {
   commentStoryAction,
@@ -23,9 +23,11 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { Initials, PeoplePicker } from "./people-picker";
 import { ShotGuard } from "./shot-guard";
+import { REFRESH_EVENT } from "@/lib/refresh-event";
 
 // Storislar va instantlar (Premium; rasm yoki video — storis 20 s, instant 10 s gacha).
-// Storislar — chat ro'yxati tepasida doirachalar; instantlar — Instagramdagidek o'ng o'rtada kartalar to'plami, bir marta ko'riladi.
+// Storislar — chat ro'yxati tepasida doirachalar; instantlar — alohida, o'ng o'rtada yarmi ko'rinib turgan kichik kvadrat
+// (video — ovozsiz bumerang), to'liq ochilganda boshqalarga bir marta ko'rinadi. Media to'g'ridan-to'g'ri ombordan.
 // Ko'rish: rasm 5 s, video — oxirigacha; chap/o'ng tomonni bosib o'tish, bosib turish — pauza.
 // Pastda: javob (egasining shaxsiy xabariga boradi), ❤️, izohlar; egasi va ustoz — kim ko'rdi/❤️ bosdi va o'chirish.
 
@@ -100,26 +102,53 @@ async function publish(d: Draft, f: AudienceForm): Promise<string | null> {
   return made.success ? null : made.error || "Yuklab bo'lmadi";
 }
 
-/** Storislar tasmasi: sahifa ko'rinib turganda 90 s da bir yangilanadi (bazaga yuk tushmasin) */
-function useFeed() {
-  const [feed, setFeed] = useState<StoriesFeed | null>(null);
-  const reload = useCallback(() => {
-    void getStoriesAction().then((r) => r.success && setFeed(r.data));
-  }, []);
-  useEffect(() => {
-    let alive = true;
-    const tick = () => {
-      if (document.visibilityState === "visible") void getStoriesAction().then((r) => alive && r.success && setFeed(r.data));
-    };
-    tick();
+// Storislar tasmasi — butun sahifa uchun bitta (chat ro'yxati va o'ng o'rtadagi instant bir so'rovni bo'lishadi):
+// sahifa ko'rinib turganda 90 s da bir, tepadan tortib yangilanganda va oynaga qaytilganda (20 s dan oldin emas).
+const feedStore = {
+  feed: null as StoriesFeed | null,
+  at: 0,
+  busy: false,
+  subs: new Set<() => void>(),
+  stop: null as null | (() => void),
+};
+function loadFeed(force = false) {
+  if (feedStore.busy || (!force && Date.now() - feedStore.at < 20_000)) return;
+  feedStore.busy = true;
+  void getStoriesAction()
+    .then((r) => {
+      if (!r.success) return;
+      feedStore.feed = r.data;
+      feedStore.at = Date.now();
+      feedStore.subs.forEach((f) => f());
+    })
+    .finally(() => (feedStore.busy = false));
+}
+function subscribeFeed(cb: () => void) {
+  feedStore.subs.add(cb);
+  if (!feedStore.stop) {
+    const tick = () => document.visibilityState === "visible" && loadFeed();
+    const pulled = () => loadFeed(true);
     const id = setInterval(tick, POLL_MS);
     document.addEventListener("visibilitychange", tick);
-    return () => {
-      alive = false;
+    window.addEventListener(REFRESH_EVENT, pulled);
+    feedStore.stop = () => {
       clearInterval(id);
       document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener(REFRESH_EVENT, pulled);
     };
-  }, []);
+    tick();
+  }
+  return () => {
+    feedStore.subs.delete(cb);
+    if (feedStore.subs.size === 0) {
+      feedStore.stop?.();
+      feedStore.stop = null;
+    }
+  };
+}
+function useFeed() {
+  const feed = useSyncExternalStore(subscribeFeed, () => feedStore.feed, () => null);
+  const reload = useCallback(() => loadFeed(true), []);
   return [feed, reload] as const;
 }
 
@@ -132,7 +161,7 @@ const only = (users: StoryUser[], kind: Kind) =>
     })
     .filter((u) => u.items.length > 0);
 
-export function StoriesBar({ compact = false }: { compact?: boolean }) {
+export function StoriesBar() {
   const { toast } = useToast();
   const [feed, reload] = useFeed();
   const [uploading, setUploading] = useState(0);
@@ -162,9 +191,11 @@ export function StoriesBar({ compact = false }: { compact?: boolean }) {
     setDraft({ kind, file, url: URL.createObjectURL(file), video, duration });
   };
   const ring = (u: StoryUser) => (u.unseen ? "bg-gradient-to-tr from-amber-400 via-fuchsia-500 to-violet-600" : "bg-slate-300 dark:bg-slate-600");
+  const showBar = feed.canPost || others.length > 0;
 
   return (
     <>
+      {showBar && (
       <div className="-mx-1 flex gap-3 overflow-x-auto overflow-y-hidden px-1 py-0.5 [scrollbar-width:none]" aria-label="Storislar">
         {feed.canPost && (
           <div className="relative flex w-14 shrink-0 flex-col items-center gap-1">
@@ -198,14 +229,6 @@ export function StoriesBar({ compact = false }: { compact?: boolean }) {
             <span className="w-full truncate text-center text-[10px] leading-tight text-slate-500">{uploading > 0 ? "Yuklanmoqda…" : "Siz"}</span>
           </div>
         )}
-        {compact && instants.length > 0 && (
-          <button type="button" onClick={() => setView({ kind: "instant", start: 0 })} className="flex w-14 shrink-0 cursor-pointer flex-col items-center gap-1" aria-label="Instantlar">
-            <span className={cn("grid h-14 w-14 place-items-center rounded-full p-[2px]", instants.some((u) => u.unseen) ? "bg-gradient-to-tr from-amber-400 to-fuchsia-600" : "bg-slate-300 dark:bg-slate-600")}>
-              <span className="grid h-full w-full place-items-center rounded-full bg-white text-xl dark:bg-slate-900">⚡</span>
-            </span>
-            <span className="w-full truncate text-center text-[10px] font-semibold leading-tight text-slate-600 dark:text-slate-300">Instant</span>
-          </button>
-        )}
         {others.map((u) => (
           <button key={u.userId} type="button" onClick={() => setView({ kind: "story", start: stories.indexOf(u) })} className="flex w-14 shrink-0 cursor-pointer flex-col items-center gap-1" aria-label={`${u.name} storisi`}>
             <span className={cn("grid h-14 w-14 place-items-center rounded-full p-[2px]", ring(u))}>
@@ -217,9 +240,10 @@ export function StoriesBar({ compact = false }: { compact?: boolean }) {
           </button>
         ))}
       </div>
+      )}
 
-      {/* Instantlar — o'ng o'rtada kartalar to'plami (pastki kichik chat oynasida — qatordagi ⚡ doiracha) */}
-      {instants.length > 0 && !compact && <InstantStack users={instants} onOpen={() => setView({ kind: "instant", start: 0 })} />}
+      {/* Instant — storislardan alohida: o'ng o'rtada, yarmi ekran chetidan chiqib turgan kichik kvadrat */}
+      {instants.length > 0 && !view && <InstantDock users={instants} onOpen={() => setView({ kind: "instant", start: 0 })} />}
 
       {menu && (
         <>
@@ -296,35 +320,116 @@ export function StoriesBar({ compact = false }: { compact?: boolean }) {
   );
 }
 
-/** O'ng o'rtadagi instantlar to'plami (ko'rilmagani xira ko'rinadi — ochilgach aniq) */
-function InstantStack({ users, onOpen }: { users: StoryUser[]; onOpen: () => void }) {
-  const cards = users.flatMap((u) => u.items.map((i) => ({ u, i }))).slice(-3);
-  const unseen = users.reduce((n, u) => n + u.items.filter((i) => !i.seen).length, 0);
+const DOCK_PX = 64;
+
+/** O'ng o'rtadagi instant: kichik kvadrat, yarmi ekran chetidan tashqarida; bosilsa — to'liq ochiladi (boshqalarga bir marta) */
+function InstantDock({ users, onOpen }: { users: StoryUser[]; onOpen: () => void }) {
+  const first = users[0];
+  const item = first.items.find((i) => !i.seen) ?? first.items[0];
+  const total = users.reduce((n, u) => n + u.items.length, 0);
+  const fresh = users.some((u) => u.unseen);
   return (
     <button
       type="button"
       onClick={onOpen}
-      aria-label={`Instantlar${unseen ? ` — ${unseen} ta yangi` : ""}`}
-      className="fixed right-3 top-1/2 z-40 h-28 w-20 -translate-y-1/2 cursor-pointer sm:right-6"
+      aria-label={`Instant — ${first.mine ? "sizniki" : first.name}${total > 1 ? `, jami ${total} ta` : ""}`}
+      title={first.mine ? "Sizning instantingiz" : `${first.name} — instant`}
+      className="group fixed right-0 top-1/2 z-[44] -translate-y-1/2 translate-x-1/2 cursor-pointer transition-transform duration-300 ease-out hover:translate-x-[30%] focus-visible:translate-x-[30%]"
+      style={{ width: DOCK_PX, height: DOCK_PX }}
     >
-      {cards.map(({ u, i }, k) => (
-        <span
-          key={i.id}
-          className="absolute inset-0 overflow-hidden rounded-xl border-2 border-white bg-slate-800 shadow-xl transition-transform hover:scale-105 dark:border-slate-900"
-          style={{ transform: `rotate(${(k - cards.length + 1) * 7}deg) translateX(${(k - cards.length + 1) * 6}px)` }}
-        >
-          {i.media === "image" ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={`/api/stories?s=${i.id}`} alt="" className={cn("h-full w-full object-cover", !i.seen && !u.mine && "scale-110 blur-md")} />
+      <span className={cn("block h-full w-full rounded-2xl p-[2px] shadow-lg shadow-black/25", fresh ? "bg-gradient-to-br from-amber-400 via-fuchsia-500 to-violet-600" : "bg-white/90 dark:bg-slate-700")}>
+        <span className="block h-full w-full overflow-hidden rounded-[14px] bg-slate-900">
+          {item.media === "video" ? (
+            <Boomerang key={item.id} src={item.src} size={DOCK_PX} />
           ) : (
-            <span className="grid h-full w-full place-items-center bg-gradient-to-br from-amber-400 to-fuchsia-600 text-2xl">▶</span>
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={item.src} alt="" draggable={false} decoding="async" className="h-full w-full object-cover" />
           )}
-          <span className="absolute inset-x-0 bottom-0 truncate bg-black/50 px-1 py-0.5 text-[9px] font-semibold text-white">{u.mine ? "Siz" : u.name.split(" ")[0]}</span>
         </span>
-      ))}
-      {unseen > 0 && <span className="absolute -right-1.5 -top-1.5 z-10 grid h-5 min-w-5 place-items-center rounded-full bg-fuchsia-600 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-slate-900">{unseen}</span>}
-      <span className="absolute -bottom-5 left-0 right-0 text-center text-[10px] font-bold text-slate-500">⚡ Instant</span>
+      </span>
+      {total > 1 && (
+        <span className="absolute -left-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-fuchsia-600 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-slate-900">{total}</span>
+      )}
     </button>
+  );
+}
+
+/**
+ * Bumerang (ovozsiz): videoning boshidagi ~2,5 s bir marta o'ynaydi va shu vaqtda kichik kadrlar (15 kadr/s) yig'iladi,
+ * keyin video yopiladi (dekoder bo'shaydi) va kadrlar oldinga-orqaga aylanadi. Tarmoq — faqat bir marta, keyin faqat xotiradan.
+ */
+function Boomerang({ src, size }: { src: string; size: number }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [looping, setLooping] = useState(false);
+  useEffect(() => {
+    const v = video.current;
+    const c = canvas.current;
+    const ctx = c?.getContext("2d");
+    if (!v || !c || !ctx) return;
+    const px = Math.round(size * Math.min(2, window.devicePixelRatio || 1));
+    c.width = c.height = px;
+    const frames: HTMLCanvasElement[] = [];
+    const STEP_S = 1 / 15;
+    const MAX_S = 2.5;
+    let raf = 0;
+    let stopped = false;
+    let last = -1;
+    const grab = () => {
+      const s = Math.min(v.videoWidth, v.videoHeight);
+      if (!s) return;
+      const f = document.createElement("canvas");
+      f.width = f.height = px;
+      f.getContext("2d")?.drawImage(v, (v.videoWidth - s) / 2, (v.videoHeight - s) / 2, s, s, 0, 0, px, px);
+      frames.push(f);
+    };
+    const loop = () => {
+      v.pause();
+      v.removeAttribute("src");
+      v.load();
+      if (frames.length < 2) return;
+      setLooping(true);
+      let i = 0;
+      let dir = 1;
+      let t0 = 0;
+      const tick = (t: number) => {
+        if (stopped) return;
+        if (t - t0 >= 1000 / 15) {
+          t0 = t;
+          ctx.drawImage(frames[i], 0, 0);
+          if (i + dir >= frames.length || i + dir < 0) dir = -dir;
+          i += dir;
+        }
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    };
+    const capture = () => {
+      if (stopped) return;
+      if (v.readyState >= 2 && v.currentTime - last >= STEP_S) {
+        grab();
+        last = v.currentTime;
+      }
+      if (v.ended || v.currentTime >= MAX_S || frames.length >= 40) return loop();
+      raf = requestAnimationFrame(capture);
+    };
+    const onPlaying = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(capture);
+    };
+    v.addEventListener("playing", onPlaying);
+    void v.play().catch(() => {});
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+      v.removeEventListener("playing", onPlaying);
+    };
+  }, [src, size]);
+  return (
+    <span className="relative block h-full w-full">
+      <video ref={video} src={src} muted playsInline autoPlay preload="auto" disablePictureInPicture className={cn("absolute inset-0 h-full w-full object-cover", looping && "invisible")} />
+      <canvas ref={canvas} className={cn("absolute inset-0 h-full w-full", !looping && "invisible")} />
+    </span>
   );
 }
 
@@ -403,8 +508,10 @@ function Composer({ draft, hasGroup, onClose, onSubmit }: { draft: Draft; hasGro
   );
 }
 
-function StoryViewer({ users, start, isMentor, onClose }: { users: StoryUser[]; start: number; isMentor: boolean; onClose: () => void }) {
+function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryUser[]; start: number; isMentor: boolean; onClose: () => void }) {
   const { toast } = useToast();
+  // Ochilgan paytdagi ro'yxat: tasma fonda yangilansa (ko'rilgan instant yo'qolsa) ko'rish sakramaydi
+  const [users] = useState(given);
   const [ui, setUi] = useState(start);
   const [ii, setIi] = useState(() => {
     const first = users[start]?.items.findIndex((i) => !i.seen) ?? 0;
@@ -425,6 +532,11 @@ function StoryViewer({ users, start, isMentor, onClose }: { users: StoryUser[]; 
   const item = base ? { ...base, ...local[base.id] } : null;
   const paused = held || typing || sheet !== null;
   const owner = Boolean(u?.mine) || isMentor;
+  // Keyingi rasm oldindan yuklanadi — o'tish darhol bo'ladi (brauzer keshidan)
+  const upcoming = u?.items[ii + 1] ?? users[ui + 1]?.items[0];
+  useEffect(() => {
+    if (upcoming?.media === "image") new Image().src = upcoming.src;
+  }, [upcoming]);
 
   const next = useCallback(() => {
     setProgress(0);
@@ -523,7 +635,7 @@ function StoryViewer({ users, start, isMentor, onClose }: { users: StoryUser[]; 
     toast.success("O'chirildi");
     next();
   };
-  const src = `/api/stories?s=${item.id}`;
+  const src = item.src;
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/95" role="dialog" aria-label={`${u.name} ${item.kind === "instant" ? "instanti" : "storisi"}`}>
       <div className="relative flex h-full max-h-[100dvh] w-full max-w-md flex-col">

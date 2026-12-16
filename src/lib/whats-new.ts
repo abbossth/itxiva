@@ -29,6 +29,49 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-instant-ptr-2026-12-17",
+    date: "2026-12-17",
+    audience: "student",
+    badge: "Yangi",
+    title: "Instant endi alohida, ilovada esa tortib yangilash ⚡",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚡",
+        title: "Instant — o'ng o'rtada",
+        text: "Instantlar storislar qatoridan chiqarildi. Ular endi ekranning o'ng o'rtasida, yarmi chetdan chiqib turgan kichik kvadratda ko'rinadi. Video instant ovozsiz, bumerang kabi oldinga-orqaga aylanadi. Bossangiz to'liq ochiladi. Boshqalarning instantini to'liq faqat bir marta ko'ra olasiz.",
+      },
+      {
+        art: "emoji",
+        emoji: "🔄",
+        title: "Tepadan torting — yangilanadi",
+        text: "ITXiva'ni telefonga ilova qilib o'rnatgan bo'lsangiz, sahifa eng tepasida turganda barmoq bilan pastga torting. Chat, storislar va sahifa yangilanadi. Saytning yangi versiyasi chiqqan bo'lsa, u ham shu yo'l bilan yuklanadi. Oyna ochiq bo'lsa, matn yozayotganingizda, testda yoki jonli o'yinda tortib yangilash ishlamaydi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🚀",
+        title: "Storislar tezroq ochiladi",
+        text: "Storis va instantlar endi ombordan to'g'ridan-to'g'ri yuklanadi, keyingi rasm esa oldindan tayyorlab qo'yiladi. Bir marta ko'rganingizdan keyin qayta ochganda telefoningiz xotirasidan darhol chiqadi.",
+      },
+    ],
+    cta: { label: "Chatga o'tish", href: "/chat" },
+  },
+  {
+    id: "mentor-instant-ptr-2026-12-17",
+    date: "2026-12-17",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "Instant alohida, storislar tezroq, ilovada tortib yangilash",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚡",
+        title: "Nima o'zgardi",
+        text: "Instantlar storislar qatoridan chiqarildi. Ular endi o'ng o'rtada, yarmi chetdan chiqib turgan kichik kvadrat (video — ovozsiz bumerang). O'quvchi boshqalarning instantini to'liq faqat bir marta ochadi, ustozlar esa hammasini ko'radi. Media ombordan to'g'ridan-to'g'ri yuklanadi va brauzer keshida qoladi. Ko'rish va ❤️ tasma keshini tozalamaydi, shuning uchun serverga ham, bazaga ham yuk deyarli tushmaydi. Ilova (PWA) rejimida sahifa tepadan tortilsa, chat, storislar va sahifa yangilanadi. Yangi versiya chiqqan bo'lsa, u ham yuklanadi.",
+      },
+    ],
+  },
+  {
     id: "student-answer-case-2026-12-16",
     date: "2026-12-16",
     audience: "student",

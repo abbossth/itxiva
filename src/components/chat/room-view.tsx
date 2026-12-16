@@ -1,5 +1,6 @@
 "use client";
 
+import { REFRESH_EVENT } from "@/lib/refresh-event";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -415,13 +416,16 @@ export function RoomView({
     };
     kick.current = () => void tick();
     const onVisible = () => document.visibilityState === "visible" && void tick();
+    const pulled = () => void tick();
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener(REFRESH_EVENT, pulled);
     void tick();
     return () => {
       alive = false;
       clearTimeout(timer);
       ctrl?.abort();
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener(REFRESH_EVENT, pulled);
     };
   }, [room.id, me, unreadStart]);
 

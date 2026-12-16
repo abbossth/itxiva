@@ -6,7 +6,7 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { User } from "@/lib/db/models/user.model";
 import { FOLLOW_MAX, Follow } from "@/lib/db/models/follow.model";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { dropFeed } from "@/lib/stories-feed";
+import { dropFollowing } from "@/lib/follows";
 
 type Result<T> = { success: true; data: T } | { success: false; error: string };
 const fail = (error: string): { success: false; error: string } => ({ success: false, error });
@@ -25,6 +25,6 @@ export async function setFollowAction(userId: string, follow: boolean): Promise<
     if ((await Follow.countDocuments({ followerId: pair.followerId })) >= FOLLOW_MAX) return fail(`Ko'pi bilan ${FOLLOW_MAX} ta obuna`);
     await Follow.updateOne(pair, { $setOnInsert: pair }, { upsert: true });
   } else await Follow.deleteOne(pair);
-  dropFeed();
+  dropFollowing(s.userId);
   return { success: true, data: { following: follow, followers: await Follow.countDocuments({ followeeId: pair.followeeId }) } };
 }

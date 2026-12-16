@@ -171,6 +171,7 @@ export function ChatDock({ me, role }: { me: string; role: "mentor" | "student" 
           )}
           role="dialog"
           aria-label="Xabarlar"
+          data-pull-ok
         >
           <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
             <Send className="h-5 w-5 -rotate-12 text-teal-600" />

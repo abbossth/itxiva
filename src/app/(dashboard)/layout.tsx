@@ -31,6 +31,7 @@ import { toDateKey } from "@/lib/schedule";
 import { LevelBackdrop } from "@/components/layout/level-ambience";
 import { AnnouncementModal } from "@/components/announcements/announcement-modal";
 import { ChatDock } from "@/components/chat/chat-dock";
+import { PullToRefresh } from "@/components/pull-to-refresh";
 import { BirthdayCelebration, type BirthdayInfo } from "@/components/birthday/birthday-celebration";
 import { BIRTHDAY_COINS, todaysBirthdays } from "@/lib/birthdays";
 
@@ -139,6 +140,8 @@ export default async function DashboardLayout({
       {/* O'quvchi: 100 belgidan uzun matnni nusxalab ham, yozish maydonlariga qo'yib ham bo'lmaydi */}
       {session.role === "student" && <PasteLimit />}
       <ChatDock me={session.userId} role={session.role} />
+      {/* Ilova (PWA) rejimida: tepadan pastga tortib yangilash */}
+      <PullToRefresh />
       {session.role === "student" && <PenaltyNotice waitForLevelUp={Boolean(levelState?.levelUp)} />}
       {session.role === "student" && <RewardCelebration waitForLevelUp={Boolean(levelState?.levelUp)} />}
 

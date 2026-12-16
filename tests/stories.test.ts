@@ -38,6 +38,28 @@ function post(kind: string, caption = "", extra: Record<string, string> = {}) {
 }
 
 describe("storis va instant", () => {
+  it("tasma: media to'g'ridan-to'g'ri ombordan; ko'rish va ❤️ keshni tashlamaydi (bazaga qayta so'rov yo'q)", async () => {
+    const ali = await User.create({ login: "ali", fullName: "Ali Valiyev", role: "student", passwordHash: "x", premiumUntil: new Date(Date.now() + 86_400_000) });
+    const vali = await User.create({ login: "vali", fullName: "Vali Karimov", role: "student", passwordHash: "x" });
+    actAs(sessionFor(ali));
+    expect((await post("instant")).status).toBe(200);
+    const st = await Story.findOne().lean();
+
+    actAs(sessionFor(vali));
+    const a = await getStoriesAction();
+    const item = a.success ? a.data.users[0].items[0] : null;
+    expect(item?.src).toBe("https://r2.example/x.webp");
+    const find = vi.spyOn(Story, "find");
+    await toggleStoryLikeAction(String(st!._id));
+    const b = await getStoriesAction();
+    expect(b.success && b.data.users[0].items[0]).toMatchObject({ liked: true, likes: 1, src: item?.src });
+    await markStorySeenAction(String(st!._id));
+    const c = await getStoriesAction();
+    expect(c.success && c.data.users).toEqual([]); // ko'rilgan instant darhol yo'qoladi
+    expect(find).not.toHaveBeenCalled();
+    find.mockRestore();
+  });
+
   it("faqat Premium joylaydi; instant bir marta; egasi/ustoz ko'rganlarni ko'radi va o'chiradi", async () => {
     const ali = await User.create({ login: "ali", fullName: "Ali Valiyev", role: "student", passwordHash: "x" });
     const vali = await User.create({ login: "vali", fullName: "Vali Karimov", role: "student", passwordHash: "x" });
