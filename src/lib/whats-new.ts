@@ -29,6 +29,37 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-answer-case-2026-12-16",
+    date: "2026-12-16",
+    audience: "student",
+    badge: "Tuzatildi",
+    title: "Yozma javoblarda katta-kichik harf endi ahamiyatsiz ✍️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "✍️",
+        title: "«editor» = «Editor»",
+        text: "Testlardagi yozma javoblarda katta-kichik harf hisobga olinmaydi. Telefon klaviaturasi qo'shadigan ko'rinmas belgilar va kirillcha o'xshash harflar ham endi xato sanalmaydi. Faqat dasturlash atamalarida harf muhim: True, False, None, print(), SyntaxError kabi. Ular kodda ham aynan shunday yoziladi.",
+      },
+    ],
+    cta: { label: "Testlarga o'tish", href: "/practice" },
+  },
+  {
+    id: "mentor-answer-case-2026-12-16",
+    date: "2026-12-16",
+    audience: "mentor",
+    badge: "Tuzatildi",
+    title: "Yozma javoblar: katta-kichik harf ahamiyatsiz (kod atamalaridan tashqari)",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "✍️",
+        title: "Qanday solishtiriladi",
+        text: "Amaliyot testlari va dars testlaridagi qisqa javoblarda katta-kichik harf, ko'rinmas belgilar (telefon klaviaturasi) va kirillcha o'xshash harflar hisobga olinmaydi. Dasturlash atamalarida harf muhim: True, False, None, funksiya chaqiruvi (print()), __init__, qo'shtirnoqdagi qiymat va camelCase nomlar (getElementById, SyntaxError). Tugmalar (Ctrl+V), kengaytmalar (.xlsx) va manzillarda harf ahamiyatsiz.",
+      },
+    ],
+  },
+  {
     id: "student-social-2026-12-16",
     date: "2026-12-16",
     audience: "student",

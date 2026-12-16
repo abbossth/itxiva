@@ -1,3 +1,4 @@
+import { isTextAnswerCorrect } from "@/lib/answer-match";
 import { IQuizQuestion } from "./db/models/quiz.model";
 import { IQuizAnswer } from "./db/models/quiz-submission.model";
 import { IExamQuestion } from "./db/models/exam.model";
@@ -113,8 +114,7 @@ export function autoGradeQuiz({
     }
 
     if (q.type === "short_answer") {
-      const studentVal = typeof val === "string" ? normalizeText(val) : "";
-      const isCorrect = q.correctAnswers.some((ans) => normalizeText(ans) === studentVal);
+      const isCorrect = typeof val === "string" && isTextAnswerCorrect(val, q.correctAnswers ?? []);
       const points = isCorrect ? q.points : 0;
       totalScore += points;
       gradedAnswers.push({

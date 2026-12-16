@@ -16,30 +16,8 @@ export const DAILY_GOAL = 20;
 
 // ---------- Javobni tekshirish ----------
 
-/** Yozma javobni solishtirish uchun: katta-kichik harf, bo'shliqlar, apostrof va qo'shtirnoq turlari tenglashtiriladi */
-export function normalizeAnswer(raw: string): string {
-  return raw
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[‘’ʻʼ`´]/g, "'")
-    .replace(/[“”«»„]/g, '"')
-    .replace(/"/g, "'")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/[.!;]+$/, "")
-    .trim();
-}
-
-/** Yozma javob to'g'rimi: qabul qilinadigan javoblardan biriga mos (bo'shliqlarsiz solishtirish ham) */
-export function isTextAnswerCorrect(given: string, answers: string[]): boolean {
-  const g = normalizeAnswer(given);
-  if (!g) return false;
-  const gTight = g.replace(/\s/g, "");
-  return answers.some((a) => {
-    const n = normalizeAnswer(a);
-    return n.length > 0 && (n === g || n.replace(/\s/g, "") === gTight);
-  });
-}
+// Yozma javobni solishtirish — umumiy modulda (dars testlari ham shuni ishlatadi)
+export { isTextAnswerCorrect, normalizeAnswer } from "@/lib/answer-match";
 
 // ---------- Yulduzlar va bosqichlar ----------
 
