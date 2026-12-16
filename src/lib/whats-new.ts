@@ -29,6 +29,22 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-exam-prep-open-all-2026-12-16",
+    date: "2026-12-16",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "Imtihonga tayyorgarlik: hamma vazifa va testlarni bir bosishda ochish 📚",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📚",
+        title: "«Darslar» sahifasida yangi karta",
+        text: "«Hammasini ochish» tugmasi barcha faol guruhlarning nashr qilingan darslarida quyidagilarni bajaradi: vazifa yozilmagan darslarga vazifa qo'shadi (1-chorakka — qo'llanma rejasidan, qolganlariga — mavzuni takrorlash vazifasi), barcha vazifalarni ochib, muddatini 28-dekabr 23:59 qiladi, yopiq testlarni ochadi va o'quvchilarga e'lon chiqaradi. Oldin nima o'zgarishi soni bilan ko'rsatiladi.",
+      },
+    ],
+    cta: { label: "Darslarga o'tish", href: "/mentor/lessons" },
+  },
+  {
     id: "student-chat-hide-reads-2026-12-16",
     date: "2026-12-16",
     audience: "student",
