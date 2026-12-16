@@ -60,8 +60,8 @@ export async function GET(req: NextRequest) {
     // Chat ovozli xabarlari va rasmlari: xabarlarning o'zi CHAT_MESSAGE_TTL_DAYS (30) kunda bazadan o'chadi (TTL), fayllari shu yerda
     await ensureChatTtl();
     const chatCutoff = new Date(Date.now() - CHAT_MESSAGE_TTL_DAYS * 86_400_000);
-    const chatVoiceDeleted = await Promise.all([deleteObjectsOlderThan("chat/voice/", chatCutoff), deleteObjectsOlderThan("chat/img/", chatCutoff)])
-      .then(([a, b]) => a + b)
+    const chatVoiceDeleted = await Promise.all([deleteObjectsOlderThan("chat/voice/", chatCutoff), deleteObjectsOlderThan("chat/img/", chatCutoff), deleteObjectsOlderThan("stories/", new Date(Date.now() - 2 * 86_400_000))])
+      .then(([a, b, c]) => a + b + c)
       .catch((error) => {
         console.error("Chat media cleanup error:", error);
         return null;

@@ -29,6 +29,37 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-stories-2026-12-16",
+    date: "2026-12-16",
+    audience: "student",
+    badge: "Premium",
+    title: "Premium: Storis va Instant 📸",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📸",
+        title: "Rasmli storislar — chat tepasida",
+        text: "IT Xiva Premium egalari chat ro'yxati tepasidagi «+» tugmasi orqali storis (galereyadan rasm va izoh) yoki ⚡ instant (kameradan tezkor rasm) joylaydi. Storis 24 soat turadi, instantni har kim faqat bir marta ko'radi. Kim ko'rganini o'zingiz ko'rasiz. Hozircha faqat rasm.",
+      },
+    ],
+    cta: { label: "Chatni ochish", href: "/chat" },
+  },
+  {
+    id: "mentor-stories-2026-12-16",
+    date: "2026-12-16",
+    audience: "mentor",
+    badge: "Premium",
+    title: "Storis va Instant (Premium, faqat rasm) 📸",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🛡️",
+        title: "Ustoz nazorati",
+        text: "Premium o'quvchilar chat tepasida 24 soatlik rasmli storis va bir martalik instant joylaydi (kuniga 10 tagacha). Ustozlar barcha storislarni, jumladan ko'rilgan instantlarni ham ko'radi, kim ko'rganini biladi va istalganini o'chira oladi (o'chirish amallar tarixida qayd qilinadi). Ustozlar ham joylay oladi.",
+      },
+    ],
+  },
+  {
     id: "student-gifts-2026-12-16",
     date: "2026-12-16",
     audience: "student",
