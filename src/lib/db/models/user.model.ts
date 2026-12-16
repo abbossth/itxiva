@@ -35,6 +35,8 @@ export interface IUserData {
   chatHideOnline?: boolean;
   /** Premium: «yozmoqda…» boshqa o'quvchilarga ko'rinmaydi (ustozga ko'rinadi) */
   chatHideTyping?: boolean;
+  /** Rasm, video va storislarini skrinshotdan himoyalash (boshqalarda: fokus yo'qolsa xiralashadi, saqlab bo'lmaydi) */
+  chatNoScreenshot?: boolean;
   /** Kim yangi shaxsiy suhbat boshlay oladi: hamma / faqat guruhdoshlar / hech kim (ustoz — har doim) */
   chatDmFrom?: "all" | "group" | "none";
   /** Kim chat guruhiga qo'sha oladi: hamma / faqat guruhdoshlar / hech kim (ustoz — har doim) */
@@ -155,6 +157,7 @@ const UserSchema = new Schema<IUser>(
     chatHideReads: { type: Boolean, default: false },
     chatHideOnline: { type: Boolean, default: false },
     chatHideTyping: { type: Boolean, default: false },
+    chatNoScreenshot: { type: Boolean, default: false },
     chatDmFrom: { type: String, enum: ["all", "group", "none"], default: "all" },
     chatAddFrom: { type: String, enum: ["all", "group", "none"], default: "all" },
     rewardsSeenAt: { type: Date, default: null },

@@ -16,6 +16,8 @@ import { hidesOnline } from "@/lib/chat/privacy";
 import { isOnline } from "@/lib/chat/presence";
 import { Gift, GiftStock } from "@/lib/db/models/gift.model";
 import { GIFTS, giftOf } from "@/lib/gifts";
+import { Follow } from "@/lib/db/models/follow.model";
+import { Story } from "@/lib/db/models/story.model";
 
 // Ommaviy profil: o'quvchilar bir-birining profilini ko'radi — faqat kerakli ma'lumotlar (login, coin, baholar,
 // davomat va shaxsiy ma'lumotlar ko'rinmaydi). Onlaynlikni yashirgan Premium egasi — faqat ustozga ko'rinadi.
@@ -41,10 +43,16 @@ export interface PublicProfile {
   gifts: {
     total: number;
     counts: { id: string; emoji: string; title: string; n: number }[];
-    recent: { id: string; from: string; fromId: string; emoji: string; title: string; no: number | null; limit: number | null; message: string | null; hidden: boolean; at: string }[];
+    recent: { id: string; from: string; fromId: string; anonymous: boolean; emoji: string; title: string; no: number | null; limit: number | null; message: string | null; hidden: boolean; at: string }[];
   };
   /** Sanoqli sovg'alardan qolgani: id → soni */
   giftStock: Record<string, number>;
+  /** Obunachilar va obunalar soni; ko'ruvchi obuna bo'lganmi */
+  followers: number;
+  following: number;
+  viewerFollows: boolean;
+  /** Hozir storisi bormi (24 soat ichida) */
+  hasStory: boolean;
   /** Ko'ruvchi o'quvchi bo'lsa — uning coin balansi (sovg'a yuborish uchun) */
   viewerBalance: number | null;
 }
@@ -74,11 +82,15 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
   const owner = viewer.userId === String(u._id);
   // Yashirilgan sovg'alarni faqat egasi ko'radi
   const giftFilter = owner ? { toId: u._id } : { toId: u._id, hidden: { $ne: true } };
-  const [giftCounts, recentGifts, viewerUser, stock] = await Promise.all([
+  const [giftCounts, recentGifts, viewerUser, stock, followers, following, viewerFollows, hasStory] = await Promise.all([
     Gift.aggregate<{ _id: string; n: number }>([{ $match: giftFilter }, { $group: { _id: "$gift", n: { $sum: 1 } } }]),
-    Gift.find(giftFilter).sort({ createdAt: -1 }).limit(owner ? 30 : 8).lean(),
+    Gift.find(giftFilter).sort({ createdAt: -1 }).limit(owner ? 60 : 24).lean(),
     viewer.role === "student" ? User.findById(viewer.userId).select("spendableBalance").lean() : null,
     GiftStock.find({ _id: { $in: GIFTS.filter((g) => g.limit).map((g) => g.id) } }).lean(),
+    Follow.countDocuments({ followeeId: u._id }),
+    Follow.countDocuments({ followerId: u._id }),
+    owner ? null : Follow.exists({ followerId: viewer.userId, followeeId: u._id }),
+    Story.exists({ userId: u._id, kind: "story", audience: "all", expiresAt: { $gt: new Date() } }),
   ]);
   const sold = new Map(stock.map((x) => [x._id, x.sold]));
   const giftStock = Object.fromEntries(GIFTS.filter((g) => g.limit).map((g) => [g.id, Math.max(0, g.limit! - (sold.get(g.id) ?? 0))]));
@@ -97,8 +109,10 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
     return [
       {
         id: String(g._id),
-        from: senders.get(String(g.fromId)) ?? "—",
-        fromId: String(g.fromId),
+        // Anonim: ismi faqat ustozga ko'rinadi
+        from: g.anonymous && viewer.role !== "mentor" ? "Anonim" : `${senders.get(String(g.fromId)) ?? "—"}${g.anonymous ? " (anonim)" : ""}`,
+        fromId: g.anonymous && viewer.role !== "mentor" ? "" : String(g.fromId),
+        anonymous: Boolean(g.anonymous),
         emoji: def.emoji,
         title: def.title,
         no: g.no ?? null,
@@ -133,6 +147,10 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
     isMe: viewer.userId === String(u._id),
     gifts: { total: counts.reduce((n, c) => n + c.n, 0), counts, recent },
     viewerBalance: viewerUser ? viewerUser.spendableBalance ?? 0 : null,
+    followers,
+    following,
+    viewerFollows: Boolean(viewerFollows),
+    hasStory: Boolean(hasStory),
     giftStock,
   };
 }

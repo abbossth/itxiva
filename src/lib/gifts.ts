@@ -32,4 +32,4 @@ export const giftOf = (id: unknown): GiftDef | null => (typeof id === "string" ?
 
 /** Bir kunda ko'pi bilan shuncha sovg'a yuborish mumkin */
 export const GIFTS_PER_DAY = 20;
-export const GIFT_MESSAGE_MAX = 80;
+export const GIFT_MESSAGE_MAX = 150;

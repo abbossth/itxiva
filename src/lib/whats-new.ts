@@ -29,6 +29,55 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-social-2026-12-16",
+    date: "2026-12-16",
+    audience: "student",
+    badge: "Yangi",
+    title: "Obuna, video storis, dumaloq video va yangi profil 🎬",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📸",
+        title: "Storislar — Instagramdagidek",
+        text: "Storis ostida javob yozing: u egasining shaxsiy chatiga boradi. ❤️ bosing va izoh qoldiring. Egasi kim ko'rganini va kim ❤️ bosganini ko'radi. Premium egalari endi video ham qo'yadi: storis 20 soniyagacha, instant 10 soniyagacha. Kuniga 5 ta storis va 10 ta instant. Kimga ko'rinishini tanlang: hammaga (sukut bo'yicha), obunachilarga, guruhga yoki tanlangan odamlarga. Kimdandir yashirish ham mumkin. ⚡ Instantlar endi ekranning o'ng tomonida chiqadi va bir marta ko'riladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "👥",
+        title: "Obuna va yangi profil",
+        text: "Profilda «Obuna bo'lish» tugmasi paydo bo'ldi: obunachilar va obunalar soni ko'rinadi. Profil yangilandi: daraja, sovg'alar, nishonlar aniq ko'rinadi. Tepadagi qidiruvdan endi o'quvchilarni ham ismi bo'yicha topish mumkin.",
+      },
+      {
+        art: "emoji",
+        emoji: "🎁",
+        title: "Sovg'alar: anonim va tilak bilan",
+        text: "Sovg'aga 150 belgigacha tilak yozing yoki «Anonim yuborish»ni tanlang. Ismingiz bilan yuborsangiz, oluvchining chatiga sizdan «Sovg'a yubordim» xabari boradi. Profildagi sovg'alar bo'limi kattalashdi: har bir sovg'a kimdan kelgani bilan ko'rinadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "📹",
+        title: "Dumaloq video xabar va himoya",
+        text: "Chatda mikrofon yonidagi 📹 tugma Telegramdagidek dumaloq video xabar yozadi (1 daqiqagacha). Chat sozlamalarida (⚙️) «Skrinshotdan himoya»ni yoqsangiz, rasm, video va storislaringizni boshqalar saqlay olmaydi. Skrinshot olishga urinilsa, ular qoraytiriladi.",
+      },
+    ],
+    cta: { label: "Chatni ochish", href: "/chat" },
+  },
+  {
+    id: "mentor-social-2026-12-16",
+    date: "2026-12-16",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "Storis javob/izoh/video, obuna, dumaloq video, Telegram'ga yangiliklar",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎬",
+        title: "Nima qo'shildi",
+        text: "Storis: javob shaxsiy chatga boradi, ❤️ va izohlar bor, video qo'yish mumkin (storis 20 s, instant 10 s). Kunlik limit: 5 ta storis va 10 ta instant. Auditoriya: hammaga, obunachilarga, guruhga, tanlanganlarga, yashirish ham bor. Ustoz hammasini ko'radi, ko'rganlarni ko'radi va o'chira oladi. Ustoz ham storis qo'ya oladi. O'quvchilar bir-biriga obuna bo'ladi va qidiruvdan bir-birini topadi (faqat ism va guruh). Chatga dumaloq video xabar qo'shildi: fayl serverdan o'tmaydi, to'g'ridan-to'g'ri omborga yuklanadi. Sovg'ani anonim yuborish mumkin, uning ismini faqat ustoz ko'radi. Ixtiyoriy «Skrinshotdan himoya» bor. Saytga yangilik kiritilsa, Telegram botga ham bitta xabar boradi: bu «Sayt yangiliklari» bildirishnomasi bo'lib, o'chirsa bo'ladi.",
+      },
+    ],
+  },
+  {
     id: "student-gifts-telegram-2026-12-16",
     date: "2026-12-16",
     audience: "student",

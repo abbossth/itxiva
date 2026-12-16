@@ -34,6 +34,7 @@ import {
   X,
   PencilLine,
   Camera,
+  Video,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -80,6 +81,8 @@ import { TitleTags, titleRing, titleRow } from "@/components/premium/title-tag";
 import { CHAT_FONT_CLASS, OnlineDot, RoomAvatar, RoomTitle, chatDayLabel, readDraft, sameChatDay, saveDraft, uploadRoomAvatar, useChatPrefs, useNow } from "./chat-ui";
 import { DeleteChatModal, ForwardModal, RoomMenu, RoomPeopleModal, presenceLine, roomMenuItems, type RoomPresenceInfo } from "./room-extras";
 import { Initials, PeoplePicker } from "./people-picker";
+import { VideoNotePlayer, VideoNoteRecorder } from "./video-note";
+import { ShotGuard } from "./shot-guard";
 
 // Bitta suhbat. Tezlik uchun: birinchi ochilishda faqat oxirgi 30 ta xabar, yuqoriga aylantirganda yana 30 tadan;
 // keyin har ~2 s da faqat YANGI va O'ZGARGAN (reaksiya/o'chirish) xabarlar so'raladi; oldingi so'rov tugamaguncha
@@ -229,7 +232,7 @@ type Action =
   | { t: "who-reacted"; m: ChatMessageItem; emoji?: string }
   | { t: "jump"; id: string }
   | { t: "reply"; m: ChatMessageItem }
-  | { t: "image"; id: string };
+  | { t: "image"; id: string; guard?: boolean };
 
 export function RoomView({
   room,
@@ -300,8 +303,9 @@ export function RoomView({
     return next;
   }, [media]);
   const [pending, setPending] = useState<PendingImage | null>(null);
-  const [lightbox, setLightbox] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<{ id: string; guard: boolean } | null>(null);
   const [rec, setRec] = useState<{ seconds: number } | null>(null);
+  const [noting, setNoting] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [muted, setMuted] = useState(room.muted);
   if (room.muted !== mutedProp) {
@@ -847,7 +851,7 @@ export function RoomView({
         if (editing) cancelEdit();
         setReply(a.m);
       }
-      else setLightbox(a.id);
+      else setLightbox({ id: a.id, guard: Boolean(a.guard) });
     };
   });
   const onAction = useCallback((a: Action) => actRef.current(a), []);
@@ -861,7 +865,7 @@ export function RoomView({
         icon: Reply,
         run: () => setReply(m),
       });
-    if (mine && canEdit && m.text && !m.voice && !m.image && !m.sticker && !m.gif && !m.system && !m.news)
+    if (mine && canEdit && m.text && !m.voice && !m.videoNote && !m.image && !m.sticker && !m.gif && !m.system && !m.news)
       items.push({ label: "Tahrirlash", icon: PencilLine, run: () => startEdit(m) });
     // O'quvchi 100 belgidan uzun matnni nusxalay olmaydi (saytdagi umumiy qoida)
     if (m.text && (role !== "student" || m.text.length <= PASTE_MAX))
@@ -1269,15 +1273,32 @@ export function RoomView({
                     <Send className="h-4 w-4" />
                   </Button>
                 ) : (
-                  <Button type="button" size="icon" isLoading={sending} onClick={() => void startRec()} aria-label="Ovozli xabar yozish" title="Ovozli xabar (2 daqiqagacha)" className="rounded-full">
-                    <Mic className="h-4 w-4" />
-                  </Button>
+                  <>
+                    <Button type="button" size="icon" variant="ghost" disabled={sending} onClick={() => setNoting(true)} aria-label="Dumaloq video xabar" title="Dumaloq video xabar (1 daqiqagacha)" className="rounded-full">
+                      <Video className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" size="icon" isLoading={sending} onClick={() => void startRec()} aria-label="Ovozli xabar yozish" title="Ovozli xabar (2 daqiqagacha)" className="rounded-full">
+                      <Mic className="h-4 w-4" />
+                    </Button>
+                  </>
                 )}
               </form>
             )}
           </>
         )}
       </footer>
+
+      {noting && (
+        <VideoNoteRecorder
+          roomId={room.id}
+          replyTo={reply?.id ?? null}
+          onSent={(m) => {
+            append(m);
+            setReply(null);
+          }}
+          onClose={() => setNoting(false)}
+        />
+      )}
 
       {dragOver && (
         <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-teal-500/10 backdrop-blur-[1px]">
@@ -1391,8 +1412,10 @@ export function RoomView({
           <button onClick={() => setLightbox(null)} aria-label="Yopish" className="absolute right-4 top-4 cursor-pointer rounded-full bg-white/10 p-2 text-white hover:bg-white/20">
             <X className="h-6 w-6" />
           </button>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/api/chat/media?m=${lightbox}`} alt="Rasm" className="max-h-full max-w-full rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />
+          <ShotGuard on={lightbox.guard} className="max-h-full max-w-full">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/api/chat/media?m=${lightbox.id}`} alt="Rasm" className="max-h-full max-w-full rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />
+          </ShotGuard>
         </div>
       )}
 
@@ -1478,6 +1501,7 @@ const onlyEmoji = (t: string) => t.length <= 24 && EMOJI_ONLY.test(t.trim());
 function preview(m: ChatMessageItem): string {
   if (m.sticker) return `${m.sticker} Stiker`;
   if (m.voice) return "🎤 Ovozli xabar";
+  if (m.videoNote) return "📹 Video xabar";
   if (m.image) return m.text ? `🖼 ${m.text}` : "🖼 Rasm";
   return m.text;
 }
@@ -1541,7 +1565,9 @@ const Bubble = memo(function Bubble({
   const cancelPress = () => {
     if (press.current) clearTimeout(press.current);
   };
-  const bare = (Boolean(m.sticker) || Boolean(m.gif)) && !m.deleted;
+  // Boshqaning himoyalangan rasmi/videosi (o'zimniki — himoyasiz)
+  const guard = Boolean(m.senderGuard) && !mine;
+  const bare = (Boolean(m.sticker) || Boolean(m.gif) || Boolean(m.videoNote)) && !m.deleted;
   const pstyle = m.senderStyle;
   const bubble = pstyle && !bare && !m.image ? bubbleOf(pstyle.bubble) : null;
   const handlers = {
@@ -1678,7 +1704,8 @@ const Bubble = memo(function Bubble({
             </div>
           ) : m.image ? (
             <div>
-              <button type="button" onClick={() => onAction({ t: "image", id: m.id })} className="block cursor-zoom-in" aria-label="Rasmni kattalashtirish">
+              <button type="button" onClick={() => onAction({ t: "image", id: m.id, guard: guard })} className="block cursor-zoom-in" aria-label="Rasmni kattalashtirish">
+                <ShotGuard on={guard} className="rounded-2xl">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`/api/chat/media?m=${m.id}`}
@@ -1690,6 +1717,7 @@ const Bubble = memo(function Bubble({
                   className="max-h-80 max-w-full rounded-2xl bg-slate-200 object-cover dark:bg-slate-700"
                   style={{ aspectRatio: `${m.image.width} / ${m.image.height}`, width: Math.min(280, m.image.width), height: "auto" }}
                 />
+                </ShotGuard>
               </button>
               <p className="whitespace-pre-wrap break-words px-2 pb-1 pt-1 text-right">
                 {m.text && (
@@ -1699,6 +1727,13 @@ const Bubble = memo(function Bubble({
                 )}
                 {stamp}
               </p>
+            </div>
+          ) : m.videoNote ? (
+            <div className="flex flex-col items-end gap-0.5">
+              <ShotGuard on={guard} className="rounded-full">
+                <VideoNotePlayer id={m.id} duration={m.videoNote.duration} />
+              </ShotGuard>
+              {stamp}
             </div>
           ) : m.voice ? (
             <div className="flex items-center gap-2">

@@ -92,13 +92,18 @@ async function studentIndex(userId: string, gamificationOn: boolean): Promise<Se
   if (!scope?.groupId) return [];
   const now = new Date();
 
-  const [lessons, exams, quests, products] = await Promise.all([
+  const [lessons, exams, quests, products, students, groups] = await Promise.all([
     Lesson.find({ groupId: scope.groupId, isPublished: true }).select(LESSON_FIELDS).sort({ quarter: -1, order: -1 }).lean<LessonRow[]>(),
     Exam.find({ groupIds: scope.groupId, isPublished: true }).select("title description quarter startTime endTime").sort({ startTime: -1 }).lean(),
     gamificationOn ? Quest.find({ status: "published", isActive: true }).select("title description audience status isActive startsAt endsAt").lean() : [],
     Product.find({ isActive: true }).select("title description category price").lean(),
+    // Sinfdoshlar va boshqa o'quvchilar — faqat ism va guruh (login va boshqa ma'lumot yo'q), ommaviy profilga
+    User.find({ role: "student", groupId: { $ne: null }, _id: { $ne: new mongoose.Types.ObjectId(userId) } }).select("fullName groupId").sort({ fullName: 1 }).limit(2000).lean(),
+    Group.find({ isActive: true }).select("name shortName grade").lean(),
   ]);
   const quizzes = await Quiz.find({ lessonId: { $in: lessons.map((l) => l._id) }, isPublished: true }).select("lessonId").lean();
+  const groupName = new Map(groups.map((g) => [String(g._id), groupShortName(g)]));
+  const mine = String(scope.groupId);
 
   return [
     ...lessonItems(lessons, { href: (id) => `/lessons/${id}`, quizLessons: new Set(quizzes.map((q) => String(q.lessonId))), mentor: false }),
@@ -125,6 +130,16 @@ async function studentIndex(userId: string, gamificationOn: boolean): Promise<Se
         keywords: `topshiriq ${(q.description ?? "").slice(0, 160)}`,
       })),
     ...products.map((p) => productItem(p, "/shop")),
+    ...students
+      .filter((s) => groupName.has(String(s.groupId)))
+      .map((s): SearchItem => ({
+        id: `student:${String(s._id)}`,
+        kind: "student",
+        title: s.fullName,
+        subtitle: `${groupName.get(String(s.groupId))} guruhi${String(s.groupId) === mine ? " · sinfdosh" : ""}`,
+        href: `/u/${String(s._id)}`,
+        keywords: "oquvchi profil sinfdosh",
+      })),
   ];
 }
 

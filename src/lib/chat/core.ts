@@ -294,6 +294,8 @@ export interface ChatMessageItem {
   text: string;
   /** Ovozli xabar: eshitish manzili /api/chat/media?m=<id> */
   voice: { duration: number } | null;
+  /** Dumaloq video xabar: manzil /api/chat/media?m=<id> */
+  videoNote: { duration: number } | null;
   /** Rasm: ko'rish manzili /api/chat/media?m=<id> */
   image: { width: number; height: number } | null;
   /** Stiker (emoji yoki animatsiyali premium "a:…") */
@@ -304,6 +306,8 @@ export interface ChatMessageItem {
   senderStyle: PremiumStyle | null;
   /** Faxriy unvon (Millioner, Boy, XP lideri) */
   senderTitle?: UserTitle | null;
+  /** Yuboruvchi skrinshotdan himoyani yoqqan: rasm/video himoyalangan ko'rsatiladi */
+  senderGuard?: boolean;
   /** Personajli GIF uchun yuboruvchining personaji */
   senderLook: GameLook | null;
   /** Platforma yangiligi posti (rasm + matn karta) */
@@ -339,6 +343,7 @@ export function toItem(m: {
   senderRole: "mentor" | "student";
   text?: string;
   voice?: { duration: number } | null;
+  videoNote?: { duration: number } | null;
   image?: { width: number; height: number } | null;
   sticker?: string | null;
   gif?: string | null;
@@ -362,6 +367,7 @@ export function toItem(m: {
     senderRole: m.senderRole,
     text: gone ? "" : m.text ?? "",
     voice: m.voice && !gone ? { duration: m.voice.duration } : null,
+    videoNote: m.videoNote && !gone ? { duration: m.videoNote.duration } : null,
     image: m.image && !gone ? { width: m.image.width, height: m.image.height } : null,
     sticker: m.sticker && !gone ? m.sticker : null,
     gif: m.gif && !gone ? m.gif : null,
@@ -536,7 +542,7 @@ export async function loadMessages(roomId: Id, opts: { after?: string | null; be
 export async function withSenders(items: ChatMessageItem[]): Promise<ChatMessageItem[]> {
   const ids = [...new Set(items.map((m) => m.senderId))].filter((id) => mongoose.isValidObjectId(id));
   if (ids.length === 0) return items;
-  const users = await User.find({ _id: { $in: ids.map(oid) } }).select("premiumUntil premiumStyle character level").lean();
+  const users = await User.find({ _id: { $in: ids.map(oid) } }).select("premiumUntil premiumStyle character level chatNoScreenshot").lean();
   const byId = new Map(users.map((u) => [String(u._id), u]));
   const titles = await topTitles();
   const now = Date.now();
@@ -547,7 +553,8 @@ export async function withSenders(items: ChatMessageItem[]): Promise<ChatMessage
     const wantsLook = m.gif ? gifOf(m.gif)?.kind === "char" : false;
     const look = wantsLook ? gameLook((u.character?.look ?? null) as Partial<GameLook> | null, u.level ?? 1) : null;
     const title = titles.get(m.senderId) ?? null;
-    return style || look || title ? { ...m, senderStyle: style, senderLook: look, senderTitle: title } : m;
+    const guard = Boolean(u.chatNoScreenshot) && Boolean(m.image || m.videoNote);
+    return style || look || title || guard ? { ...m, senderStyle: style, senderLook: look, senderTitle: title, senderGuard: guard || undefined } : m;
   });
 }
 
@@ -587,11 +594,12 @@ export async function loadChanged(roomId: Id, since: Date, minId?: mongoose.Type
 }
 
 /** Xabar tavsifi: ro'yxatda, iqtibosda va bildirishnomada */
-export function previewOf(m: { text?: string; voice?: unknown; image?: unknown; sticker?: string | null; gif?: string | null; news?: string | null }): string {
+export function previewOf(m: { text?: string; voice?: unknown; videoNote?: unknown; image?: unknown; sticker?: string | null; gif?: string | null; news?: string | null }): string {
   if (m.news) return `📢 ${newsCard(m.news)?.title ?? "Yangilik"}`;
   if (m.gif) return `🎞️ GIF${gifOf(m.gif) ? ` · ${gifOf(m.gif)!.caption}` : ""}`;
   if (m.sticker) return `${premiumSticker(m.sticker)?.emoji ?? m.sticker} Stiker`;
   if (m.voice) return "🎤 Ovozli xabar";
+  if (m.videoNote) return "📹 Video xabar";
   if (m.image) return m.text ? `🖼 ${m.text}` : "🖼 Rasm";
   return m.text ?? "";
 }
@@ -622,6 +630,7 @@ export async function postChatMessage(
   body: {
     text?: string;
     voice?: { key: string; mime: string; duration: number; size: number };
+    videoNote?: { key: string; mime: string; duration: number; size: number };
     image?: { key: string; mime: string; width: number; height: number; size: number };
     sticker?: string;
     gif?: string;
@@ -650,7 +659,7 @@ export async function postChatMessage(
   let replyTo: { id: mongoose.Types.ObjectId; senderName: string; text: string } | null = null;
   let replyToUserId: string | null = null;
   if (body.replyToId && mongoose.isValidObjectId(body.replyToId)) {
-    const orig = await ChatMessage.findOne({ _id: oid(body.replyToId), roomId: room._id, deletedAt: null }).select("senderId senderName text voice image sticker gif").lean();
+    const orig = await ChatMessage.findOne({ _id: oid(body.replyToId), roomId: room._id, deletedAt: null }).select("senderId senderName text voice videoNote image sticker gif").lean();
     if (orig) {
       replyTo = { id: orig._id, senderName: orig.senderName, text: previewOf(orig).slice(0, 120) };
       replyToUserId = String(orig.senderId);
@@ -665,6 +674,7 @@ export async function postChatMessage(
     senderRole: v.role,
     text,
     voice: body.voice ?? null,
+    videoNote: body.videoNote ?? null,
     image: body.image ?? null,
     sticker: body.sticker && (isSticker(body.sticker) || isPremiumSticker(body.sticker)) ? body.sticker : null,
     gif: body.gif && isGif(body.gif) ? body.gif : null,
@@ -736,6 +746,7 @@ export async function forwardChatMessage(messageId: string, roomIds: string[], v
   const body = {
     text: orig.text ?? "",
     voice: orig.voice ?? undefined,
+    videoNote: orig.videoNote ?? undefined,
     image: orig.image ?? undefined,
     sticker: orig.sticker ?? undefined,
     gif: orig.gif ?? undefined,

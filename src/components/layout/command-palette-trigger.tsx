@@ -40,7 +40,7 @@ export function SearchButton({ className }: { className?: string } = {}) {
       )}
     >
       <Search className="w-4 h-4 shrink-0" />
-      <span className="hidden lg:inline truncate">Dars, material, sahifa…</span>
+      <span className="hidden lg:inline truncate">O&apos;quvchi, dars, sahifa…</span>
       <kbd className="hidden lg:inline ml-auto rounded-md border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-400">
         {shortcut}
       </kbd>

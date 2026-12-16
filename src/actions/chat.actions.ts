@@ -551,6 +551,8 @@ export interface ChatSettings {
   hideOnline: boolean;
   /** Premium: «yozmoqda»ni yashirish */
   hideTyping: boolean;
+  /** Rasm/video/storislarim skrinshotdan himoyalangan (hammaga ochiq) */
+  noScreenshot: boolean;
   /** Kim yangi shaxsiy suhbat boshlay oladi */
   dmFrom: ChatAllow;
   /** Kim chat guruhiga qo'sha oladi */
@@ -560,7 +562,7 @@ export interface ChatSettings {
 }
 
 async function settingsOf(v: ChatViewer): Promise<ChatSettings | null> {
-  const u = await User.findById(v.userId).select("chatHideReads chatHideOnline chatHideTyping chatDmFrom chatAddFrom chatBlocked premiumUntil").lean();
+  const u = await User.findById(v.userId).select("chatHideReads chatHideOnline chatHideTyping chatNoScreenshot chatDmFrom chatAddFrom chatBlocked premiumUntil").lean();
   if (!u) return null;
   const blocked = (u.chatBlocked ?? []).length ? await User.find({ _id: { $in: u.chatBlocked } }).select("fullName").sort({ fullName: 1 }).lean() : [];
   return {
@@ -568,6 +570,7 @@ async function settingsOf(v: ChatViewer): Promise<ChatSettings | null> {
     hideReads: Boolean(u.chatHideReads),
     hideOnline: Boolean(u.chatHideOnline),
     hideTyping: Boolean(u.chatHideTyping),
+    noScreenshot: Boolean(u.chatNoScreenshot),
     dmFrom: isChatAllow(u.chatDmFrom) ? u.chatDmFrom : "all",
     addFrom: isChatAllow(u.chatAddFrom) ? u.chatAddFrom : "all",
     blocked: blocked.map((b) => ({ id: String(b._id), name: b.fullName })),
@@ -593,7 +596,7 @@ const PREMIUM_KEYS = { hideReads: "chatHideReads", hideOnline: "chatHideOnline",
  * Sozlamalarni o'zgartirish. Yashirish sozlamalarini yoqish — faqat Premium (o'chirish — hammaga mumkin);
  * kim yoza oladi / qo'sha oladi — hammaga. Hech biri ustozga ta'sir qilmaydi.
  */
-export async function setChatSettingsAction(patch: Partial<Pick<ChatSettings, "hideReads" | "hideOnline" | "hideTyping" | "dmFrom" | "addFrom">>): Promise<Result<ChatSettings>> {
+export async function setChatSettingsAction(patch: Partial<Pick<ChatSettings, "hideReads" | "hideOnline" | "hideTyping" | "noScreenshot" | "dmFrom" | "addFrom">>): Promise<Result<ChatSettings>> {
   try {
     const v = await viewer();
     if (!v) return fail("Tizimga kiring");
@@ -612,6 +615,10 @@ export async function setChatSettingsAction(patch: Partial<Pick<ChatSettings, "h
         if (!premium) return fail("Bu sozlama — IT Xiva Premium uchun");
       }
       $set[field] = val;
+    }
+    if (patch.noScreenshot !== undefined) {
+      if (typeof patch.noScreenshot !== "boolean") return fail("Noto'g'ri qiymat");
+      $set.chatNoScreenshot = patch.noScreenshot;
     }
     for (const [key, field] of [["dmFrom", "chatDmFrom"], ["addFrom", "chatAddFrom"]] as const) {
       const val = patch[key];

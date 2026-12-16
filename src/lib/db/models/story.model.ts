@@ -5,6 +5,8 @@ import mongoose, { Schema, Model } from "mongoose";
  * story — galereyadan, qayta ko'rish mumkin; instant — kameradan tezkor rasm, har kim bir marta ko'radi.
  */
 export type StoryKind = "story" | "instant";
+/** Kim ko'radi: hamma (sukut), o'z o'quv guruhi yoki faqat tanlanganlar. hideIds — shulardan yashiriladi. Ustoz — har doim ko'radi */
+export type StoryAudience = "all" | "followers" | "group" | "custom";
 
 export interface IStory {
   _id: mongoose.Types.ObjectId;
@@ -12,8 +14,19 @@ export interface IStory {
   kind: StoryKind;
   key: string;
   mime: string;
+  /** Rasm yoki video (storis — 20 s, instant — 10 s gacha) */
+  media: "image" | "video";
+  /** Video uzunligi, soniya */
+  duration?: number | null;
   caption: string;
   views: { userId: mongoose.Types.ObjectId; at: Date }[];
+  audience: StoryAudience;
+  /** audience = group: egasining o'quv guruhi */
+  groupId?: mongoose.Types.ObjectId | null;
+  allowIds: mongoose.Types.ObjectId[];
+  hideIds: mongoose.Types.ObjectId[];
+  likes: { userId: mongoose.Types.ObjectId; at: Date }[];
+  comments: { _id: mongoose.Types.ObjectId; userId: mongoose.Types.ObjectId; name: string; text: string; at: Date }[];
   expiresAt: Date;
   createdAt: Date;
 }
@@ -24,8 +37,19 @@ const StorySchema = new Schema<IStory>(
     kind: { type: String, enum: ["story", "instant"], required: true },
     key: { type: String, required: true },
     mime: { type: String, required: true },
+    media: { type: String, enum: ["image", "video"], default: "image" },
+    duration: { type: Number, default: null },
     caption: { type: String, default: "", maxlength: 150 },
     views: { type: [new Schema({ userId: Schema.Types.ObjectId, at: Date }, { _id: false })], default: [] },
+    audience: { type: String, enum: ["all", "followers", "group", "custom"], default: "all" },
+    groupId: { type: Schema.Types.ObjectId, default: null },
+    allowIds: { type: [Schema.Types.ObjectId], default: [] },
+    hideIds: { type: [Schema.Types.ObjectId], default: [] },
+    likes: { type: [new Schema({ userId: Schema.Types.ObjectId, at: Date }, { _id: false })], default: [] },
+    comments: {
+      type: [new Schema({ userId: Schema.Types.ObjectId, name: String, text: { type: String, maxlength: 300 }, at: Date })],
+      default: [],
+    },
     expiresAt: { type: Date, required: true },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
@@ -36,4 +60,27 @@ StorySchema.index({ userId: 1, createdAt: -1 });
 export const Story: Model<IStory> = mongoose.models.Story || mongoose.model<IStory>("Story", StorySchema);
 
 export const STORY_TTL_MS = 24 * 3_600_000;
-export const STORIES_PER_DAY = 10;
+/** Kunlik limit: storis — 5 ta, instant — 10 ta */
+export const STORIES_PER_DAY = 5;
+export const INSTANTS_PER_DAY = 10;
+/** Video: eng uzun (soniya) va eng katta hajm */
+export const STORY_VIDEO_MAX_S = { story: 20, instant: 10 } as const;
+export const STORY_VIDEO_MAX_BYTES = { story: 30 * 1024 * 1024, instant: 15 * 1024 * 1024 } as const;
+export const STORY_VIDEO_TYPES: Record<string, string> = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+export const STORY_COMMENTS_MAX = 200;
+
+/** Shu odam storisni ko'ra oladimi: ustoz va egasi — har doim; yashirilganlar — yo'q; keyin auditoriya bo'yicha */
+export function canSeeStory(
+  s: Pick<IStory, "userId" | "audience" | "groupId" | "allowIds" | "hideIds">,
+  v: { userId: string; role: string; groupId?: string | null },
+  /** Ko'ruvchi obuna bo'lganlar («Obunachilarimga» uchun) */
+  following?: Set<string>
+): boolean {
+  if (v.role === "mentor" || String(s.userId) === v.userId) return true;
+  if ((s.hideIds ?? []).some((id) => String(id) === v.userId)) return false;
+  const audience = s.audience ?? "all";
+  if (audience === "followers") return Boolean(following?.has(String(s.userId)));
+  if (audience === "group") return Boolean(v.groupId) && String(s.groupId ?? "") === v.groupId;
+  if (audience === "custom") return (s.allowIds ?? []).some((id) => String(id) === v.userId);
+  return true;
+}

@@ -6,9 +6,11 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { ChatMessage, ChatRoom } from "@/lib/db/models/chat.model";
 import { canEditRoomAvatar, canRead, canWrite, postChatMessage } from "@/lib/chat/core";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { getDownloadPresignedUrl, uploadBuffer } from "@/lib/storage/r2";
+import { getDownloadPresignedUrl, getUploadPresignedUrl, uploadBuffer } from "@/lib/storage/r2";
 
-// Chat media: ovozli xabar va rasm.
+// Chat media: ovozli xabar, rasm va dumaloq video xabar.
+// Dumaloq video (60 s gacha) server xotirasidan o'tmaydi: POST JSON {action:"note-sign"} → imzolangan havola, brauzer
+// omborga to'g'ridan-to'g'ri yuklaydi → {action:"note"} xabarni yaratadi. Fayllar chat/note/ ostida (30 kunda o'chadi).
 // POST (multipart): room, kind = "voice" | "image", file, voice uchun duration, rasm uchun width/height/caption/replyTo.
 // GET ?m=<xabar id> — ruxsat tekshirilib, vaqtinchalik (10 daqiqalik) havolaga yo'naltiriladi.
 // Guruh rasmi: POST kind = "avatar" (file; bo'sh bo'lsa — o'chiriladi), GET ?room=<id> — chat/avatar/ ostida (o'chmaydi).
@@ -22,6 +24,9 @@ const IMAGE_MAX_BYTES = 4 * 1024 * 1024;
 /** Guruh rasmi brauzerda 256 px ga kichraytirib yuboriladi */
 const AVATAR_MAX_BYTES = 1024 * 1024;
 const VOICE_TYPES: Record<string, string> = { "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/aac": "aac", "audio/mpeg": "mp3", "audio/x-m4a": "m4a" };
+const NOTE_MAX_BYTES = 12 * 1024 * 1024;
+const NOTE_MAX_SECONDS = 60;
+const NOTE_TYPES: Record<string, string> = { "video/webm": "webm", "video/mp4": "mp4" };
 const IMAGE_TYPES: Record<string, string> = { "image/webp": "webp", "image/jpeg": "jpg", "image/png": "png", "image/gif": "gif" };
 
 const err = (error: string, status = 400) => NextResponse.json({ success: false, error }, { status, headers: NO_STORE });
@@ -42,6 +47,7 @@ export async function POST(req: NextRequest) {
   const rate = checkRateLimit(`chat_media_${user.userId}`, 12, 60_000);
   if (!rate.allowed) return err(`Juda tez. ${rate.resetInSeconds} soniyadan keyin`, 429);
   try {
+    if (req.headers.get("content-type")?.includes("application/json")) return videoNote(req, user);
     const form = await req.formData();
     const roomId = String(form.get("room") ?? "");
     const kind = String(form.get("kind") ?? "voice");
@@ -89,6 +95,42 @@ export async function POST(req: NextRequest) {
   }
 }
 
+type Viewer = { userId: string; role: "mentor" | "student"; groupId?: string | null; fullName: string };
+
+/** Dumaloq video xabar: avval imzolangan havola, keyin (yuklangach) xabar */
+async function videoNote(req: NextRequest, user: Viewer) {
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const roomId = String(body.room ?? "");
+  if (!mongoose.isValidObjectId(roomId)) return err("Suhbat topilmadi", 404);
+  const mime = String(body.mime ?? "").split(";")[0].trim().toLowerCase();
+  const ext = NOTE_TYPES[mime];
+  if (!ext) return err("Bu video turi qo'llanmaydi");
+  const duration = Math.round(Number(body.duration) || 0);
+  if (duration < 1 || duration > NOTE_MAX_SECONDS) return err("Video xabar 1 soniyadan 1 daqiqagacha bo'lsin");
+  const size = Number(body.size);
+  if (!Number.isInteger(size) || size <= 0) return err("Fayl bo'sh");
+  if (size > NOTE_MAX_BYTES) return err("Video juda katta (12 MB gacha)");
+  const v = { userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName };
+  await connectToDatabase();
+  const room = await ChatRoom.findById(roomId).select("kind groupId members onlyAdmins ownerId admins").lean();
+  if (!room || !canRead(room, v)) return err("Suhbat topilmadi", 404);
+  if (!canWrite(room, v)) return err("Bu suhbatga yoza olmaysiz", 403);
+  const prefix = `chat/note/${roomId}/${user.userId}-`;
+  if (body.action === "note-sign") {
+    const key = `${prefix}${Date.now()}-${crypto.randomBytes(9).toString("base64url")}.${ext}`;
+    const { uploadUrl } = await getUploadPresignedUrl({ key, contentType: mime, contentLength: size, skipTypeCheck: true });
+    return NextResponse.json({ success: true, data: { uploadUrl, key } }, { headers: NO_STORE });
+  }
+  if (body.action !== "note") return err("Noto'g'ri so'rov");
+  const key = String(body.key ?? "");
+  // Kalit faqat shu odam shu suhbat uchun imzolagan bo'lishi mumkin
+  if (!key.startsWith(prefix) || key.includes("..") || !key.endsWith(`.${ext}`)) return err("Fayl topilmadi");
+  const replyToId = typeof body.replyTo === "string" && body.replyTo ? body.replyTo : null;
+  const r = await postChatMessage(roomId, v, { videoNote: { key, mime, duration, size }, replyToId });
+  if (!r.ok) return err(r.error, 403);
+  return NextResponse.json({ success: true, data: r.item }, { headers: NO_STORE });
+}
+
 /** Guruh rasmini qo'yish yoki (fayl bo'lmasa) olib tashlash */
 async function setAvatar(roomId: string, file: FormDataEntryValue | null, user: { userId: string; role: "mentor" | "student"; groupId?: string | null; fullName: string }) {
   await connectToDatabase();
@@ -128,8 +170,8 @@ export async function GET(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("m") ?? "";
   if (!mongoose.isValidObjectId(id)) return err("Topilmadi", 404);
   await connectToDatabase();
-  const msg = await ChatMessage.findById(id).select("roomId voice image deletedAt").lean();
-  const key = msg?.image?.key ?? msg?.voice?.key;
+  const msg = await ChatMessage.findById(id).select("roomId voice videoNote image deletedAt").lean();
+  const key = msg?.image?.key ?? msg?.voice?.key ?? msg?.videoNote?.key;
   if (!msg || !key || msg.deletedAt) return err("Topilmadi", 404);
   const room = await ChatRoom.findById(msg.roomId).select("kind groupId members").lean();
   const v = { userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName };

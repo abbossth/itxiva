@@ -59,6 +59,8 @@ export interface IChatMessage {
   text: string;
   /** Ovozli xabar: R2 kaliti, turi, davomiyligi (soniya) va hajmi */
   voice?: { key: string; mime: string; duration: number; size: number } | null;
+  /** Dumaloq video xabar (Telegramdagidek, 60 s gacha): R2 kaliti, turi, davomiyligi va hajmi */
+  videoNote?: { key: string; mime: string; duration: number; size: number } | null;
   /** Rasm: R2 kaliti, turi, o'lchamlari va hajmi */
   image?: { key: string; mime: string; width: number; height: number; size: number } | null;
   /** Stiker (STICKER_PACKS dagi kod yoki animatsiyali premium stiker "a:…") */
@@ -95,6 +97,7 @@ const ChatMessageSchema = new Schema<IChatMessage>(
     senderRole: { type: String, enum: ["mentor", "student"], required: true },
     text: { type: String, default: "", maxlength: 2000 },
     voice: { type: new Schema({ key: String, mime: String, duration: Number, size: Number }, { _id: false }), default: null },
+    videoNote: { type: new Schema({ key: String, mime: String, duration: Number, size: Number }, { _id: false }), default: null },
     image: { type: new Schema({ key: String, mime: String, width: Number, height: Number, size: Number }, { _id: false }), default: null },
     sticker: { type: String, default: null },
     gif: { type: String, default: null },

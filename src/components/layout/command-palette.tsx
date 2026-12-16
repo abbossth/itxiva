@@ -271,7 +271,7 @@ export function CommandPalette({
   };
 
   const searching = tokens.length > 0;
-  const placeholder = role === "mentor" ? "O'quvchi, dars, guruh, imtihon yoki sahifa…" : "Dars, material, imtihon, topshiriq yoki sahifa…";
+  const placeholder = role === "mentor" ? "O'quvchi, dars, guruh, imtihon yoki sahifa…" : "O'quvchi, dars, material, imtihon yoki sahifa…";
   let position = 0;
 
   return (

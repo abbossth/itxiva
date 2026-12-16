@@ -4,22 +4,37 @@ import mongoose from "mongoose";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { connectToDatabase } from "@/lib/db/connect";
 import { User } from "@/lib/db/models/user.model";
-import { Story, type StoryKind } from "@/lib/db/models/story.model";
+import { ChatRoom } from "@/lib/db/models/chat.model";
+import { STORY_COMMENTS_MAX, Story, canSeeStory, type IStory, type StoryAudience, type StoryKind } from "@/lib/db/models/story.model";
 import { AuditLog } from "@/lib/db/models/audit-log.model";
 import { isPremium } from "@/lib/premium";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { dmKeyOf, postChatMessage } from "@/lib/chat/core";
+import { refusing } from "@/lib/chat/privacy";
+import { dropFeed, feedRows } from "@/lib/stories-feed";
+import { followingIds } from "@/lib/follows";
 
 type Result<T> = { success: true; data: T } | { success: false; error: string };
 const fail = (error: string): { success: false; error: string } => ({ success: false, error });
 const valid = (id: unknown): id is string => typeof id === "string" && mongoose.isValidObjectId(id);
+const oid = (id: string) => new mongoose.Types.ObjectId(id);
+const clean = (t: unknown, max: number) => (typeof t === "string" ? t.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
 export interface StoryItem {
   id: string;
   kind: StoryKind;
+  media: "image" | "video";
+  duration: number | null;
   caption: string;
   at: string;
   seen: boolean;
+  likes: number;
+  liked: boolean;
+  comments: number;
   /** Egasi va ustozga: necha kishi ko'rgan */
   views: number | null;
+  /** Egasi va ustozga: kimga ko'rinadi */
+  audience: StoryAudience | null;
 }
 export interface StoryUser {
   userId: string;
@@ -27,6 +42,10 @@ export interface StoryUser {
   role: "mentor" | "student";
   mine: boolean;
   unseen: boolean;
+  /** Ko'ruvchi unga obuna bo'lgan */
+  followed: boolean;
+  /** Egasi skrinshotdan himoyani yoqqan */
+  guard: boolean;
   items: StoryItem[];
 }
 export interface StoriesFeed {
@@ -34,11 +53,22 @@ export interface StoriesFeed {
   /** Joylay oladimi (Premium yoki ustoz) */
   canPost: boolean;
   isMentor: boolean;
+  /** O'quv guruhi bormi («Guruhimga» tanlovi uchun) */
+  hasGroup: boolean;
 }
 
 async function me() {
   const s = await getCurrentUser();
   return s && !s.mustChangePassword ? s : null;
+}
+type Me = NonNullable<Awaited<ReturnType<typeof me>>>;
+
+/** Ko'ra oladigan, muddati o'tmagan storis (bo'lmasa — null) */
+async function visible(id: string, s: Me) {
+  const st = await Story.findOne({ _id: id, expiresAt: { $gt: new Date() } }).lean();
+  if (!st) return null;
+  const following = st.audience === "followers" && String(st.userId) !== s.userId && s.role !== "mentor" ? await followingIds(s.userId) : undefined;
+  return canSeeStory(st, s, following) ? st : null;
 }
 
 /** Hozirgi storislar: o'zimniki birinchi, keyin ko'rilmaganlar, keyin eng yangilari. Ko'rilgan instantlar ko'rsatilmaydi */
@@ -46,30 +76,40 @@ export async function getStoriesAction(): Promise<Result<StoriesFeed>> {
   const s = await me();
   if (!s) return fail("Tizimga kiring");
   await connectToDatabase();
-  const [list, user] = await Promise.all([
-    Story.find({ expiresAt: { $gt: new Date() } }).sort({ createdAt: 1 }).limit(500).lean(),
-    User.findById(s.userId).select("premiumUntil").lean(),
-  ]);
+  const [{ rows: list, people }, user] = await Promise.all([feedRows(), s.role === "mentor" ? null : User.findById(s.userId).select("premiumUntil").lean()]);
   const mentor = s.role === "mentor";
-  const people = new Map(
-    (await User.find({ _id: { $in: [...new Set(list.map((x) => String(x.userId)))] } }).select("fullName role").lean()).map((u) => [String(u._id), u])
-  );
+  // Obunalar — bitta indeksli so'rov (tasma uchun ham: obuna bo'linganlar oldinroq)
+  const following = await followingIds(s.userId);
+  const shown = list.filter((x) => canSeeStory(x, s, following));
   const byUser = new Map<string, StoryUser>();
-  for (const x of list) {
+  for (const x of shown) {
     const uid = String(x.userId);
     const u = people.get(uid);
     if (!u) continue;
     const mine = uid === s.userId;
     const seen = x.views.some((v) => String(v.userId) === s.userId);
     if (x.kind === "instant" && seen && !mine && !mentor) continue;
-    const entry = byUser.get(uid) ?? { userId: uid, name: u.fullName, role: u.role === "mentor" ? "mentor" : "student", mine, unseen: false, items: [] };
-    entry.items.push({ id: String(x._id), kind: x.kind, caption: x.caption, at: new Date(x.createdAt).toISOString(), seen: mine || seen, views: mine || mentor ? x.views.length : null });
+    const entry = byUser.get(uid) ?? { userId: uid, name: u.fullName, role: u.role === "mentor" ? "mentor" : "student", mine, unseen: false, followed: following.has(uid), guard: u.guard && !mine, items: [] } as StoryUser;
+    entry.items.push({
+      id: String(x._id),
+      kind: x.kind,
+      media: x.media ?? "image",
+      duration: x.duration ?? null,
+      caption: x.caption,
+      at: new Date(x.createdAt).toISOString(),
+      seen: mine || seen,
+      likes: (x.likes ?? []).length,
+      liked: (x.likes ?? []).some((l) => String(l.userId) === s.userId),
+      comments: x.commentCount ?? 0,
+      views: mine || mentor ? x.views.length : null,
+      audience: mine || mentor ? x.audience ?? "all" : null,
+    });
     if (!mine && !seen) entry.unseen = true;
     byUser.set(uid, entry);
   }
   const last = (u: StoryUser) => u.items[u.items.length - 1]?.at ?? "";
-  const users = [...byUser.values()].sort((a, b) => Number(b.mine) - Number(a.mine) || Number(b.unseen) - Number(a.unseen) || last(b).localeCompare(last(a)));
-  return { success: true, data: { users, canPost: mentor || isPremium(user?.premiumUntil), isMentor: mentor } };
+  const users = [...byUser.values()].sort((a, b) => Number(b.mine) - Number(a.mine) || Number(b.unseen) - Number(a.unseen) || Number(b.followed) - Number(a.followed) || last(b).localeCompare(last(a)));
+  return { success: true, data: { users, canPost: mentor || isPremium(user?.premiumUntil), isMentor: mentor, hasGroup: Boolean(s.groupId) } };
 }
 
 /** Ko'rildi (bir marta yoziladi) */
@@ -78,26 +118,138 @@ export async function markStorySeenAction(id: string): Promise<Result<{ ok: true
   if (!s) return fail("Tizimga kiring");
   if (!valid(id)) return fail("Topilmadi");
   await connectToDatabase();
-  await Story.updateOne(
-    { _id: id, userId: { $ne: new mongoose.Types.ObjectId(s.userId) }, "views.userId": { $ne: new mongoose.Types.ObjectId(s.userId) } },
-    { $push: { views: { userId: new mongoose.Types.ObjectId(s.userId), at: new Date() } } }
-  );
+  if (!(await visible(id, s))) return fail("Topilmadi");
+  const r = await Story.updateOne({ _id: id, userId: { $ne: oid(s.userId) }, "views.userId": { $ne: oid(s.userId) } }, { $push: { views: { userId: oid(s.userId), at: new Date() } } });
+  if (r.modifiedCount) dropFeed();
   return { success: true, data: { ok: true } };
 }
 
-/** Kim ko'rdi — egasi va ustoz uchun */
-export async function storyViewersAction(id: string): Promise<Result<{ name: string; at: string }[]>> {
+/** ❤️ qo'yish / olib tashlash */
+export async function toggleStoryLikeAction(id: string): Promise<Result<{ liked: boolean; likes: number }>> {
+  const s = await me();
+  if (!s) return fail("Tizimga kiring");
+  if (!valid(id)) return fail("Topilmadi");
+  if (!checkRateLimit(`story_like_${s.userId}`, 60, 60_000).allowed) return fail("Juda tez");
+  await connectToDatabase();
+  const st = await visible(id, s);
+  if (!st) return fail("Topilmadi");
+  const liked = (st.likes ?? []).some((l) => String(l.userId) === s.userId);
+  await Story.updateOne({ _id: st._id }, liked ? { $pull: { likes: { userId: oid(s.userId) } } } : { $push: { likes: { userId: oid(s.userId), at: new Date() } } });
+  dropFeed();
+  return { success: true, data: { liked: !liked, likes: (st.likes ?? []).length + (liked ? -1 : 1) } };
+}
+
+export interface StoryComment {
+  id: string;
+  userId: string;
+  name: string;
+  text: string;
+  at: string;
+  canDelete: boolean;
+}
+export interface StoryDetails {
+  comments: StoryComment[];
+  /** Egasi va ustozga: kim ko'rdi va kim ❤️ bosdi */
+  viewers: { name: string; at: string; liked: boolean }[] | null;
+  likers: string[] | null;
+}
+
+function detailsOf(st: IStory, s: Me, names: Map<string, string>): StoryDetails {
+  const owner = String(st.userId) === s.userId || s.role === "mentor";
+  const likedBy = new Set((st.likes ?? []).map((l) => String(l.userId)));
+  return {
+    comments: (st.comments ?? []).map((c) => ({
+      id: String(c._id),
+      userId: String(c.userId),
+      name: c.name,
+      text: c.text,
+      at: new Date(c.at).toISOString(),
+      canDelete: owner || String(c.userId) === s.userId,
+    })),
+    viewers: owner
+      ? [...st.views].reverse().flatMap((v) => (names.has(String(v.userId)) ? [{ name: names.get(String(v.userId))!, at: new Date(v.at).toISOString(), liked: likedBy.has(String(v.userId)) }] : []))
+      : null,
+    likers: owner ? (st.likes ?? []).flatMap((l) => (names.has(String(l.userId)) ? [names.get(String(l.userId))!] : [])) : null,
+  };
+}
+
+async function detailsFor(st: IStory, s: Me): Promise<StoryDetails> {
+  const owner = String(st.userId) === s.userId || s.role === "mentor";
+  const ids = owner ? [...st.views.map((v) => v.userId), ...(st.likes ?? []).map((l) => l.userId)] : [];
+  const names = new Map((ids.length ? await User.find({ _id: { $in: ids } }).select("fullName").lean() : []).map((u) => [String(u._id), u.fullName]));
+  return detailsOf(st, s, names);
+}
+
+/** Izohlar; egasi va ustozga — kim ko'rdi va ❤️ bosdi */
+export async function storyDetailsAction(id: string): Promise<Result<StoryDetails>> {
   const s = await me();
   if (!s) return fail("Tizimga kiring");
   if (!valid(id)) return fail("Topilmadi");
   await connectToDatabase();
-  const st = await Story.findById(id).select("userId views").lean();
-  if (!st || (String(st.userId) !== s.userId && s.role !== "mentor")) return fail("Topilmadi");
-  const names = new Map((await User.find({ _id: { $in: st.views.map((v) => v.userId) } }).select("fullName").lean()).map((u) => [String(u._id), u.fullName]));
-  return {
-    success: true,
-    data: [...st.views].reverse().flatMap((v) => (names.has(String(v.userId)) ? [{ name: names.get(String(v.userId))!, at: new Date(v.at).toISOString() }] : [])),
-  };
+  const st = await visible(id, s);
+  if (!st) return fail("Topilmadi");
+  return { success: true, data: await detailsFor(st, s) };
+}
+
+/** Izoh yozish (storisni ko'ra oladiganlar ko'radi) */
+export async function commentStoryAction(id: string, text: string): Promise<Result<StoryDetails>> {
+  const s = await me();
+  if (!s) return fail("Tizimga kiring");
+  if (!valid(id)) return fail("Topilmadi");
+  const body = clean(text, 300);
+  if (!body) return fail("Izoh bo'sh");
+  if (!checkRateLimit(`story_comment_${s.userId}`, 10, 60_000).allowed) return fail("Juda tez — birozdan keyin");
+  await connectToDatabase();
+  const st = await visible(id, s);
+  if (!st) return fail("Topilmadi");
+  if ((st.comments ?? []).length >= STORY_COMMENTS_MAX) return fail("Izohlar soni chegarasiga yetdi");
+  await Story.updateOne({ _id: st._id }, { $push: { comments: { _id: new mongoose.Types.ObjectId(), userId: oid(s.userId), name: s.fullName, text: body, at: new Date() } } });
+  dropFeed();
+  const fresh = await Story.findById(st._id).lean();
+  return fresh ? { success: true, data: await detailsFor(fresh, s) } : fail("Topilmadi");
+}
+
+/** Izohni o'chirish: muallifi, storis egasi yoki ustoz */
+export async function deleteStoryCommentAction(id: string, commentId: string): Promise<Result<StoryDetails>> {
+  const s = await me();
+  if (!s) return fail("Tizimga kiring");
+  if (!valid(id) || !valid(commentId)) return fail("Topilmadi");
+  await connectToDatabase();
+  const st = await visible(id, s);
+  const c = st?.comments?.find((x) => String(x._id) === commentId);
+  if (!st || !c) return fail("Topilmadi");
+  if (String(c.userId) !== s.userId && String(st.userId) !== s.userId && s.role !== "mentor") return fail("Topilmadi");
+  await Story.updateOne({ _id: st._id }, { $pull: { comments: { _id: oid(commentId) } } });
+  dropFeed();
+  const fresh = await Story.findById(st._id).lean();
+  return fresh ? { success: true, data: await detailsFor(fresh, s) } : fail("Topilmadi");
+}
+
+/** Storis ostidagi javob — egasining shaxsiy xabariga tushadi */
+export async function replyStoryAction(id: string, text: string): Promise<Result<{ roomId: string }>> {
+  const s = await me();
+  if (!s) return fail("Tizimga kiring");
+  if (!valid(id)) return fail("Topilmadi");
+  const body = clean(text, 1000);
+  if (!body) return fail("Xabar bo'sh");
+  if (!checkRateLimit(`story_reply_${s.userId}`, 15, 60_000).allowed) return fail("Juda tez — birozdan keyin");
+  await connectToDatabase();
+  const st = await visible(id, s);
+  if (!st) return fail("Topilmadi");
+  const ownerId = String(st.userId);
+  if (ownerId === s.userId) return fail("O'z storisingizga javob yozib bo'lmaydi");
+  const key = dmKeyOf(s.userId, ownerId);
+  // Yangi suhbat — egasining «kim yoza oladi» sozlamasi va bloklashi hisobga olinadi
+  if (!(await ChatRoom.exists({ dmKey: key })) && (await refusing([ownerId], s, "dm")).has(ownerId)) return fail("Bu foydalanuvchi shaxsiy xabarlarni cheklagan");
+  const room = await ChatRoom.findOneAndUpdate(
+    { dmKey: key },
+    { $setOnInsert: { kind: "dm", dmKey: key, members: [oid(s.userId), oid(ownerId)] } },
+    { upsert: true, returnDocument: "after" }
+  ).lean();
+  const label = st.kind === "instant" ? "⚡ Instantingizga javob" : `📸 Storisingizga javob${st.caption ? ` («${st.caption.slice(0, 40)}»)` : ""}`;
+  const posted = await postChatMessage(String(room!._id), { userId: s.userId, role: s.role, groupId: s.groupId ?? null, fullName: s.fullName }, { text: `${label}:\n${body}` });
+  if (!posted.ok) return fail(posted.error);
+  return { success: true, data: { roomId: String(room!._id) } };
 }
 
 /** O'chirish: egasi yoki ustoz (ustoz o'chirgani qayd qilinadi) */
@@ -109,6 +261,7 @@ export async function deleteStoryAction(id: string): Promise<Result<{ deleted: t
   const st = await Story.findById(id).select("userId").lean();
   if (!st || (String(st.userId) !== s.userId && s.role !== "mentor")) return fail("Topilmadi");
   await Story.deleteOne({ _id: st._id });
+  dropFeed();
   // Fayl bazadan o'chgach hech kimga berilmaydi; omborni kunlik cron tozalaydi (stories/, 2 kundan eski)
   if (String(st.userId) !== s.userId) await AuditLog.create({ actorId: s.userId, targetUserId: st.userId, action: "STORY_DELETE", details: { storyId: st._id } });
   return { success: true, data: { deleted: true } };

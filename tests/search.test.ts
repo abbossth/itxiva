@@ -100,8 +100,12 @@ describe("getSearchIndex", () => {
     expect(titles).not.toContain("Boshqa guruh darsi");
     expect(titles).not.toContain("8.10 imtihoni");
     expect(titles).not.toContain("Yashirin sovg'a");
-    // Boshqa o'quvchilar va mentor ma'lumotlari o'quvchiga berilmaydi
-    expect(items.some((i) => i.kind === "student" || i.kind === "group")).toBe(false);
+    // Boshqa o'quvchilar — faqat ism va guruh, ommaviy profilga (login, o'zi va mentor yo'q); guruhlar yo'q
+    const people = items.filter((i) => i.kind === "student");
+    expect(people.map((i) => [i.title, i.subtitle])).toEqual([["Vali Aliyev", "8.10 guruhi"]]);
+    expect(people[0].href).toMatch(/^\/u\/[a-f0-9]{24}$/);
+    expect(JSON.stringify(people)).not.toContain("vali\"");
+    expect(items.some((i) => i.kind === "group")).toBe(false);
     expect(JSON.stringify(items)).not.toContain("987654");
 
     const lesson = items.find((i) => i.kind === "lesson" && i.title === "HTML formalar")!;

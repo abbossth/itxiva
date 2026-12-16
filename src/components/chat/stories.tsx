@@ -1,19 +1,40 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Eye, ImagePlus, Plus, Trash2, X, Zap } from "lucide-react";
-import { deleteStoryAction, getStoriesAction, markStorySeenAction, storyViewersAction, type StoriesFeed, type StoryUser } from "@/actions/story.actions";
-import { compressImageToWebP } from "@/lib/upload-client";
+import { Eye, Heart, ImagePlus, MessageCircle, Plus, Send, Trash2, X, Zap } from "lucide-react";
+import {
+  commentStoryAction,
+  deleteStoryAction,
+  deleteStoryCommentAction,
+  getStoriesAction,
+  markStorySeenAction,
+  replyStoryAction,
+  storyDetailsAction,
+  toggleStoryLikeAction,
+  type StoriesFeed,
+  type StoryDetails,
+  type StoryItem,
+  type StoryUser,
+} from "@/actions/story.actions";
+import type { ChatPerson } from "@/actions/chat.actions";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { Initials } from "./people-picker";
+import { Initials, PeoplePicker } from "./people-picker";
+import { ShotGuard } from "./shot-guard";
 
-// Storislar (Premium, faqat rasm): chat ro'yxati tepasida doirachalar. Storis — galereyadan, 24 soat; instant — kameradan,
-// har kim bir marta ko'radi. Ko'rish: 5 soniyadan, chap/o'ng tomonni bosib o'tish, bosib turish — pauza.
+// Storislar va instantlar (Premium; rasm yoki video — storis 20 s, instant 10 s gacha).
+// Storislar — chat ro'yxati tepasida doirachalar; instantlar — Instagramdagidek o'ng o'rtada kartalar to'plami, bir marta ko'riladi.
+// Ko'rish: rasm 5 s, video — oxirigacha; chap/o'ng tomonni bosib o'tish, bosib turish — pauza.
+// Pastda: javob (egasining shaxsiy xabariga boradi), ❤️, izohlar; egasi va ustoz — kim ko'rdi/❤️ bosdi va o'chirish.
 
-const SLIDE_MS = 5000;
+const IMAGE_MS = 5000;
+const POLL_MS = 90_000;
+const VIDEO_MAX_S = { story: 20, instant: 10 } as const;
+type Kind = "story" | "instant";
+type Audience = "all" | "followers" | "group" | "custom";
+
 function ago(iso: string): string {
   const m = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000));
   if (m < 1) return "hozirgina";
@@ -21,180 +42,364 @@ function ago(iso: string): string {
   return `${Math.floor(m / 60)} soat oldin`;
 }
 
-async function upload(file: File, kind: "story" | "instant", caption = ""): Promise<string | null> {
-  const blob = file.type === "image/gif" ? file : await compressImageToWebP(file);
-  const fd = new FormData();
-  fd.set("kind", kind);
-  fd.set("caption", caption);
-  fd.set("file", new File([blob], "story.webp", { type: blob.type || "image/webp" }));
-  const r = await fetch("/api/stories", { method: "POST", body: fd });
-  const d = (await r.json().catch(() => ({}))) as { success?: boolean; error?: string };
-  return d.success ? null : d.error || "Yuklab bo'lmadi";
+function videoDuration(file: File): Promise<number> {
+  return new Promise((resolve) => {
+    const v = document.createElement("video");
+    v.preload = "metadata";
+    const url = URL.createObjectURL(file);
+    v.onloadedmetadata = () => {
+      URL.revokeObjectURL(url);
+      resolve(Number.isFinite(v.duration) ? v.duration : 0);
+    };
+    v.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(0);
+    };
+    v.src = url;
+  });
 }
 
-export function StoriesBar() {
-  const { toast } = useToast();
-  const [feed, setFeed] = useState<StoriesFeed | null>(null);
-  const [view, setView] = useState<number | null>(null);
-  const [menu, setMenu] = useState(false);
-  const [draft, setDraft] = useState<{ file: File; url: string } | null>(null);
-  const [caption, setCaption] = useState("");
-  const [busy, setBusy] = useState(false);
-  const gallery = useRef<HTMLInputElement>(null);
-  const camera = useRef<HTMLInputElement>(null);
+type Draft = { kind: Kind; file: File; url: string; video: boolean; duration: number };
+type AudienceForm = { audience: Audience; allow: ChatPerson[]; hide: ChatPerson[]; caption: string };
 
-  const load = useCallback(async () => {
-    const r = await getStoriesAction();
-    if (r.success) setFeed(r.data);
+/** Tez siqish: createImageBitmap + canvas, uzun tomoni 1280 px, WEBP ~0.8 (odatda 100–300 KB) */
+async function squeeze(file: File): Promise<Blob> {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * k);
+    const h = Math.round(bmp.height * k);
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext("2d")!.drawImage(bmp, 0, 0, w, h);
+    bmp.close();
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", 0.8));
+    if (blob && blob.type === "image/webp") return blob;
+    return (await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.82))) ?? file;
+  } catch {
+    return file;
+  }
+}
+
+/** Joylash: fayl serverdan o'tmaydi — imzolangan havola, omborga to'g'ridan-to'g'ri, keyin yozuv */
+async function publish(d: Draft, f: AudienceForm): Promise<string | null> {
+  const aud = { audience: f.audience, allow: f.allow.map((p) => p.id), hide: f.hide.map((p) => p.id) };
+  const body = d.video ? d.file : await squeeze(d.file);
+  const type = d.video ? d.file.type || "video/mp4" : body.type || "image/jpeg";
+  const base = { kind: d.kind, contentType: type, duration: d.duration, caption: f.caption, ...aud };
+  const call = async (extra: object) => {
+    const r = await fetch("/api/stories", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...base, ...extra }) });
+    return (await r.json().catch(() => ({}))) as { success?: boolean; error?: string; data?: { uploadUrl: string; key: string } };
+  };
+  const signed = await call({ action: "sign", size: body.size });
+  if (!signed.success || !signed.data) return signed.error || "Yuklab bo'lmadi";
+  const put = await fetch(signed.data.uploadUrl, { method: "PUT", headers: { "Content-Type": type }, body });
+  if (!put.ok) return "Faylni yuklab bo'lmadi — internetni tekshiring";
+  const made = await call({ action: "create", key: signed.data.key });
+  return made.success ? null : made.error || "Yuklab bo'lmadi";
+}
+
+/** Storislar tasmasi: sahifa ko'rinib turganda 90 s da bir yangilanadi (bazaga yuk tushmasin) */
+function useFeed() {
+  const [feed, setFeed] = useState<StoriesFeed | null>(null);
+  const reload = useCallback(() => {
+    void getStoriesAction().then((r) => r.success && setFeed(r.data));
   }, []);
   useEffect(() => {
     let alive = true;
-    const tick = () => void getStoriesAction().then((r) => alive && r.success && setFeed(r.data));
+    const tick = () => {
+      if (document.visibilityState === "visible") void getStoriesAction().then((r) => alive && r.success && setFeed(r.data));
+    };
     tick();
-    const id = setInterval(tick, 60_000);
+    const id = setInterval(tick, POLL_MS);
+    document.addEventListener("visibilitychange", tick);
     return () => {
       alive = false;
       clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
     };
   }, []);
+  return [feed, reload] as const;
+}
 
-  const mine = feed?.users.find((u) => u.mine) ?? null;
-  const others = feed?.users.filter((u) => !u.mine) ?? [];
-  if (!feed || (!feed.canPost && others.length === 0)) return null;
+/** Faqat shu turdagi elementlar bilan foydalanuvchilar */
+const only = (users: StoryUser[], kind: Kind) =>
+  users
+    .map((u) => {
+      const items = u.items.filter((i) => i.kind === kind);
+      return { ...u, items, unseen: items.some((i) => !i.seen) };
+    })
+    .filter((u) => u.items.length > 0);
 
-  const postInstant = async (file?: File) => {
+export function StoriesBar({ compact = false }: { compact?: boolean }) {
+  const { toast } = useToast();
+  const [feed, reload] = useFeed();
+  const [uploading, setUploading] = useState(0);
+  const [view, setView] = useState<{ kind: Kind; start: number } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const gallery = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+
+  if (!feed) return null;
+  const stories = only(feed.users, "story");
+  const instants = only(feed.users, "instant");
+  const mine = stories.find((u) => u.mine) ?? null;
+  const others = stories.filter((u) => !u.mine);
+  if (!feed.canPost && others.length === 0 && instants.length === 0) return null;
+
+  const pick = async (file: File | undefined, kind: Kind) => {
     if (!file) return;
-    setBusy(true);
-    const e = await upload(file, "instant");
-    setBusy(false);
-    if (e) return toast.error(e);
-    toast.success("⚡ Instant joylandi");
-    void load();
+    const video = file.type.startsWith("video/");
+    if (!video && !file.type.startsWith("image/")) return toast.error("Faqat rasm yoki video");
+    let duration = 0;
+    if (video) {
+      duration = await videoDuration(file);
+      if (!duration) return toast.error("Videoni o'qib bo'lmadi (MP4, WEBM yoki MOV)");
+      if (duration > VIDEO_MAX_S[kind] + 0.5) return toast.error(`${kind === "instant" ? "Instant" : "Storis"} videosi ${VIDEO_MAX_S[kind]} soniyadan oshmasin`);
+    }
+    setDraft({ kind, file, url: URL.createObjectURL(file), video, duration });
   };
-  const postStory = async () => {
-    if (!draft) return;
-    setBusy(true);
-    const e = await upload(draft.file, "story", caption);
-    setBusy(false);
-    if (e) return toast.error(e);
-    URL.revokeObjectURL(draft.url);
-    setDraft(null);
-    setCaption("");
-    toast.success("Storis joylandi");
-    void load();
-  };
-
   const ring = (u: StoryUser) => (u.unseen ? "bg-gradient-to-tr from-amber-400 via-fuchsia-500 to-violet-600" : "bg-slate-300 dark:bg-slate-600");
-  const users = feed.users;
-  return (
-    <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" aria-label="Storislar">
-      {feed.canPost && (
-        <div className="relative flex w-14 shrink-0 flex-col items-center gap-1">
-          <button
-            type="button"
-            onClick={() => (mine && !menu ? setView(users.indexOf(mine)) : setMenu((v) => !v))}
-            aria-label={mine ? "Mening storisim" : "Storis qo'shish"}
-            className={cn("relative grid h-14 w-14 cursor-pointer place-items-center rounded-full p-[2px]", mine ? ring(mine) : "bg-slate-200 dark:bg-slate-700")}
-          >
-            <span className="grid h-full w-full place-items-center rounded-full bg-white dark:bg-slate-900">
-              <Initials name="Siz" size="sm" />
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMenu((v) => !v)}
-            aria-label="Storis qo'shish"
-            disabled={busy}
-            className="absolute right-0 top-9 grid h-5 w-5 cursor-pointer place-items-center rounded-full bg-teal-600 text-white ring-2 ring-white dark:ring-slate-900"
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </button>
-          <span className="w-full truncate text-center text-[10px] text-slate-500">{busy ? "Yuklanmoqda…" : "Siz"}</span>
-          {menu && (
-            <>
-              <div className="fixed inset-0 z-40" onClick={() => setMenu(false)} />
-              <div role="menu" className="absolute left-0 top-16 z-50 w-48 overflow-hidden rounded-2xl bg-white p-1 text-sm shadow-2xl ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700">
-                <button role="menuitem" type="button" onClick={() => (setMenu(false), gallery.current?.click())} className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-700">
-                  <ImagePlus className="h-4 w-4 text-fuchsia-600" /> Storis (rasm)
-                </button>
-                <button role="menuitem" type="button" onClick={() => (setMenu(false), camera.current?.click())} className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-700">
-                  <Zap className="h-4 w-4 text-amber-500" /> Instant (kamera)
-                </button>
-              </div>
-            </>
-          )}
-          <input
-            ref={gallery}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              if (f) setDraft({ file: f, url: URL.createObjectURL(f) });
-            }}
-          />
-          <input
-            ref={camera}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              void postInstant(f);
-            }}
-          />
-        </div>
-      )}
-      {others.map((u) => (
-        <button key={u.userId} type="button" onClick={() => setView(users.indexOf(u))} className="flex w-14 shrink-0 cursor-pointer flex-col items-center gap-1" aria-label={`${u.name} storisi`}>
-          <span className={cn("grid h-14 w-14 place-items-center rounded-full p-[2px]", ring(u))}>
-            <span className="grid h-full w-full place-items-center rounded-full bg-white dark:bg-slate-900">
-              <Initials name={u.name} mentor={u.role === "mentor"} size="sm" />
-            </span>
-          </span>
-          <span className={cn("w-full truncate text-center text-[10px]", u.unseen ? "font-semibold text-slate-800 dark:text-slate-100" : "text-slate-500")}>
-            {u.items.some((i) => i.kind === "instant") ? "⚡ " : ""}
-            {u.name.split(" ")[0]}
-          </span>
-        </button>
-      ))}
 
-      {view !== null && users[view] && (
+  return (
+    <>
+      <div className="-mx-1 flex gap-3 overflow-x-auto overflow-y-hidden px-1 py-0.5 [scrollbar-width:none]" aria-label="Storislar">
+        {feed.canPost && (
+          <div className="relative flex w-14 shrink-0 flex-col items-center gap-1">
+            <button
+              type="button"
+              onClick={(e) => {
+                if (mine) setView({ kind: "story", start: 0 });
+                else {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setMenu({ x: r.left, y: r.bottom + 6 });
+                }
+              }}
+              aria-label={mine ? "Mening storisim" : "Storis qo'shish"}
+              className={cn("relative grid h-14 w-14 cursor-pointer place-items-center rounded-full p-[2px]", mine ? ring(mine) : "bg-slate-200 dark:bg-slate-700", uploading > 0 && "animate-pulse")}
+            >
+              <span className="grid h-full w-full place-items-center rounded-full bg-white dark:bg-slate-900">
+                <Initials name="Siz" size="sm" />
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                setMenu({ x: r.left - 40, y: r.bottom + 6 });
+              }}
+              aria-label="Storis yoki instant qo'shish"
+              className="absolute right-0 top-9 grid h-5 w-5 cursor-pointer place-items-center rounded-full bg-teal-600 text-white ring-2 ring-white dark:ring-slate-900"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+            <span className="w-full truncate text-center text-[10px] leading-tight text-slate-500">{uploading > 0 ? "Yuklanmoqda…" : "Siz"}</span>
+          </div>
+        )}
+        {compact && instants.length > 0 && (
+          <button type="button" onClick={() => setView({ kind: "instant", start: 0 })} className="flex w-14 shrink-0 cursor-pointer flex-col items-center gap-1" aria-label="Instantlar">
+            <span className={cn("grid h-14 w-14 place-items-center rounded-full p-[2px]", instants.some((u) => u.unseen) ? "bg-gradient-to-tr from-amber-400 to-fuchsia-600" : "bg-slate-300 dark:bg-slate-600")}>
+              <span className="grid h-full w-full place-items-center rounded-full bg-white text-xl dark:bg-slate-900">⚡</span>
+            </span>
+            <span className="w-full truncate text-center text-[10px] font-semibold leading-tight text-slate-600 dark:text-slate-300">Instant</span>
+          </button>
+        )}
+        {others.map((u) => (
+          <button key={u.userId} type="button" onClick={() => setView({ kind: "story", start: stories.indexOf(u) })} className="flex w-14 shrink-0 cursor-pointer flex-col items-center gap-1" aria-label={`${u.name} storisi`}>
+            <span className={cn("grid h-14 w-14 place-items-center rounded-full p-[2px]", ring(u))}>
+              <span className="grid h-full w-full place-items-center rounded-full bg-white dark:bg-slate-900">
+                <Initials name={u.name} mentor={u.role === "mentor"} size="sm" />
+              </span>
+            </span>
+            <span className={cn("w-full truncate text-center text-[10px] leading-tight", u.unseen ? "font-semibold text-slate-800 dark:text-slate-100" : "text-slate-500")}>{u.name.split(" ")[0]}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Instantlar — o'ng o'rtada kartalar to'plami (pastki kichik chat oynasida — qatordagi ⚡ doiracha) */}
+      {instants.length > 0 && !compact && <InstantStack users={instants} onOpen={() => setView({ kind: "instant", start: 0 })} />}
+
+      {menu && (
+        <>
+          <div className="fixed inset-0 z-[70]" onClick={() => setMenu(null)} />
+          <div role="menu" className="fixed z-[71] w-52 overflow-hidden rounded-2xl bg-white p-1 text-sm shadow-2xl ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700" style={{ left: Math.max(8, menu.x), top: menu.y }}>
+            <button role="menuitem" type="button" onClick={() => (setMenu(null), gallery.current?.click())} className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-700">
+              <ImagePlus className="h-4 w-4 text-fuchsia-600" /> Storis <span className="ml-auto text-[10px] text-slate-400">rasm / 20 s video</span>
+            </button>
+            <button role="menuitem" type="button" onClick={() => (setMenu(null), camera.current?.click())} className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-700">
+              <Zap className="h-4 w-4 text-amber-500" /> Instant <span className="ml-auto text-[10px] text-slate-400">kamera / 10 s</span>
+            </button>
+          </div>
+        </>
+      )}
+      <input
+        ref={gallery}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          void pick(f, "story");
+        }}
+      />
+      <input
+        ref={camera}
+        type="file"
+        accept="image/*,video/*"
+        capture="environment"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          void pick(f, "instant");
+        }}
+      />
+
+      {view && (
         <StoryViewer
-          users={users}
-          start={view}
+          users={view.kind === "story" ? stories : instants}
+          start={view.start}
           isMentor={feed.isMentor}
           onClose={() => {
             setView(null);
-            void load();
+            reload();
           }}
         />
       )}
+      {draft && (
+        <Composer
+          draft={draft}
+          hasGroup={feed.hasGroup}
+          onClose={() => {
+            URL.revokeObjectURL(draft.url);
+            setDraft(null);
+          }}
+          onSubmit={(f) => {
+            // Oyna darhol yopiladi — yuklash fonda (bir necha soniya), tugagach tasma yangilanadi
+            const d = draft;
+            setDraft(null);
+            setUploading((n) => n + 1);
+            void publish(d, f).then((e) => {
+              URL.revokeObjectURL(d.url);
+              setUploading((n) => n - 1);
+              if (e) return toast.error(e);
+              toast.success(d.kind === "instant" ? "⚡ Instant joylandi" : "Storis joylandi");
+              reload();
+            });
+          }}
+        />
+      )}
+    </>
+  );
+}
 
-      <Modal isOpen={draft !== null} onClose={() => !busy && setDraft(null)} title="Yangi storis" maxWidth="sm">
-        {draft && (
-          <div className="space-y-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={draft.url} alt="Storis" className="max-h-[50vh] w-full rounded-2xl bg-slate-900 object-contain" />
-            <input
-              value={caption}
-              onChange={(e) => setCaption(e.target.value)}
-              maxLength={150}
-              placeholder="Izoh (ixtiyoriy)"
-              aria-label="Storis izohi"
-              className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-            />
-            <p className="text-xs text-slate-500">24 soat ko&apos;rinadi. Ustozlar ham ko&apos;radi va kerak bo&apos;lsa o&apos;chiradi.</p>
-            <Button className="w-full" isLoading={busy} onClick={() => void postStory()}>
-              Joylash
-            </Button>
+/** O'ng o'rtadagi instantlar to'plami (ko'rilmagani xira ko'rinadi — ochilgach aniq) */
+function InstantStack({ users, onOpen }: { users: StoryUser[]; onOpen: () => void }) {
+  const cards = users.flatMap((u) => u.items.map((i) => ({ u, i }))).slice(-3);
+  const unseen = users.reduce((n, u) => n + u.items.filter((i) => !i.seen).length, 0);
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`Instantlar${unseen ? ` — ${unseen} ta yangi` : ""}`}
+      className="fixed right-3 top-1/2 z-40 h-28 w-20 -translate-y-1/2 cursor-pointer sm:right-6"
+    >
+      {cards.map(({ u, i }, k) => (
+        <span
+          key={i.id}
+          className="absolute inset-0 overflow-hidden rounded-xl border-2 border-white bg-slate-800 shadow-xl transition-transform hover:scale-105 dark:border-slate-900"
+          style={{ transform: `rotate(${(k - cards.length + 1) * 7}deg) translateX(${(k - cards.length + 1) * 6}px)` }}
+        >
+          {i.media === "image" ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={`/api/stories?s=${i.id}`} alt="" className={cn("h-full w-full object-cover", !i.seen && !u.mine && "scale-110 blur-md")} />
+          ) : (
+            <span className="grid h-full w-full place-items-center bg-gradient-to-br from-amber-400 to-fuchsia-600 text-2xl">▶</span>
+          )}
+          <span className="absolute inset-x-0 bottom-0 truncate bg-black/50 px-1 py-0.5 text-[9px] font-semibold text-white">{u.mine ? "Siz" : u.name.split(" ")[0]}</span>
+        </span>
+      ))}
+      {unseen > 0 && <span className="absolute -right-1.5 -top-1.5 z-10 grid h-5 min-w-5 place-items-center rounded-full bg-fuchsia-600 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-slate-900">{unseen}</span>}
+      <span className="absolute -bottom-5 left-0 right-0 text-center text-[10px] font-bold text-slate-500">⚡ Instant</span>
+    </button>
+  );
+}
+
+/** Joylashdan oldin: ko'rish, izoh va kimga ko'rinishi (sukut — hammaga) */
+function Composer({ draft, hasGroup, onClose, onSubmit }: { draft: Draft; hasGroup: boolean; onClose: () => void; onSubmit: (f: AudienceForm) => void }) {
+  const [f, setF] = useState<AudienceForm>({ audience: "all", allow: [], hide: [], caption: "" });
+  const [hiding, setHiding] = useState(false);
+  const toggle = (key: "allow" | "hide") => (p: ChatPerson) =>
+    setF((x) => ({ ...x, [key]: x[key].some((y) => y.id === p.id) ? x[key].filter((y) => y.id !== p.id) : [...x[key], p] }));
+  const opts: { id: Audience; label: string }[] = [
+    { id: "all", label: "Hammaga" },
+    { id: "followers", label: "Obunachilarga" },
+    ...(hasGroup ? [{ id: "group" as const, label: "Guruhimga" }] : []),
+    { id: "custom", label: "Tanlanganlarga" },
+  ];
+  return (
+    <Modal isOpen onClose={onClose} title={draft.kind === "instant" ? "⚡ Yangi instant" : "Yangi storis"} maxWidth="md">
+      <div className="space-y-3">
+        {draft.video ? (
+          <video src={draft.url} controls playsInline className="max-h-[40vh] w-full rounded-2xl bg-black object-contain" />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={draft.url} alt="Tanlangan rasm" className="max-h-[40vh] w-full rounded-2xl bg-slate-900 object-contain" />
+        )}
+        {draft.kind === "story" && (
+          <input
+            value={f.caption}
+            onChange={(e) => setF({ ...f, caption: e.target.value })}
+            maxLength={150}
+            placeholder="Izoh (ixtiyoriy)"
+            aria-label="Storis izohi"
+            className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+          />
+        )}
+        <div>
+          <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-slate-400">Kim ko&apos;radi</p>
+          <div role="radiogroup" aria-label="Kim ko'radi" className="flex rounded-xl bg-slate-100 p-0.5 dark:bg-slate-800">
+            {opts.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                role="radio"
+                aria-checked={f.audience === o.id}
+                onClick={() => setF({ ...f, audience: o.id })}
+                className={cn(
+                  "min-h-[34px] flex-1 cursor-pointer rounded-[10px] px-2 text-xs font-semibold",
+                  f.audience === o.id ? "bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white" : "text-slate-500"
+                )}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {f.audience === "custom" ? (
+          <div className="space-y-1.5">
+            <p className="text-xs text-slate-500">Faqat shu odamlar ko&apos;radi ({f.allow.length}):</p>
+            <PeoplePicker selected={f.allow} onToggle={toggle("allow")} />
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            <button type="button" onClick={() => setHiding((v) => !v)} className="cursor-pointer text-xs font-semibold text-teal-700 hover:underline dark:text-teal-300">
+              {hiding ? "▾" : "▸"} Kimdandir yashirish{f.hide.length ? ` (${f.hide.length})` : ""}
+            </button>
+            {hiding && <PeoplePicker selected={f.hide} onToggle={toggle("hide")} />}
           </div>
         )}
-      </Modal>
-    </div>
+        <p className="text-[11px] text-slate-500">
+          24 soat ko&apos;rinadi{draft.kind === "instant" ? ", har kim faqat bir marta ko'radi" : ""}. Ustozlar har doim ko&apos;radi.
+        </p>
+        <Button className="w-full" disabled={f.audience === "custom" && f.allow.length === 0} onClick={() => onSubmit(f)}>
+          Joylash
+        </Button>
+      </div>
+    </Modal>
   );
 }
 
@@ -202,18 +407,28 @@ function StoryViewer({ users, start, isMentor, onClose }: { users: StoryUser[]; 
   const { toast } = useToast();
   const [ui, setUi] = useState(start);
   const [ii, setIi] = useState(() => {
-    const first = users[start].items.findIndex((i) => !i.seen);
+    const first = users[start]?.items.findIndex((i) => !i.seen) ?? 0;
     return first < 0 ? 0 : first;
   });
   const [progress, setProgress] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [viewers, setViewers] = useState<{ name: string; at: string }[] | null>(null);
+  const [held, setHeld] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [sheet, setSheet] = useState<null | "comments" | "viewers">(null);
+  const [details, setDetails] = useState<StoryDetails | null>(null);
+  const [reply, setReply] = useState("");
+  const [comment, setComment] = useState("");
+  const [local, setLocal] = useState<Record<string, Partial<StoryItem>>>({});
   const [gone, setGone] = useState<Set<string>>(new Set());
+  const videoRef = useRef<HTMLVideoElement>(null);
   const u = users[ui];
-  const item = u?.items[ii];
+  const base = u?.items[ii];
+  const item = base ? { ...base, ...local[base.id] } : null;
+  const paused = held || typing || sheet !== null;
+  const owner = Boolean(u?.mine) || isMentor;
 
   const next = useCallback(() => {
     setProgress(0);
+    setSheet(null);
     if (ii + 1 < u.items.length) setIi(ii + 1);
     else if (ui + 1 < users.length) {
       setUi(ui + 1);
@@ -222,6 +437,7 @@ function StoryViewer({ users, start, isMentor, onClose }: { users: StoryUser[]; 
   }, [ii, ui, u, users.length, onClose]);
   const prev = () => {
     setProgress(0);
+    setSheet(null);
     if (ii > 0) setIi(ii - 1);
     else if (ui > 0) {
       setUi(ui - 1);
@@ -230,13 +446,14 @@ function StoryViewer({ users, start, isMentor, onClose }: { users: StoryUser[]; 
   };
 
   useEffect(() => {
-    if (item && !u.mine) void markStorySeenAction(item.id);
-  }, [item, u]);
+    if (base && !u.mine) void markStorySeenAction(base.id);
+  }, [base, u]);
+  // Rasm: 5 soniyalik taymer (video — o'z vaqti bo'yicha, onTimeUpdate)
   useEffect(() => {
-    if (paused || viewers) return;
-    const t0 = Date.now() - progress * SLIDE_MS;
+    if (!item || item.media !== "image" || paused) return;
+    const t0 = Date.now() - progress * IMAGE_MS;
     const id = setInterval(() => {
-      const p = (Date.now() - t0) / SLIDE_MS;
+      const p = (Date.now() - t0) / IMAGE_MS;
       if (p >= 1) {
         clearInterval(id);
         next();
@@ -245,9 +462,16 @@ function StoryViewer({ users, start, isMentor, onClose }: { users: StoryUser[]; 
     return () => clearInterval(id);
     // progress faqat pauzadan davom ettirishda o'qiladi
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paused, viewers, next, ui, ii]);
+  }, [paused, next, ui, ii, item?.media]);
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (paused) v.pause();
+    else void v.play().catch(() => {});
+  }, [paused, ui, ii]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (typing) return;
       if (e.key === "Escape") onClose();
       if (e.key === "ArrowRight") next();
       if (e.key === "ArrowLeft") prev();
@@ -257,6 +481,41 @@ function StoryViewer({ users, start, isMentor, onClose }: { users: StoryUser[]; 
   });
 
   if (!u || !item) return null;
+  const openSheet = async (which: "comments" | "viewers") => {
+    setSheet(which);
+    setDetails(null);
+    const r = await storyDetailsAction(item.id);
+    if (r.success) setDetails(r.data);
+    else toast.error(r.error);
+  };
+  const like = async () => {
+    const r = await toggleStoryLikeAction(item.id);
+    if (!r.success) return toast.error(r.error);
+    setLocal((l) => ({ ...l, [item.id]: { ...l[item.id], liked: r.data.liked, likes: r.data.likes } }));
+  };
+  const sendReply = async () => {
+    const text = reply.trim();
+    if (!text) return;
+    const r = await replyStoryAction(item.id, text);
+    if (!r.success) return toast.error(r.error);
+    setReply("");
+    toast.success("Javob shaxsiy xabarga yuborildi");
+  };
+  const sendComment = async () => {
+    const text = comment.trim();
+    if (!text) return;
+    const r = await commentStoryAction(item.id, text);
+    if (!r.success) return toast.error(r.error);
+    setComment("");
+    setDetails(r.data);
+    setLocal((l) => ({ ...l, [item.id]: { ...l[item.id], comments: r.data.comments.length } }));
+  };
+  const dropComment = async (cid: string) => {
+    const r = await deleteStoryCommentAction(item.id, cid);
+    if (!r.success) return toast.error(r.error);
+    setDetails(r.data);
+    setLocal((l) => ({ ...l, [item.id]: { ...l[item.id], comments: r.data.comments.length } }));
+  };
   const remove = async () => {
     const r = await deleteStoryAction(item.id);
     if (!r.success) return toast.error(r.error);
@@ -264,14 +523,9 @@ function StoryViewer({ users, start, isMentor, onClose }: { users: StoryUser[]; 
     toast.success("O'chirildi");
     next();
   };
-  const showViewers = async () => {
-    setPaused(true);
-    const r = await storyViewersAction(item.id);
-    if (r.success) setViewers(r.data);
-    else toast.error(r.error);
-  };
+  const src = `/api/stories?s=${item.id}`;
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/95" role="dialog" aria-label={`${u.name} storisi`}>
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/95" role="dialog" aria-label={`${u.name} ${item.kind === "instant" ? "instanti" : "storisi"}`}>
       <div className="relative flex h-full max-h-[100dvh] w-full max-w-md flex-col">
         <div className="absolute inset-x-0 top-0 z-10 space-y-2 bg-gradient-to-b from-black/60 to-transparent p-3">
           <div className="flex gap-1">
@@ -285,66 +539,185 @@ function StoryViewer({ users, start, isMentor, onClose }: { users: StoryUser[]; 
             <a href={`/u/${u.userId}`} className="text-sm font-bold hover:underline">{u.mine ? "Siz" : u.name}</a>
             {item.kind === "instant" && <span className="rounded-full bg-amber-400/90 px-1.5 text-[10px] font-bold text-black">⚡ Instant</span>}
             <span className="text-xs text-white/60">{ago(item.at)}</span>
+            {owner && item.audience && item.audience !== "all" && (
+              <span className="rounded-full bg-white/15 px-1.5 text-[10px]">{item.audience === "group" ? "Guruhga" : item.audience === "followers" ? "Obunachilarga" : "Tanlanganlarga"}</span>
+            )}
             <button type="button" onClick={onClose} aria-label="Yopish" className="ml-auto cursor-pointer rounded-full p-1.5 hover:bg-white/10">
               <X className="h-5 w-5" />
             </button>
           </div>
         </div>
+
         <div
-          className="relative flex flex-1 select-none items-center justify-center"
-          onPointerDown={() => setPaused(true)}
+          className="relative flex min-h-0 flex-1 select-none items-center justify-center"
+          onPointerDown={() => setHeld(true)}
           onPointerUp={(e) => {
-            setPaused(false);
+            setHeld(false);
             const r = e.currentTarget.getBoundingClientRect();
             if (e.clientX - r.left < r.width / 3) prev();
             else next();
           }}
-          onPointerLeave={() => setPaused(false)}
+          onPointerLeave={() => setHeld(false)}
         >
           {gone.has(item.id) ? (
             <p className="text-sm text-white/60">O&apos;chirildi</p>
           ) : (
+            <ShotGuard on={u.guard} className="max-h-full max-w-full">
+            {item.media === "video" ? (
+            <video
+              key={item.id}
+              ref={videoRef}
+              src={src}
+              autoPlay
+              playsInline
+              className="max-h-full max-w-full object-contain"
+              onTimeUpdate={(e) => {
+                const v = e.currentTarget;
+                if (v.duration) setProgress(v.currentTime / v.duration);
+              }}
+              onEnded={next}
+            />
+          ) : (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={item.id} src={`/api/stories?s=${item.id}`} alt={item.caption || "Storis"} draggable={false} className="max-h-full max-w-full object-contain" />
+            <img key={item.id} src={src} alt={item.caption || "Storis"} draggable={false} className="max-h-full max-w-full object-contain" />
+            )}
+            </ShotGuard>
           )}
         </div>
-        <div className="absolute inset-x-0 bottom-0 z-10 space-y-2 bg-gradient-to-t from-black/70 to-transparent p-4">
+
+        <div className="z-10 space-y-2 bg-gradient-to-t from-black/80 to-transparent p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {item.caption && <p className="text-center text-sm text-white">{item.caption}</p>}
-          {(u.mine || isMentor) && (
-            <div className="flex items-center justify-between text-white">
-              {item.views !== null ? (
-                <button type="button" onClick={() => void showViewers()} className="flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs hover:bg-white/10">
-                  <Eye className="h-4 w-4" /> {item.views} kishi ko&apos;rdi
-                </button>
-              ) : (
-                <span />
-              )}
-              <button type="button" onClick={() => void remove()} className="flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs text-rose-300 hover:bg-white/10">
-                <Trash2 className="h-4 w-4" /> O&apos;chirish
+          <div className="flex items-center gap-2 text-white">
+            {!u.mine && (
+              <form
+                className="flex min-w-0 flex-1 items-center rounded-full border border-white/40 pl-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void sendReply();
+                }}
+              >
+                <input
+                  value={reply}
+                  onChange={(e) => setReply(e.target.value)}
+                  onFocus={() => setTyping(true)}
+                  onBlur={() => setTyping(false)}
+                  maxLength={1000}
+                  placeholder={`${u.name.split(" ")[0]}ga javob yozish…`}
+                  aria-label="Javob yozish"
+                  className="min-h-[40px] min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/60"
+                />
+                {reply.trim() && (
+                  <button type="submit" aria-label="Yuborish" className="cursor-pointer rounded-full p-2 hover:bg-white/10">
+                    <Send className="h-4 w-4" />
+                  </button>
+                )}
+              </form>
+            )}
+            {u.mine && (
+              <button type="button" onClick={() => void openSheet("viewers")} className="flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-2 text-xs hover:bg-white/10">
+                <Eye className="h-4 w-4" /> {item.views ?? 0}
               </button>
-            </div>
-          )}
+            )}
+            <button type="button" onClick={() => void like()} aria-pressed={item.liked} aria-label="Yoqdi" className="flex cursor-pointer items-center gap-1 rounded-full p-2 text-xs hover:bg-white/10">
+              <Heart className={cn("h-6 w-6", item.liked && "fill-rose-500 text-rose-500")} />
+              {item.likes > 0 && <span className="tabular-nums">{item.likes}</span>}
+            </button>
+            <button type="button" onClick={() => void openSheet("comments")} aria-label="Izohlar" className="flex cursor-pointer items-center gap-1 rounded-full p-2 text-xs hover:bg-white/10">
+              <MessageCircle className="h-6 w-6" />
+              {item.comments > 0 && <span className="tabular-nums">{item.comments}</span>}
+            </button>
+            {u.mine && <span className="flex-1" />}
+            {owner && (
+              <button type="button" onClick={() => void remove()} aria-label="O'chirish" className="cursor-pointer rounded-full p-2 text-rose-300 hover:bg-white/10">
+                <Trash2 className="h-5 w-5" />
+              </button>
+            )}
+            {isMentor && !u.mine && (
+              <button type="button" onClick={() => void openSheet("viewers")} aria-label="Kim ko'rdi" className="flex cursor-pointer items-center gap-1 rounded-full p-2 text-xs hover:bg-white/10">
+                <Eye className="h-4 w-4" /> {item.views ?? 0}
+              </button>
+            )}
+          </div>
         </div>
-        {viewers && (
-          <div className="absolute inset-x-0 bottom-0 z-20 max-h-[60%] overflow-y-auto rounded-t-3xl bg-white p-4 dark:bg-slate-900">
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-sm font-bold">Ko&apos;rganlar ({viewers.length})</p>
-              <button type="button" onClick={() => (setViewers(null), setPaused(false))} aria-label="Yopish" className="cursor-pointer rounded-full p-1 hover:bg-slate-100 dark:hover:bg-slate-800">
+
+        {sheet && (
+          <div className="absolute inset-x-0 bottom-0 z-20 flex max-h-[65%] flex-col rounded-t-3xl bg-white dark:bg-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+              <div className="flex gap-1.5">
+                {(["comments", ...(owner ? ["viewers" as const] : [])] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setSheet(k)}
+                    className={cn("cursor-pointer rounded-full px-3 py-1 text-xs font-semibold", sheet === k ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-500")}
+                  >
+                    {k === "comments" ? `Izohlar (${item.comments})` : `Ko'rganlar (${item.views ?? 0}) · ❤️ ${item.likes}`}
+                  </button>
+                ))}
+              </div>
+              <button type="button" onClick={() => setSheet(null)} aria-label="Yopish" className="cursor-pointer rounded-full p-1 hover:bg-slate-100 dark:hover:bg-slate-800">
                 <X className="h-4 w-4" />
               </button>
             </div>
-            {viewers.length === 0 ? (
-              <p className="text-sm text-slate-500">Hali hech kim ko&apos;rmagan</p>
-            ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                {viewers.map((v, i) => (
-                  <li key={i} className="flex items-center gap-3 py-2">
-                    <Initials name={v.name} size="sm" />
-                    <span className="flex-1 truncate text-sm">{v.name}</span>
-                    <span className="text-xs text-slate-400">{ago(v.at)}</span>
-                  </li>
-                ))}
-              </ul>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
+              {!details ? (
+                <p className="py-3 text-sm text-slate-500">Yuklanmoqda…</p>
+              ) : sheet === "comments" ? (
+                details.comments.length === 0 ? (
+                  <p className="py-3 text-sm text-slate-500">Hali izoh yo&apos;q — birinchi bo&apos;ling</p>
+                ) : (
+                  <ul className="space-y-2.5 py-1">
+                    {details.comments.map((c) => (
+                      <li key={c.id} className="flex items-start gap-2.5">
+                        <Initials name={c.name} size="sm" />
+                        <div className="min-w-0 flex-1 text-sm">
+                          <a href={`/u/${c.userId}`} className="font-semibold hover:underline">{c.name}</a> <span className="text-[11px] text-slate-400">{ago(c.at)}</span>
+                          <p className="break-words text-slate-700 dark:text-slate-200">{c.text}</p>
+                        </div>
+                        {c.canDelete && (
+                          <button type="button" onClick={() => void dropComment(c.id)} aria-label="Izohni o'chirish" className="cursor-pointer rounded-lg p-1 text-slate-400 hover:text-rose-600">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )
+              ) : (details.viewers ?? []).length === 0 ? (
+                <p className="py-3 text-sm text-slate-500">Hali hech kim ko&apos;rmagan</p>
+              ) : (
+                <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {(details.viewers ?? []).map((v, i) => (
+                    <li key={i} className="flex items-center gap-3 py-2">
+                      <Initials name={v.name} size="sm" />
+                      <span className="flex-1 truncate text-sm">{v.name}</span>
+                      {v.liked && <Heart className="h-4 w-4 fill-rose-500 text-rose-500" aria-label="Yoqtirgan" />}
+                      <span className="text-xs text-slate-400">{ago(v.at)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {sheet === "comments" && (
+              <form
+                className="flex items-center gap-2 border-t border-slate-100 p-3 dark:border-slate-800"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void sendComment();
+                }}
+              >
+                <input
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  maxLength={300}
+                  placeholder="Izoh yozish…"
+                  aria-label="Izoh yozish"
+                  className="min-h-[40px] min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-800"
+                />
+                <Button type="submit" size="sm" disabled={!comment.trim()}>
+                  <Send className="h-4 w-4" />
+                </Button>
+              </form>
             )}
           </div>
         )}

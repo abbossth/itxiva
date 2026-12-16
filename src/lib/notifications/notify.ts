@@ -29,6 +29,7 @@ export interface NotificationPayloads {
   product_new: { title: string; price: number; /** Chegirma boshlanganda: asl narx va tugash vaqti */ oldPrice?: number; saleEndsAt?: string };
   level_up: { level: number; name: string; bonus: number };
   gift_received: { fromName: string; giftEmoji: string; giftTitle: string; message?: string; toId: string };
+  platform_news: { items: { badge: string; title: string; text: string }[] };
   quest_new: { questId: string; title: string; coinsLabel: string };
   quest_result: { questId: string; title: string; approved: boolean; coins?: number; xp?: number; reason?: string };
   weekly_result: { questId: string; title: string; place: number | null; coins?: number };
@@ -137,6 +138,13 @@ const templates: { [T in NotificationType]: (p: NotificationPayloads[T]) => Mess
       .filter(Boolean)
       .join("\n"),
     button: link("Sovg'alarimni ko'rish", `/u/${p.toId}`),
+  }),
+  platform_news: (p) => ({
+    text: [
+      `📢 ${b(p.items.length > 1 ? `IT Xiva'da ${p.items.length} ta yangilik` : "IT Xiva'da yangilik")}`,
+      ...p.items.slice(0, 6).map((n) => `\n${b(`${escapeHtml(n.badge)} · ${escapeHtml(n.title)}`)}\n${escapeHtml(n.text)}`),
+    ].join("\n"),
+    button: link("Saytda ko'rish", "/"),
   }),
   level_up: (p) => ({
     text: [`🎉 ${b("Yangi daraja!")}`, `${LEVEL_EMOJI[p.level - 1] ?? "⭐"} ${p.level}-daraja · ${b(escapeHtml(p.name))}`, p.bonus > 0 ? `\n🪙 Bonus: ${b(`+${p.bonus}`)} coin` : ""]

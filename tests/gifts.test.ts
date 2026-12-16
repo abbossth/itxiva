@@ -28,7 +28,9 @@ describe("sovg'alar", () => {
     expect(await sendGiftAction(String(vali._id), "cake", "Tabriklayman!")).toEqual({ success: true, data: { balance: 0 } });
     expect((await User.findById(vali._id).lean())!.spendableBalance).toBe(0); // oluvchiga coin o'tmaydi
     expect((await User.findById(ali._id).lean())!.totalCoins).toBe(100); // reyting hisobi o'zgarmaydi
-    expect(notify.notify).toHaveBeenCalledWith(String(vali._id), "gift_received", expect.objectContaining({ giftTitle: "Tort", message: "Tabriklayman!" }));
+    // Ismi bilan yuborilgan sovg'a — oluvchining chatiga xabar bo'lib boradi
+    const { ChatMessage } = await import("@/lib/db/models/chat.model");
+    expect((await ChatMessage.findOne({ senderId: ali._id }).lean())?.text).toContain("Tabriklayman!");
     expect(await sendGiftAction(String(vali._id), "rose")).toMatchObject({ success: false }); // coin yetmaydi
     expect(await sendGiftAction(String(vali._id), "bomba")).toMatchObject({ success: false });
 
@@ -69,5 +71,31 @@ describe("sovg'alar", () => {
     const p = (await getPublicProfile(String(ali._id), { userId: String(ali._id), role: "student" }))!;
     expect(p.giftStock.unicorn).toBe(0);
     expect(p.gifts.recent[0]).toMatchObject({ title: "Yagona shox", no: 1, limit: 30 });
+  });
+
+  it("ismi bilan — oluvchining chatiga xabar boradi; anonim — ism yashirin (ustozdan tashqari), chatga xabar yo'q", async () => {
+    const { ChatMessage } = await import("@/lib/db/models/chat.model");
+    const mk = (login: string, spendableBalance: number) => User.create({ login, fullName: `${login} Aka`, role: "student", passwordHash: "x", spendableBalance, totalCoins: spendableBalance });
+    const ali = await mk("ali", 200);
+    const vali = await mk("vali", 0);
+    const guli = await mk("guli", 0);
+    notify.notify.mockClear();
+
+    actAs(sessionFor(ali));
+    expect((await sendGiftAction(String(vali._id), "rose", "Omad!")).success).toBe(true);
+    const dm = await ChatMessage.findOne({ senderId: ali._id }).lean();
+    expect(dm?.text).toContain("🌹");
+    expect(dm?.text).toContain("Omad!");
+    expect(notify.notify).not.toHaveBeenCalledWith(String(vali._id), "gift_received", expect.anything()); // chat xabari yetarli
+
+    expect((await sendGiftAction(String(vali._id), "cake", "Sirli tilak", true)).success).toBe(true);
+    expect(await ChatMessage.countDocuments()).toBe(1);
+    expect(notify.notify).toHaveBeenCalledWith(String(vali._id), "gift_received", expect.objectContaining({ fromName: "Anonim" }));
+    const asGuli = (await getPublicProfile(String(vali._id), { userId: String(guli._id), role: "student" }))!;
+    expect(asGuli.gifts.recent[0]).toMatchObject({ from: "Anonim", fromId: "", anonymous: true });
+    const asVali = (await getPublicProfile(String(vali._id), { userId: String(vali._id), role: "student" }))!;
+    expect(asVali.gifts.recent[0]).toMatchObject({ from: "Anonim", message: "Sirli tilak" });
+    const asMentor = (await getPublicProfile(String(vali._id), { userId: String(guli._id), role: "mentor" }))!;
+    expect(asMentor.gifts.recent[0].from).toBe("ali Aka (anonim)");
   });
 });

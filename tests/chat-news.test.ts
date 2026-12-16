@@ -3,7 +3,8 @@ import { clearDb, guardsMock, startDb, stopDb } from "./helpers";
 
 vi.mock("@/lib/auth/guards", () => guardsMock);
 vi.mock("next/navigation", () => ({ unstable_rethrow: vi.fn() }));
-vi.mock("@/lib/notifications/notify", () => ({ notifyMany: vi.fn(), notifyMentors: vi.fn(), notifyUser: vi.fn() }));
+const notifyMock = vi.hoisted(() => ({ notifyMany: vi.fn(), notifyMentors: vi.fn(), notifyUser: vi.fn(), notifyAllStudents: vi.fn() }));
+vi.mock("@/lib/notifications/notify", () => notifyMock);
 vi.mock("@/lib/push", () => ({ sendPush: vi.fn(async () => 1), pushPublicKey: () => null }));
 
 const { User } = await import("@/lib/db/models/user.model");
@@ -50,12 +51,28 @@ describe("yangiliklar chatga post qilinadi", () => {
     feed.resetNewsSync();
     expect(await feed.syncNewsToChat()).toBe(0);
     expect(await ChatMessage.countDocuments({ news: { $ne: null } })).toBe(0);
-    expect(await ChatNewsPost.countDocuments({})).toBe(due.length);
+    expect(await ChatNewsPost.countDocuments({ newsId: { $not: /^tg:/ } })).toBe(due.length);
   });
 
   it("kartada yangilik topilmasa — null; previewda sarlavha", () => {
     expect(feed.newsCard("yoq-narsa")).toBeNull();
     const n = feed.newsForChat()[0];
     expect(core.previewOf({ news: n.id })).toBe(`📢 ${n.title}`);
+  });
+
+  it("yangi yangiliklar Telegram'ga bitta xabarda boradi (o'quvchilarga va mentorlarga), qayta yuborilmaydi", async () => {
+    notifyMock.notifyAllStudents.mockClear();
+    notifyMock.notifyMentors.mockClear();
+    await feed.syncNewsToChat();
+    const fresh = NEWS.filter((n) => n.audience === "student" && n.date >= feed.NEWS_TELEGRAM_SINCE);
+    const freshMentor = NEWS.filter((n) => n.audience === "mentor" && n.date >= feed.NEWS_TELEGRAM_SINCE);
+    expect(notifyMock.notifyAllStudents).toHaveBeenCalledTimes(fresh.length ? 1 : 0);
+    if (fresh.length) expect(notifyMock.notifyAllStudents.mock.calls[0][0]).toBe("platform_news");
+    if (fresh.length) expect(notifyMock.notifyAllStudents.mock.calls[0][1].items.length).toBe(fresh.length);
+    expect(notifyMock.notifyMentors).toHaveBeenCalledTimes(freshMentor.length ? 1 : 0);
+    feed.resetNewsSync();
+    await feed.syncNewsToChat();
+    expect(notifyMock.notifyAllStudents).toHaveBeenCalledTimes(fresh.length ? 1 : 0);
+    expect(notifyMock.notifyMentors).toHaveBeenCalledTimes(freshMentor.length ? 1 : 0);
   });
 });

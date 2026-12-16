@@ -12,6 +12,8 @@ export interface IGift {
   no?: number | null;
   /** Oluvchi profilida yashirgan */
   hidden?: boolean;
+  /** Anonim: yuboruvchi ismi hech kimga ko'rinmaydi (faqat ustozga) */
+  anonymous?: boolean;
   createdAt: Date;
 }
 
@@ -27,9 +29,10 @@ const GiftSchema = new Schema<IGift>(
     toId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     gift: { type: String, required: true },
     coins: { type: Number, required: true },
-    message: { type: String, default: "", maxlength: 80 },
+    message: { type: String, default: "", maxlength: 150 },
     no: { type: Number, default: null },
     hidden: { type: Boolean, default: false },
+    anonymous: { type: Boolean, default: false },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );

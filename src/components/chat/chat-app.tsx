@@ -258,7 +258,7 @@ export function ChatApp({
               </IconButton>
             </div>
           </div>
-          {!compact && <StoriesBar />}
+          <StoriesBar compact={compact} />
           <label className="flex h-10 items-center gap-2 rounded-full bg-slate-100 px-3.5 transition-shadow focus-within:ring-2 focus-within:ring-teal-500/40 dark:bg-slate-800">
             <Search className="h-4 w-4 shrink-0 text-slate-400" />
             <input
@@ -586,6 +586,15 @@ function ChatSettingsPanel({ role }: { role: "mentor" | "student" }) {
           <span>Premium →</span>
         </a>
       )}
+
+      <Section title="Himoya">
+        <Row
+          title="🛡️ Skrinshotdan himoya"
+          hint="Rasm, dumaloq video va storislaringizni boshqalar saqlay olmaydi; skrinshot olishga urinilsa yoki oyna fokusni yo'qotsa — qoraytiriladi. Telefon tizimi orqali olingan skrinshotni sayt to'liq to'sa olmaydi."
+        >
+          <Switch on={s.noScreenshot} label="Skrinshotdan himoya" disabled={busy} onToggle={() => void save({ noScreenshot: !s.noScreenshot })} />
+        </Row>
+      </Section>
 
       {student && (
         <Section title="Kim bilan">
