@@ -29,6 +29,37 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-chat-hide-reads-2026-12-16",
+    date: "2026-12-16",
+    audience: "student",
+    badge: "Premium",
+    title: "Premium: guruhlarda o'qiganingizni yashiring 🙈",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🙈",
+        title: "O'qisangiz ham — o'qilmagandek",
+        text: "IT Xiva Premium egalari chat sozlamalarida (Chat sarlavhasidagi ⚙️ tugma) «O'qiganimni yashirish»ni yoqishi mumkin. Shunda guruh chatlarida ✓✓ belgisida va «Kim o'qidi» ro'yxatida chiqmaysiz. Shaxsiy suhbatlarda o'qigani avvalgidek ko'rinadi.",
+      },
+    ],
+    cta: { label: "Chatni ochish", href: "/chat" },
+  },
+  {
+    id: "mentor-chat-hide-reads-2026-12-16",
+    date: "2026-12-16",
+    audience: "mentor",
+    badge: "Premium",
+    title: "Chat: Premium egalari o'qiganini yashira oladi 🙈",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🙈",
+        title: "Yangi Premium sozlamasi",
+        text: "Chat sarlavhasidagi ⚙️ «Chat sozlamalari»da Premium egalari «O'qiganimni yashirish»ni yoqadi: guruh chatlarida ular ✓✓ va «Kim o'qidi»da ko'rinmaydi. Shaxsiy suhbatlarda o'qigani ko'rinadi. Premium tugasa sozlama o'z-o'zidan ishlamay qoladi. Ustozlar ham bu sozlamadan foydalana oladi.",
+      },
+    ],
+  },
+  {
     id: "student-chat-who-reacted-2026-12-16",
     date: "2026-12-16",
     audience: "student",

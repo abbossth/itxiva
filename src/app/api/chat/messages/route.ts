@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
       await markSeen(room._id, user.userId);
     }
     // O'qiganlar: ✓✓ va "kim o'qidi" (umumiy chatda ham — faqat ism va qayergacha o'qigani)
-    const [readers, typing] = p.get("before") ? [[], []] : await Promise.all([roomReaders(room._id, user.userId), typingIn(room._id, user.userId)]);
+    const [readers, typing] = p.get("before") ? [[], []] : await Promise.all([roomReaders(room._id, user.userId, room.kind), typingIn(room._id, user.userId)]);
     let mutedUntil: string | null = null;
     if (user.role === "student") {
       const me = await User.findById(user.userId).select("chatMutedUntil").lean();

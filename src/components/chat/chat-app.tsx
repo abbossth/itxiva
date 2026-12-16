@@ -2,12 +2,12 @@
 
 import { setChatUnread } from "@/lib/chat/unread-store";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Bell, BellOff, CheckCheck, Eraser, LogOut, MessageCirclePlus, MessageSquare, MessagesSquare, Pin, PinOff, Search, Shield, SquarePen, Trash2, UsersRound } from "lucide-react";
+import { Bell, BellOff, CheckCheck, Eraser, LogOut, MessageCirclePlus, MessageSquare, MessagesSquare, Pin, PinOff, Search, Settings, Shield, SquarePen, Trash2, UsersRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
-import { createChatGroupAction, markChatRoomReadAction, openDirectChatAction, setChatRoomMuteAction, setChatRoomPinAction, type ChatPerson } from "@/actions/chat.actions";
+import { createChatGroupAction, getChatSettingsAction, markChatRoomReadAction, setChatHideReadsAction, openDirectChatAction, setChatRoomMuteAction, setChatRoomPinAction, type ChatPerson } from "@/actions/chat.actions";
 import type { ChatRoomItem } from "@/lib/chat/core";
 import { PeoplePicker } from "./people-picker";
 import { OnlineDot, RoomAvatar, RoomTitle, chatListTime, isOnlineNow, readDraft, useNow } from "./chat-ui";
@@ -74,7 +74,7 @@ export function ChatApp({
   const [filter, setFilter] = useState<ChatFilter>("all");
   const [rooms, setRooms] = useState<ChatRoomItem[] | null>(null);
   const [active, setActive] = useState<string | null>(initialRoom);
-  const [dialog, setDialog] = useState<null | "dm" | "group">(null);
+  const [dialog, setDialog] = useState<null | "dm" | "group" | "settings">(null);
   const [query, setQuery] = useState("");
   const [perm, askPerm] = useNotifyPermission();
   const now = useNow();
@@ -250,6 +250,9 @@ export function ChatApp({
               </IconButton>
               <IconButton label="Guruh yaratish" onClick={() => setDialog("group")}>
                 <UsersRound className="h-[18px] w-[18px]" />
+              </IconButton>
+              <IconButton label="Chat sozlamalari" onClick={() => setDialog("settings")}>
+                <Settings className="h-[18px] w-[18px]" />
               </IconButton>
             </div>
           </div>
@@ -443,6 +446,9 @@ export function ChatApp({
       <Modal isOpen={dialog === "dm"} onClose={() => setDialog(null)} title="Yangi xabar" maxWidth="md">
         <PeoplePicker onPick={(p) => void openDm(p)} />
       </Modal>
+      <Modal isOpen={dialog === "settings"} onClose={() => setDialog(null)} title="Chat sozlamalari" maxWidth="sm">
+        {dialog === "settings" && <ChatSettingsPanel />}
+      </Modal>
       <Modal isOpen={dialog === "group"} onClose={() => setDialog(null)} title="Guruh yaratish" maxWidth="md">
         <CreateGroup
           onDone={(id) => {
@@ -454,6 +460,63 @@ export function ChatApp({
           }}
         />
       </Modal>
+    </div>
+  );
+}
+
+/** Chat sozlamalari: Premium — guruhlarda o'qiganini yashirish */
+function ChatSettingsPanel() {
+  const { toast } = useToast();
+  const [s, setS] = useState<{ premium: boolean; hideReads: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void getChatSettingsAction().then((r) => (r.success ? setS(r.data) : toast.error(r.error)));
+  }, [toast]);
+  const toggle = async () => {
+    if (!s) return;
+    setBusy(true);
+    const r = await setChatHideReadsAction(!s.hideReads);
+    setBusy(false);
+    if (!r.success) return toast.error(r.error);
+    setS(r.data);
+    toast.success(r.data.hideReads ? "Guruhlarda o'qiganingiz endi ko'rinmaydi" : "Guruhlarda o'qiganingiz yana ko'rinadi");
+  };
+  if (!s) return <p className="py-4 text-sm text-slate-500">Yuklanmoqda…</p>;
+  const locked = !s.premium && !s.hideReads;
+  return (
+    <div className="space-y-3">
+      <div className="flex items-start gap-3 rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white">
+            O&apos;qiganimni yashirish
+            <span className="rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Premium</span>
+          </p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Guruh chatlarida xabarni o&apos;qisangiz ham boshqalarga o&apos;qilmagandek ko&apos;rinadi: ✓✓ belgisida va «Kim o&apos;qidi» ro&apos;yxatida chiqmaysiz. Shaxsiy suhbatlarda o&apos;qilgani ko&apos;rinib turadi.
+          </p>
+          {!s.premium && s.hideReads && <p className="mt-1 text-xs font-semibold text-amber-600">Premium muddati tugagan: sozlama hozir ishlamayapti.</p>}
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={s.hideReads}
+          aria-label="O'qiganimni yashirish"
+          disabled={busy || locked}
+          onClick={() => void toggle()}
+          className={cn(
+            "relative mt-0.5 h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+            s.hideReads ? "bg-teal-500" : "bg-slate-300 dark:bg-slate-600"
+          )}
+        >
+          <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", s.hideReads ? "left-[22px]" : "left-0.5")} />
+        </button>
+      </div>
+      {!s.premium && (
+        <a href="/premium" className="flex items-center justify-between rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-2 text-xs font-bold text-white">
+          <span>Bu sozlama IT Xiva Premium egalari uchun</span>
+          <span>Premium →</span>
+        </a>
+      )}
     </div>
   );
 }

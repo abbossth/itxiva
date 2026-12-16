@@ -749,15 +749,20 @@ export interface ChatReader {
   lastReadId: string;
 }
 
-/** Suhbatdagi o'qilgan joylar (✓✓ va "kim o'qidi" uchun) */
-export async function roomReaders(roomId: Id, exceptUserId: string): Promise<ChatReader[]> {
+/** Guruhlarda o'qiganini yashirgan odam: sozlama yoqilgan va Premium (mentor — har doim) faol */
+export const hidesReads = (u: { role?: string; chatHideReads?: boolean; premiumUntil?: Date | string | null }, now = Date.now()) =>
+  Boolean(u.chatHideReads) && (u.role === "mentor" || isPremium(u.premiumUntil, now));
+
+/** Suhbatdagi o'qilgan joylar (✓✓ va "kim o'qidi" uchun). Guruhlarda o'qiganini yashirgan Premium egalari chiqmaydi (shaxsiy suhbatda — chiqadi) */
+export async function roomReaders(roomId: Id, exceptUserId: string, kind?: IChatRoom["kind"]): Promise<ChatReader[]> {
   const reads = await ChatRead.find({ roomId: oid(roomId), userId: { $ne: oid(exceptUserId) } })
     .select("userId lastReadId")
     .sort({ lastReadId: -1 })
     .limit(300)
     .lean();
-  const users = await User.find({ _id: { $in: reads.map((r) => r.userId) } }).select("fullName").lean();
-  const name = new Map(users.map((u) => [String(u._id), u.fullName]));
+  const users = await User.find({ _id: { $in: reads.map((r) => r.userId) } }).select("fullName role chatHideReads premiumUntil").lean();
+  const now = Date.now();
+  const name = new Map(users.filter((u) => kind === "dm" || !hidesReads(u, now)).map((u) => [String(u._id), u.fullName]));
   return reads.filter((r) => name.has(String(r.userId))).map((r) => ({ userId: String(r.userId), name: name.get(String(r.userId))!, lastReadId: String(r.lastReadId) }));
 }
 

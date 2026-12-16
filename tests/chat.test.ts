@@ -178,6 +178,36 @@ describe("chat: javob, reaksiya, stiker", () => {
     expect(await chat.toggleChatReactionAction(q.data.id, "💩")).toMatchObject({ success: false });
   });
 
+  it("Premium egasi guruhlarda o'qiganini yashiradi (shaxsiy suhbatda — yo'q); Premiumsiz yoqib bo'lmaydi, tugasa yana ko'rinadi", async () => {
+    const { ali, vali, v } = await seed();
+    const group = (await core.listRooms(v(ali))).find((r) => r.kind === "group");
+    if (!group) throw new Error("guruh chati yo'q");
+    as(ali);
+    const q = await chat.sendChatMessageAction(group.id, "Salom");
+    if (!q.success) throw new Error(q.error);
+    const dm = await chat.openDirectChatAction(String(vali._id));
+    if (!dm.success) throw new Error(dm.error);
+    const d = await chat.sendChatMessageAction(dm.data.roomId, "Salom, Vali");
+    if (!d.success) throw new Error(d.error);
+    await core.markRead(group.id, String(vali._id), q.data.id);
+    await core.markRead(dm.data.roomId, String(vali._id), d.data.id);
+    const names = async (roomId: string, kind: "group" | "dm") => (await core.roomReaders(roomId, String(ali._id), kind)).map((r) => r.name);
+
+    as(vali);
+    expect(await chat.setChatHideReadsAction(true)).toMatchObject({ success: false });
+    expect(await chat.getChatSettingsAction()).toEqual({ success: true, data: { premium: false, hideReads: false } });
+    expect(await names(group.id, "group")).toEqual(["Vali Karimov"]);
+
+    await User.updateOne({ _id: vali._id }, { $set: { premiumUntil: new Date(Date.now() + 86_400_000) } });
+    expect(await chat.setChatHideReadsAction(true)).toEqual({ success: true, data: { premium: true, hideReads: true } });
+    expect(await names(group.id, "group")).toEqual([]);
+    expect(await names(dm.data.roomId, "dm")).toEqual(["Vali Karimov"]);
+
+    await User.updateOne({ _id: vali._id }, { $set: { premiumUntil: new Date(Date.now() - 1000) } });
+    expect(await names(group.id, "group")).toEqual(["Vali Karimov"]);
+    expect(await chat.setChatHideReadsAction(false)).toEqual({ success: true, data: { premium: false, hideReads: false } });
+  });
+
   it("kim reaksiya qilgani ism bilan ko'rinadi; xabarni ko'rmaydigan odamga — yo'q", async () => {
     const { ali, vali, guli, mentor, v } = await seed();
     const group = (await core.listRooms(v(ali))).find((r) => r.kind === "group");

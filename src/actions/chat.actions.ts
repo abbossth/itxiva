@@ -531,7 +531,38 @@ export async function toggleChatReactionAction(messageId: string, emoji: string)
   }
 }
 
-export type ChatReactionPerson = { id: string; name: string; role: "mentor" | "student"; emoji: string };
+export type ChatSettings = { premium: boolean; hideReads: boolean };
+
+/** Chat sozlamalari (o'ziniki) */
+export async function getChatSettingsAction(): Promise<Result<ChatSettings>> {
+  try {
+    const v = await viewer();
+    if (!v) return fail("Tizimga kiring");
+    await connectToDatabase();
+    const u = await User.findById(v.userId).select("chatHideReads premiumUntil").lean();
+    if (!u) return fail("Tizimga kiring");
+    return { success: true, data: { premium: v.role === "mentor" || isPremium(u.premiumUntil), hideReads: Boolean(u.chatHideReads) } };
+  } catch (err) {
+    return errorOf(err, "Sozlamalarni olib bo'lmadi");
+  }
+}
+
+/** Premium: guruhlarda o'qiganini yashirish (o'chirish — hammaga mumkin) */
+export async function setChatHideReadsAction(on: boolean): Promise<Result<ChatSettings>> {
+  try {
+    const v = await viewer();
+    if (!v) return fail("Tizimga kiring");
+    if (typeof on !== "boolean") return fail("Noto'g'ri qiymat");
+    const premium = await hasPremium(v);
+    if (on && !premium) return fail("Bu sozlama — IT Xiva Premium uchun");
+    await User.updateOne({ _id: oid(v.userId) }, { $set: { chatHideReads: on } });
+    return { success: true, data: { premium, hideReads: on } };
+  } catch (err) {
+    return errorOf(err, "Sozlamani saqlab bo'lmadi");
+  }
+}
+
+export type ChatReactionPerson ={ id: string; name: string; role: "mentor" | "student"; emoji: string };
 
 /** Xabarga kim qanday reaksiya qo'ygani (xabarni o'qiy oladigan har kim ko'radi) */
 export async function getChatReactionUsersAction(messageId: string): Promise<Result<ChatReactionPerson[]>> {
