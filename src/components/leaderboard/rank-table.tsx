@@ -65,9 +65,9 @@ export function RankTable({ entries, unit = "coin" }: RankTableProps) {
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <span className={cn("truncate text-sm sm:text-base font-semibold", entry.isCurrentUser ? "text-teal-800 dark:text-teal-200 font-bold" : "text-slate-900 dark:text-slate-100")}>
+                <a href={`/u/${entry.userId}`} className={cn("truncate text-sm sm:text-base font-semibold hover:underline", entry.isCurrentUser ? "text-teal-800 dark:text-teal-200 font-bold" : "text-slate-900 dark:text-slate-100")}>
                   {entry.displayName}
-                </span>
+                </a>
                 {entry.isCurrentUser && (
                   <span className="shrink-0 rounded-full bg-teal-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Siz</span>
                 )}

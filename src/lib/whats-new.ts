@@ -29,6 +29,37 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-public-profile-2026-12-16",
+    date: "2026-12-16",
+    audience: "student",
+    badge: "Yangi",
+    title: "Endi bir-biringizning profilingizni ko'ring 👤",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "👤",
+        title: "Ismni bosing — profil ochiladi",
+        text: "Chatda, a'zolar ro'yxatida yoki reytingda o'quvchining ismini bosing. Profilida rasmi, guruhi, darajasi, personaji, nishonlari va unvonlari ko'rinadi, u yerdan unga xabar ham yozish mumkin. Login, coin balansi, baholar va shaxsiy ma'lumotlar boshqalarga ko'rinmaydi.",
+      },
+    ],
+    cta: { label: "Reytingni ochish", href: "/leaderboard" },
+  },
+  {
+    id: "mentor-public-profile-2026-12-16",
+    date: "2026-12-16",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "O'quvchilarning ommaviy profili 👤",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "👤",
+        title: "Faqat kerakli ma'lumotlar",
+        text: "O'quvchilar bir-birining profilini ko'radi (/u/…): rasm, guruh, daraja, personaj, nishonlar va unvonlar. Login, coin, baholar, davomat va shaxsiy ma'lumotlar ko'rsatilmaydi. Ustoz uchun profilda «To'liq profil» havolasi bor.",
+      },
+    ],
+  },
+  {
     id: "student-chat-settings-2026-12-16",
     date: "2026-12-16",
     audience: "student",

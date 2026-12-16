@@ -258,10 +258,10 @@ export function RoomPeopleModal({ room, me, onClose }: { room: ChatRoomItem; me:
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-slate-100">
-                        <span className="truncate">
+                        <a href={`/u/${p.id}`} className="truncate hover:underline">
                           {p.name}
                           {p.id === me && <span className="font-normal text-slate-400"> (siz)</span>}
-                        </span>
+                        </a>
                         {p.role === "mentor" && <span className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Ustoz</span>}
                         <TitleTags title={p.title} />
                       </span>

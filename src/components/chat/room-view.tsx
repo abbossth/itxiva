@@ -1630,7 +1630,9 @@ const Bubble = memo(function Bubble({
         >
           {showName && (
             <p className={cn("mb-0.5 text-xs font-bold", m.image && "px-2 pt-1", m.senderRole === "mentor" ? "text-amber-600" : "text-teal-700 dark:text-teal-300")}>
-              <PremiumName name={m.senderName} style={pstyle} className={bubble ? "[&_.premium-name]:!text-white [&_.premium-name]:![background-image:none]" : undefined} />
+              <a href={`/u/${m.senderId}`} onClick={(e) => e.stopPropagation()} className="hover:underline" title="Profilni ko'rish">
+                <PremiumName name={m.senderName} style={pstyle} className={bubble ? "[&_.premium-name]:!text-white [&_.premium-name]:![background-image:none]" : undefined} />
+              </a>
               {m.senderRole === "mentor" && " · Ustoz"}
               <TitleTags title={m.senderTitle} className="ml-1.5 -translate-y-px" />
             </p>
@@ -1985,10 +1987,10 @@ function ReactionUsersModal({ m, emoji, onClose }: { m: ChatMessageItem; emoji?:
         {shown.map((p) => (
           <li key={`${p.id}:${p.emoji}`} className="flex items-center gap-3 py-2">
             <Initials name={p.name} mentor={p.role === "mentor"} size="sm" />
-            <span className="flex-1 truncate text-sm">
+            <a href={`/u/${p.id}`} className="flex-1 truncate text-sm hover:underline">
               {p.name}
               {p.role === "mentor" && <span className="ml-1.5 text-xs font-semibold text-teal-600 dark:text-teal-400">ustoz</span>}
-            </span>
+            </a>
             <span className="text-xl leading-none">{face(p.emoji, 24)}</span>
           </li>
         ))}
@@ -2392,10 +2394,10 @@ function RoomInfo({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex min-w-0 items-center gap-1.5 text-sm">
-                      <span className="truncate">
+                      <a href={`/u/${u.id}`} className="truncate hover:underline">
                         {u.name}
                         {u.id === me && " (siz)"}
-                      </span>
+                      </a>
                       <TitleTags title={u.title} />
                     </span>
                     {(u.owner || u.admin) && (
