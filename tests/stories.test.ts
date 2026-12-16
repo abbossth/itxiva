@@ -130,7 +130,9 @@ describe("storis va instant", () => {
     expect(await captions()).toEqual(["Hammaga", "Faqat Sami", "Validan yashirin"]);
 
     actAs(sessionFor(mentor));
-    expect((await captions()).length).toBe(5);
+    expect(await captions()).toEqual(["Hammaga", "Guruhga", "Validan yashirin"]); // o'ziga tegishlilari
+    const watched = await getStoriesAction({ watch: true });
+    expect(watched.success && watched.data.users[0].items.length).toBe(5); // «Kuzatuv»da — hammasi
 
     // Javob — egasining shaxsiy chatiga
     actAs(sessionFor(vali));
@@ -209,5 +211,23 @@ describe("storis va instant", () => {
     actAs(sessionFor(ali));
     expect(await reactStoryAction(String(st!._id), "🔥")).toMatchObject({ success: false }); // o'zinikiga emas
     expect(await storyDetailsAction(String(st!._id))).toMatchObject({ success: true, data: { viewers: [{ name: "Vali Karimov", reaction: "😂" }] } });
+  });
+  it("ustoz: oddiy rejimda o'ziga tegishlilari, «Kuzatuv»da hammasi; nazorat uchun ko'rish yozilmaydi", async () => {
+    const ali = await User.create({ login: "ali", fullName: "Ali", role: "student", passwordHash: "x", premiumUntil: new Date(Date.now() + 86_400_000) });
+    const vali = await User.create({ login: "vali", fullName: "Vali", role: "student", passwordHash: "x" });
+    const mentor = await User.create({ login: "ustoz", fullName: "Ustoz", role: "mentor", passwordHash: "x" });
+    actAs(sessionFor(ali));
+    expect((await post("story", "Hammaga")).status).toBe(200);
+    expect((await post("instant", "", { audience: "custom", allow: String(vali._id) })).status).toBe(200);
+    expect((await post("story", "Yashirin", { hide: String(mentor._id) })).status).toBe(200);
+    const secret = await Story.findOne({ caption: "Yashirin" }).lean();
+
+    actAs(sessionFor(mentor));
+    const main = await getStoriesAction();
+    expect(main.success && main.data.users[0].items.map((i) => i.caption)).toEqual(["Hammaga"]);
+    const watch = await getStoriesAction({ watch: true });
+    expect(watch.success && watch.data.users[0].items.map((i) => [i.kind, i.watch])).toEqual([["story", false], ["instant", true], ["story", true]]);
+    await markStorySeenAction(String(secret!._id));
+    expect((await Story.findById(secret!._id).lean())!.views).toEqual([]);
   });
 });

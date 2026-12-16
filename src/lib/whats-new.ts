@@ -29,6 +29,22 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-stories-watch-2026-12-17",
+    date: "2026-12-17",
+    audience: "mentor",
+    badge: "Nazorat",
+    title: "«Kuzatuv»da barcha storis va instantlar 👁",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "👁",
+        title: "Nazorat uchun",
+        text: "Chatdagi «Kuzatuv» filtrini tanlasangiz, storislar qatorida sizga qo'yilmagan storis va instantlar ham chiqadi. Bularga faqat tanlanganlar yoki obunachilar uchun qo'yilganlar, sizdan yashirilganlar kiradi. Ular 👁 belgisi bilan ajralib turadi. Ularni ko'rganingiz «Ko'rganlar» ro'yxatiga yozilmaydi va o'quvchi bilmaydi. Oddiy rejimda faqat sizga tegishlilari ko'rinadi: hammaga, guruhga yoki aynan sizga qo'yilganlar.",
+      },
+    ],
+    cta: { label: "Chatga o'tish", href: "/chat" },
+  },
+  {
     id: "student-stories-fast-2026-12-17",
     date: "2026-12-17",
     audience: "student",

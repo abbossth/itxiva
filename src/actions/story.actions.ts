@@ -40,6 +40,8 @@ export interface StoryItem {
   thumb: string;
   /** Belgilanganlar (@) */
   mentions: { id: string; name: string }[];
+  /** Ustozga tegishli emas — faqat «Kuzatuv»da nazorat uchun ko'rinadi (ko'rish yozilmaydi) */
+  watch: boolean;
 }
 export interface StoryUser {
   userId: string;
@@ -76,8 +78,23 @@ async function visible(id: string, s: Me, withComments = true) {
   return canSeeStory(st, s, following) ? st : null;
 }
 
-/** Hozirgi storislar: o'zimniki birinchi, keyin ko'rilmaganlar, keyin eng yangilari. Ko'rilgan instantlar ko'rsatilmaydi */
-export async function getStoriesAction(): Promise<Result<StoriesFeed>> {
+/** Ustozga «tegishli» storis: hammaga, guruhga (ustoz barcha guruhlarda), aynan unga (tanlangan/belgilangan) yoki obunasi bo'yicha — yashirilmagan bo'lsa */
+function addressedToMentor(x: Parameters<typeof canSeeStory>[0], mentorId: string, following: Set<string>): boolean {
+  if (String(x.userId) === mentorId) return true;
+  if ((x.hideIds ?? []).some((id) => String(id) === mentorId)) return false;
+  if ((x.mentions ?? []).some((m) => String(m.userId) === mentorId)) return true;
+  const a = x.audience ?? "all";
+  if (a === "custom") return (x.allowIds ?? []).some((id) => String(id) === mentorId);
+  if (a === "followers") return following.has(String(x.userId));
+  return true;
+}
+
+/**
+ * Hozirgi storislar: o'zimniki birinchi, keyin ko'rilmaganlar, keyin eng yangilari. Ko'rilgan instantlar ko'rsatilmaydi.
+ * Ustoz: oddiy rejimda — o'ziga tegishlilari; «Kuzatuv» (watch) rejimida — nazorat uchun hammasi
+ * (tegishli bo'lmaganlari watch: true belgisi bilan, ularni ko'rish «Ko'rganlar»ga yozilmaydi).
+ */
+export async function getStoriesAction(opts: { watch?: boolean } = {}): Promise<Result<StoriesFeed>> {
   const s = await me();
   if (!s) return fail("Tizimga kiring");
   await connectToDatabase();
@@ -85,7 +102,8 @@ export async function getStoriesAction(): Promise<Result<StoriesFeed>> {
   const mentor = s.role === "mentor";
   // Obunalar — bitta indeksli so'rov (tasma uchun ham: obuna bo'linganlar oldinroq)
   const following = await followingIds(s.userId);
-  const shown = list.filter((x) => canSeeStory(x, s, following));
+  const watchMode = mentor && opts?.watch === true;
+  const shown = list.filter((x) => (mentor ? watchMode || addressedToMentor(x, s.userId, following) : canSeeStory(x, s, following)));
   const byUser = new Map<string, StoryUser>();
   for (const x of shown) {
     const uid = String(x.userId);
@@ -111,6 +129,7 @@ export async function getStoriesAction(): Promise<Result<StoriesFeed>> {
       src: x.key ? await mediaUrl(x.key) : `/api/stories?s=${String(x._id)}`,
       thumb: x.thumb ?? "",
       mentions: (x.mentions ?? []).map((m) => ({ id: String(m.userId), name: m.name })),
+      watch: watchMode && !addressedToMentor(x, s.userId, following),
     });
     if (!mine && !seen) entry.unseen = true;
     byUser.set(uid, entry);
@@ -126,7 +145,10 @@ export async function markStorySeenAction(id: string): Promise<Result<{ ok: true
   if (!s) return fail("Tizimga kiring");
   if (!valid(id)) return fail("Topilmadi");
   await connectToDatabase();
-  if (!(await visible(id, s, false))) return fail("Topilmadi");
+  const st = await visible(id, s, false);
+  if (!st) return fail("Topilmadi");
+  // Ustoz nazorat uchun ko'rganda (unga tegishli bo'lmagan storis) — «Ko'rganlar»ga yozilmaydi
+  if (s.role === "mentor" && !addressedToMentor(st, s.userId, await followingIds(s.userId))) return { success: true, data: { ok: true } };
   const view = { userId: oid(s.userId), at: new Date() };
   const r = await Story.updateOne({ _id: id, userId: { $ne: view.userId }, "views.userId": { $ne: view.userId } }, { $push: { views: view } });
   if (r.modifiedCount) patchFeed(id, (row) => void row.views.push(view as never));

@@ -263,7 +263,7 @@ export function ChatApp({
               </IconButton>
             </div>
           </div>
-          <StoriesBar />
+          <StoriesBar watch={filter === "watch"} />
           <label className="flex h-10 items-center gap-2 rounded-full bg-slate-100 px-3.5 transition-shadow focus-within:ring-2 focus-within:ring-teal-500/40 dark:bg-slate-800">
             <Search className="h-4 w-4 shrink-0 text-slate-400" />
             <input

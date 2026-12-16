@@ -255,28 +255,28 @@ async function publish(d: Draft, f: AudienceForm): Promise<string | null> {
   return made.success ? null : made.error || "Yuklab bo'lmadi";
 }
 
-// Storislar tasmasi — butun sahifa uchun bitta (chat ro'yxati va o'ng o'rtadagi instant bir so'rovni bo'lishadi):
+// Storislar tasmasi — butun sahifa uchun bitta (chat ro'yxati va o'ng o'rtadagi instant bir so'rovni bo'lishadi);
+// ustozning «Kuzatuv» rejimi uchun alohida (unga tegishli bo'lmaganlari ham, nazorat uchun):
 // sahifa ko'rinib turganda 90 s da bir, tepadan tortib yangilanganda va oynaga qaytilganda (20 s dan oldin emas).
-const feedStore = {
-  feed: null as StoriesFeed | null,
-  at: 0,
-  busy: false,
-  subs: new Set<() => void>(),
-  stop: null as null | (() => void),
-};
-function loadFeed(force = false) {
-  if (feedStore.busy || (!force && Date.now() - feedStore.at < 20_000)) return;
-  feedStore.busy = true;
-  void getStoriesAction()
+type FeedStore = { feed: StoriesFeed | null; at: number; busy: boolean; subs: Set<() => void>; stop: null | (() => void) };
+const newStore = (): FeedStore => ({ feed: null, at: 0, busy: false, subs: new Set(), stop: null });
+/** Oddiy tasma va ustozning «Kuzatuv» tasmasi — alohida */
+const stores = { main: newStore(), watch: newStore() };
+function loadFeed(mode: keyof typeof stores, force = false) {
+  const st = stores[mode];
+  if (st.busy || (!force && Date.now() - st.at < 20_000)) return;
+  st.busy = true;
+  void getStoriesAction({ watch: mode === "watch" })
     .then((r) => {
       if (!r.success) return;
-      feedStore.feed = r.data;
-      feedStore.at = Date.now();
-      feedStore.subs.forEach((f) => f());
+      st.feed = r.data;
+      st.at = Date.now();
+      st.subs.forEach((f) => f());
       prefetch(r.data);
     })
-    .finally(() => (feedStore.busy = false));
+    .finally(() => (st.busy = false));
 }
+
 /** Tasma kelgach, bo'sh paytda: birinchi 4 odamning ko'rilmagan birinchi storis rasmi oldindan yuklanadi (bosilganda darhol ochiladi) */
 const prefetched = new Set<string>();
 function prefetch(feed: StoriesFeed) {
@@ -295,32 +295,38 @@ function prefetch(feed: StoriesFeed) {
   else setTimeout(run, 1500);
 }
 
-function subscribeFeed(cb: () => void) {
-  feedStore.subs.add(cb);
-  if (!feedStore.stop) {
-    const tick = () => document.visibilityState === "visible" && loadFeed();
-    const pulled = () => loadFeed(true);
-    const id = setInterval(tick, POLL_MS);
-    document.addEventListener("visibilitychange", tick);
-    window.addEventListener(REFRESH_EVENT, pulled);
-    feedStore.stop = () => {
-      clearInterval(id);
-      document.removeEventListener("visibilitychange", tick);
-      window.removeEventListener(REFRESH_EVENT, pulled);
-    };
-    tick();
-  }
-  return () => {
-    feedStore.subs.delete(cb);
-    if (feedStore.subs.size === 0) {
-      feedStore.stop?.();
-      feedStore.stop = null;
+function subscriber(mode: keyof typeof stores) {
+  return (cb: () => void) => {
+    const st = stores[mode];
+    st.subs.add(cb);
+    if (!st.stop) {
+      const tick = () => document.visibilityState === "visible" && loadFeed(mode);
+      const pulled = () => loadFeed(mode, true);
+      const id = setInterval(tick, POLL_MS);
+      document.addEventListener("visibilitychange", tick);
+      window.addEventListener(REFRESH_EVENT, pulled);
+      st.stop = () => {
+        clearInterval(id);
+        document.removeEventListener("visibilitychange", tick);
+        window.removeEventListener(REFRESH_EVENT, pulled);
+      };
+      tick();
     }
+    return () => {
+      st.subs.delete(cb);
+      if (st.subs.size === 0) {
+        st.stop?.();
+        st.stop = null;
+      }
+    };
   };
 }
-function useFeed() {
-  const feed = useSyncExternalStore(subscribeFeed, () => feedStore.feed, () => null);
-  const reload = useCallback(() => loadFeed(true), []);
+const subscribeMain = subscriber("main");
+const subscribeWatch = subscriber("watch");
+function useFeed(watch: boolean) {
+  const mode = watch ? "watch" : "main";
+  const feed = useSyncExternalStore(watch ? subscribeWatch : subscribeMain, () => stores[mode].feed, () => null);
+  const reload = useCallback(() => loadFeed(mode, true), [mode]);
   return [feed, reload] as const;
 }
 
@@ -333,9 +339,9 @@ const only = (users: StoryUser[], kind: Kind) =>
     })
     .filter((u) => u.items.length > 0);
 
-export function StoriesBar() {
+export function StoriesBar({ watch = false }: { watch?: boolean }) {
   const { toast } = useToast();
-  const [feed, reload] = useFeed();
+  const [feed, reload] = useFeed(watch);
   const [uploading, setUploading] = useState(0);
   const [view, setView] = useState<{ kind: Kind; start: number } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -349,6 +355,7 @@ export function StoriesBar() {
   const mine = stories.find((u) => u.mine) ?? null;
   const others = stories.filter((u) => !u.mine);
   if (!feed.canPost && others.length === 0 && instants.length === 0) return null;
+  if (watch && others.length === 0 && instants.length === 0) return <p className="text-xs text-slate-400">👁 Kuzatuv: hozircha storis yo&apos;q</p>;
 
   const pick = async (file: File | undefined, kind: Kind) => {
     if (!file) return;
@@ -363,13 +370,14 @@ export function StoriesBar() {
     setDraft({ kind, file, url: URL.createObjectURL(file), video, duration });
   };
   const ring = (u: StoryUser) => (u.unseen ? "bg-gradient-to-tr from-amber-400 via-fuchsia-500 to-violet-600" : "bg-slate-300 dark:bg-slate-600");
-  const showBar = feed.canPost || others.length > 0;
+  const canPost = feed.canPost && !watch;
+  const showBar = canPost || others.length > 0;
 
   return (
     <>
       {showBar && (
       <div className="-mx-1 flex gap-3 overflow-x-auto overflow-y-hidden px-1 py-0.5 [scrollbar-width:none]" aria-label="Storislar">
-        {feed.canPost && (
+        {canPost && (
           <div className="relative flex w-14 shrink-0 flex-col items-center gap-1">
             <button
               type="button"
@@ -403,10 +411,13 @@ export function StoriesBar() {
         )}
         {others.map((u) => (
           <button key={u.userId} type="button" onClick={() => setView({ kind: "story", start: stories.indexOf(u) })} className="flex w-14 shrink-0 cursor-pointer flex-col items-center gap-1" aria-label={`${u.name} storisi`}>
-            <span className={cn("grid h-14 w-14 place-items-center rounded-full p-[2px]", ring(u))}>
+            <span className={cn("relative grid h-14 w-14 place-items-center rounded-full p-[2px]", ring(u))}>
               <span className="grid h-full w-full place-items-center rounded-full bg-white dark:bg-slate-900">
                 <Initials name={u.name} mentor={u.role === "mentor"} size="sm" />
               </span>
+              {u.items.every((i) => i.watch) && (
+                <span title="Sizga qo'yilmagan — nazorat uchun ko'rinadi" className="absolute -bottom-0.5 -right-0.5 grid h-5 w-5 place-items-center rounded-full bg-slate-800 text-[10px] ring-2 ring-white dark:ring-slate-900">👁</span>
+              )}
             </span>
             <span className={cn("w-full truncate text-center text-[10px] leading-tight", u.unseen ? "font-semibold text-slate-800 dark:text-slate-100" : "text-slate-500")}>{u.name.split(" ")[0]}</span>
           </button>
@@ -961,6 +972,7 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
           <div className="flex items-center gap-2 text-white">
             <a href={`/u/${u.userId}`} className="text-sm font-bold hover:underline">{u.mine ? "Siz" : u.name}</a>
             {item.kind === "instant" && <span className="rounded-full bg-amber-400/90 px-1.5 text-[10px] font-bold text-black">⚡ Instant</span>}
+            {item.watch && <span title="Sizga qo'yilmagan — ko'rganingiz yozilmaydi" className="rounded-full bg-white/20 px-1.5 text-[10px] font-bold">👁 Nazorat</span>}
             <span className="text-xs text-white/60">{ago(item.at)}</span>
             {owner && item.audience && item.audience !== "all" && (
               <span className="rounded-full bg-white/15 px-1.5 text-[10px]">{item.audience === "group" ? "Guruhga" : item.audience === "followers" ? "Obunachilarga" : "Tanlanganlarga"}</span>
