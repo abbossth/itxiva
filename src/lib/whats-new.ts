@@ -29,6 +29,37 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-chat-who-reacted-2026-12-16",
+    date: "2026-12-16",
+    audience: "student",
+    badge: "Yangi",
+    title: "Chatda kim reaksiya qilganini ko'ring 👀",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "👀",
+        title: "Reaksiya qo'yganlar ro'yxati",
+        text: "Xabar ostidagi reaksiyani uzoq bosing (kompyuterda o'ng tugma) yoki xabar menyusida «Kim reaksiya qildi» ni tanlang. Kim qaysi reaksiyani qo'ygani ism bilan ko'rinadi, reaksiyalar bo'yicha ajratib ko'rish ham mumkin.",
+      },
+    ],
+    cta: { label: "Chatni ochish", href: "/chat" },
+  },
+  {
+    id: "mentor-chat-who-reacted-2026-12-16",
+    date: "2026-12-16",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "Chat: kim reaksiya qilgani ko'rinadi 👀",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "👀",
+        title: "Reaksiya qo'yganlar ro'yxati",
+        text: "Xabar menyusidagi «Kim reaksiya qildi» bandi yoki reaksiyani uzoq bosish (o'ng tugma) qaysi o'quvchi qanday reaksiya qo'yganini ism bilan ko'rsatadi. Bu ro'yxatni xabarni o'qiy oladigan har kim ko'radi.",
+      },
+    ],
+  },
+  {
     id: "student-sample-uxui-11-2026-12-15",
     date: "2026-12-15",
     audience: "student",

@@ -178,6 +178,26 @@ describe("chat: javob, reaksiya, stiker", () => {
     expect(await chat.toggleChatReactionAction(q.data.id, "💩")).toMatchObject({ success: false });
   });
 
+  it("kim reaksiya qilgani ism bilan ko'rinadi; xabarni ko'rmaydigan odamga — yo'q", async () => {
+    const { ali, vali, guli, mentor, v } = await seed();
+    const group = (await core.listRooms(v(ali))).find((r) => r.kind === "group");
+    if (!group) throw new Error("guruh chati yo'q");
+    as(ali);
+    const q = await chat.sendChatMessageAction(group.id, "Salom");
+    if (!q.success) throw new Error(q.error);
+    await chat.toggleChatReactionAction(q.data.id, "👍");
+    as(vali);
+    await chat.toggleChatReactionAction(q.data.id, "❤️");
+    as(mentor);
+    const r = await chat.getChatReactionUsersAction(q.data.id);
+    expect(r.success && [...r.data].sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+      { id: String(ali._id), name: "Ali Valiyev", role: "student", emoji: "👍" },
+      { id: String(vali._id), name: "Vali Karimov", role: "student", emoji: "❤️" },
+    ]);
+    as(guli); // boshqa guruh
+    expect(await chat.getChatReactionUsersAction(q.data.id)).toMatchObject({ success: false });
+  });
+
   it("stiker faqat to'plamdan; ro'yxatda 'Stiker' deb ko'rinadi", async () => {
     const { ali, vali, v } = await seed();
     const general = (await core.listRooms(v(ali)))[0];

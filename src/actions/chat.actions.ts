@@ -531,6 +531,35 @@ export async function toggleChatReactionAction(messageId: string, emoji: string)
   }
 }
 
+export type ChatReactionPerson = { id: string; name: string; role: "mentor" | "student"; emoji: string };
+
+/** Xabarga kim qanday reaksiya qo'ygani (xabarni o'qiy oladigan har kim ko'radi) */
+export async function getChatReactionUsersAction(messageId: string): Promise<Result<ChatReactionPerson[]>> {
+  try {
+    const v = await viewer();
+    if (!v) return fail("Tizimga kiring");
+    if (!validId(messageId)) return fail("Xabar topilmadi");
+    const rate = checkRateLimit(`chat_react_who_${v.userId}`, 60, 60_000);
+    if (!rate.allowed) return fail("Juda tez");
+    await connectToDatabase();
+    const msg = await ChatMessage.findById(messageId).select("roomId reactions deletedAt").lean();
+    if (!msg || msg.deletedAt) return fail("Xabar topilmadi");
+    const room = await ChatRoom.findById(msg.roomId).lean();
+    if (!room || !canRead(room, v)) return fail("Xabar topilmadi");
+    const list = msg.reactions ?? [];
+    const users = await User.find({ _id: { $in: [...new Set(list.map((r) => String(r.userId)))] } }).select("fullName role").lean();
+    const byId = new Map(users.map((u) => [String(u._id), u]));
+    const people: ChatReactionPerson[] = [];
+    for (const r of list) {
+      const u = byId.get(String(r.userId));
+      if (u) people.push({ id: String(u._id), name: u.fullName, role: u.role === "mentor" ? "mentor" : "student", emoji: r.emoji });
+    }
+    return { success: true, data: people };
+  } catch (err) {
+    return errorOf(err, "Reaksiyalarni olib bo'lmadi");
+  }
+}
+
 /** Xabar ustidan ustozga shikoyat: mentorlarga Telegram va amallar tarixi */
 export async function reportChatMessageAction(messageId: string, reason: string): Promise<Result<{ reported: boolean }>> {
   try {

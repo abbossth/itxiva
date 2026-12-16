@@ -27,6 +27,7 @@ import {
   Shield,
   ShieldCheck,
   Smile,
+  SmilePlus,
   Trash2,
   UserMinus,
   UserPlus,
@@ -60,7 +61,9 @@ import {
   setChatOnlyAdminsAction,
   setChatRoomMuteAction,
   toggleChatReactionAction,
+  getChatReactionUsersAction,
   type ChatGroupInfo,
+  type ChatReactionPerson,
   type ChatPerson,
 } from "@/actions/chat.actions";
 import type { ChatMessageItem, ChatReader, ChatRoomItem } from "@/lib/chat/core";
@@ -222,6 +225,7 @@ type Action =
   | { t: "menu"; m: ChatMessageItem; x: number; y: number }
   | { t: "pick"; m: ChatMessageItem; x: number; y: number }
   | { t: "react"; m: ChatMessageItem; emoji: string }
+  | { t: "who-reacted"; m: ChatMessageItem; emoji?: string }
   | { t: "jump"; id: string }
   | { t: "reply"; m: ChatMessageItem }
   | { t: "image"; id: string };
@@ -270,6 +274,7 @@ export function RoomView({
   const [hasMore, setHasMore] = useState(true);
   const [menu, setMenu] = useState<MenuState>(null);
   const [whoRead, setWhoRead] = useState<ChatMessageItem | null>(null);
+  const [whoReacted, setWhoReacted] = useState<{ m: ChatMessageItem; emoji?: string } | null>(null);
   const [report, setReport] = useState<ChatMessageItem | null>(null);
   const [forwarding, setForwarding] = useState<ChatMessageItem | null>(null);
   /** Hover «😊» tugmasidan ochilgan reaksiya tanlagich */
@@ -833,6 +838,7 @@ export function RoomView({
         void loadMedia();
         setPicker({ m: a.m, x: a.x, y: a.y });
       } else if (a.t === "react") void react(a.m, a.emoji);
+      else if (a.t === "who-reacted") setWhoReacted({ m: a.m, emoji: a.emoji });
       else if (a.t === "jump") jump(a.id);
       else if (a.t === "reply") {
         if (!canEdit) return;
@@ -860,6 +866,8 @@ export function RoomView({
       items.push({ label: "Nusxa olish", icon: Copy, run: () => void navigator.clipboard?.writeText(m.text).then(() => toast.success("Nusxa olindi")) });
     // Uzatish: o'quvchi uzun matnni uzata olmaydi (nusxalash qoidasi bilan bir xil)
     if (!m.system && !m.news && (role !== "student" || m.text.length <= PASTE_MAX)) items.push({ label: "Uzatish", icon: Forward, run: () => setForwarding(m) });
+    const reacted = m.reactions.reduce((n, r) => n + r.users.length, 0);
+    if (reacted > 0) items.push({ label: `Kim reaksiya qildi (${reacted})`, icon: SmilePlus, run: () => setWhoReacted({ m }) });
     items.push({ label: `Kim o'qidi (${readersOf(m, readers).length})`, icon: Eye, run: () => setWhoRead(m) });
     if (mine || role === "mentor") items.push({ label: "O'chirish", icon: Trash2, danger: true, run: () => void remove(m) });
     if (!mine && role === "student") items.push({ label: "Ustozga shikoyat", icon: Flag, danger: true, run: () => setReport(m) });
@@ -1413,6 +1421,8 @@ export function RoomView({
         )}
       </Modal>
 
+      {whoReacted && <ReactionUsersModal m={whoReacted.m} emoji={whoReacted.emoji} onClose={() => setWhoReacted(null)} />}
+
       <ReportModal m={report} onClose={() => setReport(null)} />
 
       {people && <RoomPeopleModal room={room} me={me} onClose={() => setPeople(false)} />}
@@ -1855,6 +1865,9 @@ function ReactionPicker({ current, premium, onPick }: { current: string[]; premi
 
 /** Xabar ostidagi reaksiyalar: kattaroq, paydo bo'lganda «sakraydi», soni o'zgarganda ham */
 function ReactionChips({ m, me, onAction, className }: { m: ChatMessageItem; me: string; onAction: (a: Action) => void; className?: string }) {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const held = useRef(false);
+  const total = m.reactions.reduce((n, r) => n + r.users.length, 0);
   return (
     <div className={cn("flex flex-wrap gap-1", className)}>
       {m.reactions.map((r) => {
@@ -1863,12 +1876,35 @@ function ReactionChips({ m, me, onAction, className }: { m: ChatMessageItem; me:
           <button
             key={r.emoji}
             type="button"
-            onClick={() => onAction({ t: "react", m, emoji: r.emoji })}
+            onClick={() => {
+              if (held.current) {
+                held.current = false;
+                return;
+              }
+              onAction({ t: "react", m, emoji: r.emoji });
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onAction({ t: "who-reacted", m, emoji: r.emoji });
+            }}
+            onPointerDown={(e) => {
+              held.current = false;
+              if (e.pointerType === "mouse") return;
+              clearTimeout(timer.current);
+              timer.current = setTimeout(() => {
+                held.current = true;
+                onAction({ t: "who-reacted", m, emoji: r.emoji });
+              }, 450);
+            }}
+            onPointerUp={() => clearTimeout(timer.current)}
+            onPointerLeave={() => clearTimeout(timer.current)}
+            onPointerCancel={() => clearTimeout(timer.current)}
             aria-pressed={on}
             aria-label={`${r.emoji} — ${r.users.length}`}
-            title={on ? "Reaksiyani olib tashlash" : "Shu reaksiyani qo'yish"}
+            title={`${on ? "Reaksiyani olib tashlash" : "Shu reaksiyani qo'yish"} · kimlar qo'ygani — o'ng tugma yoki uzoq bosish`}
             className={cn(
-              "reaction-pop relative z-[1] flex h-7 cursor-pointer items-center gap-1 rounded-full border px-2 text-[15px] leading-none shadow-sm transition-transform hover:scale-110 active:scale-95",
+              "reaction-pop relative z-[1] flex h-7 cursor-pointer items-center gap-1 rounded-full border px-2 text-[15px] leading-none shadow-sm transition-transform hover:scale-110 active:scale-95 select-none [-webkit-touch-callout:none]",
               on ? "border-teal-400 bg-teal-50 dark:border-teal-500 dark:bg-teal-500/20" : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800",
               isPremiumReaction(r.emoji) && "reaction-premium"
             )}
@@ -1882,7 +1918,76 @@ function ReactionChips({ m, me, onAction, className }: { m: ChatMessageItem; me:
           </button>
         );
       })}
+      {total > 1 && (
+        <button
+          type="button"
+          onClick={() => onAction({ t: "who-reacted", m })}
+          aria-label="Kim reaksiya qildi"
+          title="Kim reaksiya qildi"
+          className="relative z-[1] flex h-7 cursor-pointer items-center rounded-full px-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+        >
+          <Eye className="h-4 w-4" />
+        </button>
+      )}
     </div>
+  );
+}
+
+/** Kim qanday reaksiya qo'ygani: emoji bo'yicha yorliqlar va ismlar ro'yxati */
+function ReactionUsersModal({ m, emoji, onClose }: { m: ChatMessageItem; emoji?: string; onClose: () => void }) {
+  const [people, setPeople] = useState<ChatReactionPerson[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<string | null>(emoji ?? null);
+  const key = m.reactions.map((r) => `${r.emoji}:${r.users.join(",")}`).join("|");
+  useEffect(() => {
+    let alive = true;
+    void getChatReactionUsersAction(m.id).then((r) => {
+      if (!alive) return;
+      if (r.success) setPeople(r.data);
+      else setError(r.error);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [m.id, key]);
+  const emojis = [...new Set((people ?? []).map((p) => p.emoji))];
+  const shown = (people ?? []).filter((p) => !tab || p.emoji === tab);
+  const face = (e: string, size: number) => (isPremiumReaction(e) ? <AnimatedSticker id={e} size={size} className="-my-1" /> : <span>{e}</span>);
+  const tabCls = (on: boolean) =>
+    cn(
+      "flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-sm font-semibold leading-none",
+      on ? "border-teal-400 bg-teal-50 text-teal-700 dark:border-teal-500 dark:bg-teal-500/20 dark:text-teal-200" : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+    );
+  return (
+    <Modal isOpen onClose={onClose} title="Kim reaksiya qildi" maxWidth="sm">
+      {people && emojis.length > 1 && (
+        <div className="-mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1 pb-1">
+          <button type="button" onClick={() => setTab(null)} className={tabCls(tab === null)}>
+            Hammasi <span className="tabular-nums">{people.length}</span>
+          </button>
+          {emojis.map((e) => (
+            <button key={e} type="button" onClick={() => setTab(e)} className={tabCls(tab === e)}>
+              {face(e, 18)} <span className="tabular-nums">{people.filter((p) => p.emoji === e).length}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+        {!people && !error && <li className="py-3 text-sm text-slate-500">Yuklanmoqda…</li>}
+        {error && <li className="py-3 text-sm text-rose-600">{error}</li>}
+        {people && shown.length === 0 && <li className="py-3 text-sm text-slate-500">Hali hech kim reaksiya qo&apos;ymagan</li>}
+        {shown.map((p) => (
+          <li key={`${p.id}:${p.emoji}`} className="flex items-center gap-3 py-2">
+            <Initials name={p.name} mentor={p.role === "mentor"} size="sm" />
+            <span className="flex-1 truncate text-sm">
+              {p.name}
+              {p.role === "mentor" && <span className="ml-1.5 text-xs font-semibold text-teal-600 dark:text-teal-400">ustoz</span>}
+            </span>
+            <span className="text-xl leading-none">{face(p.emoji, 24)}</span>
+          </li>
+        ))}
+      </ul>
+    </Modal>
   );
 }
 
