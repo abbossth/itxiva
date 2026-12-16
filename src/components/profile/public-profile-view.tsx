@@ -7,7 +7,8 @@ import type { PublicProfile } from "@/lib/public-profile";
 import { openDirectChatAction } from "@/actions/chat.actions";
 import { sendGiftAction, setGiftHiddenAction } from "@/actions/gift.actions";
 import { setFollowAction } from "@/actions/follow.actions";
-import { GIFTS, GIFT_MESSAGE_MAX } from "@/lib/gifts";
+import { GIFTS, GIFT_COLLECTIONS, GIFT_MESSAGE_MAX, RARITY_LABEL, collectionOf, giftOf, rarityOf, type GiftCollection } from "@/lib/gifts";
+import { GiftVisual, HonorTag } from "@/components/gifts/gift-visual";
 import { Modal } from "@/components/ui/modal";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,8 @@ import { LevelBadge } from "@/components/gamification/level-badge";
 import { CharacterSvg } from "@/components/character/character-svg";
 import { presenceText, useNow } from "@/components/chat/chat-ui";
 import { formatDateUz } from "@/lib/utils";
+
+const RARITY_TEXT = { common: "text-slate-400", rare: "text-sky-600 dark:text-sky-400", epic: "text-fuchsia-600 dark:text-fuchsia-400", legendary: "text-amber-600 dark:text-amber-400" } as const;
 import { cn } from "@/lib/utils";
 
 const TIER_CLS = {
@@ -87,6 +90,13 @@ export function PublicProfileView({ p, viewerIsMentor = false }: { p: PublicProf
                 )}
               </div>
               <TitleTags title={p.title} className="justify-center pt-0.5 sm:justify-start" />
+              {p.honors.length > 0 && (
+                <div className="flex flex-wrap justify-center gap-1.5 pt-1 sm:justify-start" aria-label="Sovg'a unvonlari">
+                  {p.honors.map((h) => (
+                    <HonorTag key={h.text} text={h.text} rarity={h.rarity} />
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
@@ -178,6 +188,7 @@ function GiftShelf({ p }: { p: PublicProfile }) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
+  const [tab, setTab] = useState<GiftCollection | "all">("all");
   const [msg, setMsg] = useState("");
   const [anon, setAnon] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -231,8 +242,8 @@ function GiftShelf({ p }: { p: PublicProfile }) {
         <>
           <ul className="mb-4 flex flex-wrap gap-2">
             {p.gifts.counts.map((c) => (
-              <li key={c.id} title={c.title} className="inline-flex items-center gap-1.5 rounded-full bg-slate-50 px-3 py-1.5 ring-1 ring-inset ring-slate-200 dark:bg-slate-800/60 dark:ring-slate-700">
-                <span aria-hidden className="text-xl leading-none">{c.emoji}</span>
+              <li key={c.id} title={c.title} className="inline-flex items-center gap-1.5 rounded-full bg-slate-50 py-1 pl-1.5 pr-3 ring-1 ring-inset ring-slate-200 dark:bg-slate-800/60 dark:ring-slate-700">
+                <GiftVisual gift={giftOf(c.id) ?? { emoji: c.emoji }} size={26} still />
                 <span className="text-sm font-bold tabular-nums text-slate-700 dark:text-slate-200">×{c.n}</span>
               </li>
             ))}
@@ -244,6 +255,8 @@ function GiftShelf({ p }: { p: PublicProfile }) {
                 className={cn(
                   "relative flex flex-col items-center rounded-2xl bg-gradient-to-b from-slate-50 to-white p-3 text-center ring-1 ring-inset ring-slate-200 dark:from-slate-800/70 dark:to-slate-900 dark:ring-slate-700",
                   g.limit && "from-amber-50 ring-amber-200 dark:from-amber-400/10 dark:ring-amber-400/30",
+                  giftOf(g.gift)?.rarity === "legendary" && "from-amber-100 via-yellow-50 ring-2 ring-amber-300 dark:from-amber-400/20 dark:via-slate-900 dark:ring-amber-400/50",
+                  giftOf(g.gift)?.rarity === "epic" && "from-fuchsia-50 ring-fuchsia-200 dark:from-fuchsia-400/10 dark:ring-fuchsia-400/30",
                   g.hidden && "opacity-50"
                 )}
               >
@@ -264,8 +277,13 @@ function GiftShelf({ p }: { p: PublicProfile }) {
                     {g.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                   </button>
                 )}
-                <span aria-hidden className="mt-2 text-5xl leading-none drop-shadow-sm">{g.emoji}</span>
-                <span className="mt-2 text-sm font-bold text-slate-800 dark:text-slate-100">{g.title}</span>
+                <GiftVisual gift={giftOf(g.gift) ?? { emoji: g.emoji }} size={64} className="mt-3" />
+                <span className="mt-3 text-sm font-bold text-slate-800 dark:text-slate-100">{g.title}</span>
+                {(() => {
+                  const def = giftOf(g.gift);
+                  const r = def ? rarityOf(def) : "common";
+                  return r !== "common" ? <span className={cn("mt-0.5 text-[10px] font-black uppercase tracking-wider", RARITY_TEXT[r])}>{RARITY_LABEL[r]}</span> : null;
+                })()}
                 <span className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                   {g.fromId === p.id ? (
                     "O'zi sotib olgan"
@@ -290,8 +308,28 @@ function GiftShelf({ p }: { p: PublicProfile }) {
           <p className="text-xs text-slate-500">
             Balansingiz: <b className="tabular-nums text-slate-800 dark:text-slate-100">{balance ?? 0}</b> coin. Sovg&apos;a coin evaziga sotib olinadi — u coin emas, qaytarib bo&apos;lmaydi.
           </p>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {GIFTS.map((g) => {
+          <div role="tablist" aria-label="To'plamlar" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
+            {GIFT_COLLECTIONS.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === c.id}
+                onClick={() => setTab(c.id)}
+                className={cn(
+                  "shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold transition-colors",
+                  tab === c.id ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
+                )}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+          <div className="grid max-h-[46vh] grid-cols-3 gap-2 overflow-y-auto p-1 sm:grid-cols-4">
+            {GIFTS.filter((g) => tab === "all" || collectionOf(g) === tab)
+              .sort((a, b) => b.price - a.price)
+              .map((g) => {
+              const r = rarityOf(g);
               const left = g.limit ? p.giftStock[g.id] ?? g.limit : null;
               const poor = (balance ?? 0) < g.price || left === 0;
               return (
@@ -302,12 +340,16 @@ function GiftShelf({ p }: { p: PublicProfile }) {
                   aria-pressed={pick === g.id}
                   onClick={() => setPick(g.id)}
                   className={cn(
-                    "flex cursor-pointer flex-col items-center gap-1 rounded-2xl border px-1 py-3 transition-all disabled:cursor-not-allowed disabled:opacity-40",
-                    pick === g.id ? "border-teal-500 bg-teal-50 ring-2 ring-teal-500/30 dark:bg-teal-500/10" : "border-slate-200 hover:border-slate-300 dark:border-slate-700"
+                    "relative flex cursor-pointer flex-col items-center gap-1 rounded-2xl border px-1 pb-2.5 pt-4 transition-all disabled:cursor-not-allowed disabled:opacity-40",
+                    r === "legendary" && "border-amber-300 bg-gradient-to-b from-amber-50 to-white dark:border-amber-400/40 dark:from-amber-400/10 dark:to-transparent",
+                    r === "epic" && "border-fuchsia-200 bg-gradient-to-b from-fuchsia-50 to-white dark:border-fuchsia-400/30 dark:from-fuchsia-400/10 dark:to-transparent",
+                    pick === g.id ? "border-teal-500 ring-2 ring-teal-500/40" : r === "common" || r === "rare" ? "border-slate-200 hover:border-slate-300 dark:border-slate-700" : "hover:brightness-105"
                   )}
                 >
-                  <span aria-hidden className="text-4xl leading-none">{g.emoji}</span>
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{g.title}</span>
+                  {r !== "common" && <span className={cn("absolute left-1.5 top-1 text-[9px] font-black uppercase tracking-wider", RARITY_TEXT[r])}>{RARITY_LABEL[r]}</span>}
+                  <GiftVisual gift={g} size={52} still={pick !== g.id && r !== "legendary"} />
+                  <span className="mt-1 text-center text-xs font-semibold leading-tight text-slate-700 dark:text-slate-200">{g.title}</span>
+                  {g.note && <span className="px-1 text-center text-[10px] leading-tight text-slate-500 dark:text-slate-400">{g.note}</span>}
                   <span className="text-xs font-bold tabular-nums text-amber-600">🪙 {g.price}</span>
                   {left !== null && (
                     <span className={cn("text-[10px] font-semibold", left === 0 ? "text-rose-500" : "text-fuchsia-600 dark:text-fuchsia-400")}>

@@ -43,8 +43,10 @@ export interface PublicProfile {
   gifts: {
     total: number;
     counts: { id: string; emoji: string; title: string; n: number }[];
-    recent: { id: string; from: string; fromId: string; anonymous: boolean; emoji: string; title: string; no: number | null; limit: number | null; message: string | null; hidden: boolean; at: string }[];
+    recent: { id: string; gift: string; from: string; fromId: string; anonymous: boolean; emoji: string; title: string; no: number | null; limit: number | null; message: string | null; hidden: boolean; at: string }[];
   };
+  /** Unvonli sovg'alardan (profilda yashirilmagan): yaltiroq unvonlar, qimmatidan */
+  honors: { text: string; rarity: string }[];
   /** Sanoqli sovg'alardan qolgani: id → soni */
   giftStock: Record<string, number>;
   /** Obunachilar va obunalar soni; ko'ruvchi obuna bo'lganmi */
@@ -109,6 +111,7 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
     return [
       {
         id: String(g._id),
+        gift: def.id,
         // Anonim: ismi faqat ustozga ko'rinadi
         from: g.anonymous && viewer.role !== "mentor" ? "Anonim" : `${senders.get(String(g.fromId)) ?? "—"}${g.anonymous ? " (anonim)" : ""}`,
         fromId: g.anonymous && viewer.role !== "mentor" ? "" : String(g.fromId),
@@ -146,6 +149,7 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
     lastActiveAt: showOnline && u.lastActiveAt ? new Date(u.lastActiveAt).toISOString() : null,
     isMe: viewer.userId === String(u._id),
     gifts: { total: counts.reduce((n, c) => n + c.n, 0), counts, recent },
+    honors: honorsOf(counts.map((c) => c.id), owner ? await visibleGiftIds(String(u._id)) : null),
     viewerBalance: viewerUser ? viewerUser.spendableBalance ?? 0 : null,
     followers,
     following,
@@ -153,4 +157,15 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
     hasStory: Boolean(hasStory),
     giftStock,
   };
+}
+
+/** Unvonlar: faqat profilda ko'rinadigan (yashirilmagan) sovg'alardan; egasi uchun hisob alohida (u yashirilganlarini ham ko'radi) */
+function honorsOf(ids: string[], visible: Set<string> | null) {
+  return GIFTS.filter((g) => g.honor && ids.includes(g.id) && (!visible || visible.has(g.id)))
+    .sort((a, b) => b.price - a.price)
+    .map((g) => ({ text: g.honor!, rarity: g.rarity ?? "epic" }));
+}
+async function visibleGiftIds(userId: string): Promise<Set<string>> {
+  const ids = GIFTS.filter((g) => g.honor).map((g) => g.id);
+  return new Set((await Gift.distinct("gift", { toId: userId, gift: { $in: ids }, hidden: { $ne: true } })) as string[]);
 }

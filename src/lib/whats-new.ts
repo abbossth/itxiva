@@ -29,6 +29,48 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-gifts-premium-2026-12-17",
+    date: "2026-12-17",
+    audience: "student",
+    badge: "Yangi",
+    title: "Yangi sovg'alar: Yangi yil, tug'ilgan kun va Shaxmat toji ♔",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎄",
+        title: "Yangi yil to'plami",
+        text: "Bayram mushagi, ichida qor yog'adigan Sehrli qor shari va Oltin sovg'a qutisi qo'shildi. Yana atigi 27 ta chiqariladigan raqamlangan 2027 yulduzi bor. Qimmat sovg'alar porlab, yaltirab turadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🎂",
+        title: "Tug'ilgan kun uchun",
+        text: "Sharlar to'plami, shamlari yonib turgan Uch qavatli tort va Tug'ilgan kun toji qo'shildi. Do'stingizning tug'ilgan kunida tilagingiz bilan yuboring.",
+      },
+      {
+        art: "emoji",
+        emoji: "♔",
+        title: "Shaxmat ishqibozlari uchun",
+        text: "Oltin ot, Farzin va atigi 50 ta chiqariladigan Shaxmat toji qo'shildi. Shaxmat toji olgan o'quvchi profilida yaltiroq «♔ Shaxmat qiroli» unvoni chiqadi, Farzin esa «♛ Shaxmat ustasi» unvonini beradi. Sovg'ani o'zingizga sotib olishingiz yoki do'stingizga hadya qilishingiz mumkin. Profilda yashirsangiz, unvon ham yashiriladi.",
+      },
+    ],
+  },
+  {
+    id: "mentor-gifts-premium-2026-12-17",
+    date: "2026-12-17",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "Sovg'alar: Yangi yil, tug'ilgan kun, shaxmat to'plamlari va unvonlar",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "♔",
+        title: "Nima qo'shildi",
+        text: "Sovg'alarga maxsus chizilgan qimmat sovg'alar qo'shildi. Ular nodirlik darajasiga qarab porlaydi: nodir, epik va afsonaviy. Uch to'plam bor: Yangi yil (2027 yulduzi — 27 ta, 2027 coin), Tug'ilgan kun va Shaxmat (Shaxmat toji — 50 ta, 1500 coin). Unvonli sovg'alar profilda yaltiroq unvon beradi: «♔ Shaxmat qiroli», «♛ Shaxmat ustasi», «🎉 Kun qahramoni», «🎁 Saxiy Qorbobo», «🌟 2027 yulduzi». Tanlash oynasida to'plamlar bo'yicha bo'limlar bor.",
+      },
+    ],
+  },
+  {
     id: "mentor-stories-watch-2026-12-17",
     date: "2026-12-17",
     audience: "mentor",

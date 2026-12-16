@@ -1435,3 +1435,26 @@ h1,
 @media (prefers-reduced-motion: reduce) {
   .news-float, .news-bob, .news-twinkle, .news-sheet-up { animation: none; }
 }
+
+/* Sovg'alar: porlash, suzish, aylanuvchi nur, uchqun, yaltirash, qor, olov, mushak; profil unvoni yaltirashi */
+@keyframes gift-pulse { 0%, 100% { opacity: 0.75; transform: scale(0.96); } 50% { opacity: 1; transform: scale(1.04); } }
+@keyframes gift-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4%); } }
+@keyframes gift-rays { to { transform: rotate(360deg); } }
+@keyframes gift-twinkle { 0%, 100% { opacity: 0; transform: scale(0.3); } 45% { opacity: 1; transform: scale(1); } 70% { opacity: 0.2; transform: scale(0.6); } }
+@keyframes gift-shine { 0% { transform: translateX(0) skewX(-20deg); } 55%, 100% { transform: translateX(190px) skewX(-20deg); } }
+@keyframes gift-snow { 0% { transform: translateY(-6px); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(46px); opacity: 0.2; } }
+@keyframes gift-flicker { 0%, 100% { transform: scale(1, 1); } 30% { transform: scale(0.9, 1.12); } 60% { transform: scale(1.08, 0.92); } }
+@keyframes gift-burst { 0% { transform: scale(0.2); opacity: 0; } 25% { opacity: 1; } 70% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
+@keyframes honor-shine { 0% { transform: translateX(-120%) skewX(-20deg); } 60%, 100% { transform: translateX(260%) skewX(-20deg); } }
+.gift-pulse { animation: gift-pulse 2.6s ease-in-out infinite; }
+.gift-float { animation: gift-float 3.2s ease-in-out infinite; }
+.gift-rays { animation: gift-rays 9s linear infinite; }
+.gift-twinkle { animation: gift-twinkle 2.4s ease-in-out infinite; transform-box: view-box; }
+.gift-shine { animation: gift-shine 3.6s ease-in-out infinite; }
+.gift-snow { animation: gift-snow 3s linear infinite; }
+.gift-flicker { animation: gift-flicker 0.9s ease-in-out infinite; transform-box: view-box; }
+.gift-burst { animation: gift-burst 2.4s ease-out infinite; transform-box: view-box; }
+.honor-shine::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent); animation: honor-shine 2.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .gift-pulse, .gift-float, .gift-rays, .gift-twinkle, .gift-shine, .gift-snow, .gift-flicker, .gift-burst, .honor-shine::after { animation: none; }
+}

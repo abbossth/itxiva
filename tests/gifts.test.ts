@@ -98,4 +98,20 @@ describe("sovg'alar", () => {
     const asMentor = (await getPublicProfile(String(vali._id), { userId: String(guli._id), role: "mentor" }))!;
     expect(asMentor.gifts.recent[0].from).toBe("ali Aka (anonim)");
   });
+  it("unvonli sovg'a: Shaxmat toji (sanoqli) profilda yaltiroq unvon beradi; yashirilsa — boshqalarga ko'rinmaydi", async () => {
+    const ali = await User.create({ login: "ali", fullName: "Ali", role: "student", passwordHash: "x", spendableBalance: 5_000 });
+    const vali = await User.create({ login: "vali", fullName: "Vali", role: "student", passwordHash: "x", spendableBalance: 0 });
+    actAs(sessionFor(ali));
+    expect(await sendGiftAction(String(vali._id), "chess-crown", "Qirolga!")).toMatchObject({ success: true, data: { balance: 3_500 } });
+    expect(await sendGiftAction(String(vali._id), "chess-queen")).toMatchObject({ success: true });
+    const seen = (await getPublicProfile(String(vali._id), { userId: String(ali._id), role: "student" }))!;
+    expect(seen.honors.map((h) => h.text)).toEqual(["♔ Shaxmat qiroli", "♛ Shaxmat ustasi"]);
+    expect(seen.gifts.recent.find((g) => g.gift === "chess-crown")).toMatchObject({ no: 1, limit: 50 });
+
+    actAs(sessionFor(vali));
+    const crown = await Gift.findOne({ gift: "chess-crown" }).lean();
+    await setGiftHiddenAction(String(crown!._id), true);
+    expect((await getPublicProfile(String(vali._id), { userId: String(ali._id), role: "student" }))!.honors.map((h) => h.text)).toEqual(["♛ Shaxmat ustasi"]);
+    expect((await getPublicProfile(String(vali._id), { userId: String(vali._id), role: "student" }))!.honors.map((h) => h.text)).toEqual(["♛ Shaxmat ustasi"]);
+  });
 });
