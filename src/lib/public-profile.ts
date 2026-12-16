@@ -14,8 +14,8 @@ import { getDownloadPresignedUrl } from "@/lib/storage/r2";
 import { titleOf, type UserTitle } from "@/lib/titles";
 import { hidesOnline } from "@/lib/chat/privacy";
 import { isOnline } from "@/lib/chat/presence";
-import { Gift } from "@/lib/db/models/gift.model";
-import { giftOf } from "@/lib/gifts";
+import { Gift, GiftStock } from "@/lib/db/models/gift.model";
+import { GIFTS, giftOf } from "@/lib/gifts";
 
 // Ommaviy profil: o'quvchilar bir-birining profilini ko'radi — faqat kerakli ma'lumotlar (login, coin, baholar,
 // davomat va shaxsiy ma'lumotlar ko'rinmaydi). Onlaynlikni yashirgan Premium egasi — faqat ustozga ko'rinadi.
@@ -38,7 +38,13 @@ export interface PublicProfile {
   lastActiveAt: string | null;
   isMe: boolean;
   /** Olingan sovg'alar: turi bo'yicha soni (ko'pidan) va oxirgilari (tilak — faqat egasiga va ustozga) */
-  gifts: { total: number; counts: { id: string; emoji: string; title: string; n: number }[]; recent: { from: string; fromId: string; emoji: string; title: string; message: string | null; at: string }[] };
+  gifts: {
+    total: number;
+    counts: { id: string; emoji: string; title: string; n: number }[];
+    recent: { id: string; from: string; fromId: string; emoji: string; title: string; no: number | null; limit: number | null; message: string | null; hidden: boolean; at: string }[];
+  };
+  /** Sanoqli sovg'alardan qolgani: id → soni */
+  giftStock: Record<string, number>;
   /** Ko'ruvchi o'quvchi bo'lsa — uning coin balansi (sovg'a yuborish uchun) */
   viewerBalance: number | null;
 }
@@ -65,11 +71,17 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
     const prev = best.get(b.badge as BadgeId);
     if (!prev || TIER_RANK[b.tier] > TIER_RANK[prev]) best.set(b.badge as BadgeId, b.tier);
   }
-  const [giftCounts, recentGifts, viewerUser] = await Promise.all([
-    Gift.aggregate<{ _id: string; n: number }>([{ $match: { toId: u._id } }, { $group: { _id: "$gift", n: { $sum: 1 } } }]),
-    Gift.find({ toId: u._id }).sort({ createdAt: -1 }).limit(8).lean(),
+  const owner = viewer.userId === String(u._id);
+  // Yashirilgan sovg'alarni faqat egasi ko'radi
+  const giftFilter = owner ? { toId: u._id } : { toId: u._id, hidden: { $ne: true } };
+  const [giftCounts, recentGifts, viewerUser, stock] = await Promise.all([
+    Gift.aggregate<{ _id: string; n: number }>([{ $match: giftFilter }, { $group: { _id: "$gift", n: { $sum: 1 } } }]),
+    Gift.find(giftFilter).sort({ createdAt: -1 }).limit(owner ? 30 : 8).lean(),
     viewer.role === "student" ? User.findById(viewer.userId).select("spendableBalance").lean() : null,
+    GiftStock.find({ _id: { $in: GIFTS.filter((g) => g.limit).map((g) => g.id) } }).lean(),
   ]);
+  const sold = new Map(stock.map((x) => [x._id, x.sold]));
+  const giftStock = Object.fromEntries(GIFTS.filter((g) => g.limit).map((g) => [g.id, Math.max(0, g.limit! - (sold.get(g.id) ?? 0))]));
   const senders = new Map(
     (await User.find({ _id: { $in: recentGifts.map((g) => g.fromId) } }).select("fullName").lean()).map((s) => [String(s._id), s.fullName])
   );
@@ -82,7 +94,20 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
   const recent = recentGifts.flatMap((g) => {
     const def = giftOf(g.gift);
     if (!def) return [];
-    return [{ from: senders.get(String(g.fromId)) ?? "—", fromId: String(g.fromId), emoji: def.emoji, title: def.title, message: seesMessages && g.message ? g.message : null, at: new Date(g.createdAt).toISOString() }];
+    return [
+      {
+        id: String(g._id),
+        from: senders.get(String(g.fromId)) ?? "—",
+        fromId: String(g.fromId),
+        emoji: def.emoji,
+        title: def.title,
+        no: g.no ?? null,
+        limit: def.limit ?? null,
+        message: seesMessages && g.message ? g.message : null,
+        hidden: Boolean(g.hidden),
+        at: new Date(g.createdAt).toISOString(),
+      },
+    ];
   });
 
   const now = Date.now();
@@ -108,5 +133,6 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
     isMe: viewer.userId === String(u._id),
     gifts: { total: counts.reduce((n, c) => n + c.n, 0), counts, recent },
     viewerBalance: viewerUser ? viewerUser.spendableBalance ?? 0 : null,
+    giftStock,
   };
 }

@@ -29,6 +29,37 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-gifts-telegram-2026-12-16",
+    date: "2026-12-16",
+    audience: "student",
+    badge: "Yangi",
+    title: "Sovg'alar — Telegramdagidek: o'zingizga ham, sanoqlilari ham 🦄",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🦄",
+        title: "Sanoqli Yangi yil sovg'alari",
+        text: "Sovg'a coin evaziga sotib olinadi, u coin emas: uni coinga qaytarib bo'lmaydi. Endi o'zingizga ham sovg'a sotib olib, profilingizda ko'rsatishingiz mumkin. Yangi sanoqli sovg'alar: 🎄 Yangi yil archasi (300 dona), ☃️ Qorbobo do'sti (100 dona) va 🦄 Yagona shox (30 dona). Har biri raqamlanadi, masalan #7 / 30, tugasa boshqa sotilmaydi. Profilingizdagi sovg'ani 👁 tugmasi bilan yashirish ham mumkin.",
+      },
+    ],
+    cta: { label: "Reytingni ochish", href: "/leaderboard" },
+  },
+  {
+    id: "mentor-gifts-telegram-2026-12-16",
+    date: "2026-12-16",
+    audience: "mentor",
+    badge: "Yangi",
+    title: "Sovg'alar: o'ziga sotib olish, sanoqli sovg'alar, yashirish 🦄",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🦄",
+        title: "Telegramdagidek sovg'alar",
+        text: "O'quvchi sovg'ani o'ziga ham sotib oladi. 3 ta sanoqli Yangi yil sovg'asi (300, 100 va 30 dona) raqamlanadi va tugaydi. Oluvchi sovg'ani profilida yashira oladi. Sovg'a coinga aylanmaydi, shuning uchun coinni bir-biriga o'tkazib bo'lmaydi.",
+      },
+    ],
+  },
+  {
     id: "student-stories-2026-12-16",
     date: "2026-12-16",
     audience: "student",

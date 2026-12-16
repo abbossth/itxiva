@@ -1,11 +1,14 @@
-// Sovg'alar katalogi (brauzerda ham ishlatiladi): coin evaziga boshqa o'quvchiga yuboriladi.
-// Coin faqat yuboruvchidan yechiladi — oluvchiga coin o'tmaydi (coinni bir-biriga o'tkazib bo'lmaydi).
+// Sovg'alar katalogi (brauzerda ham ishlatiladi), Telegramdagidek: coin evaziga sovg'a sotib olinadi va boshqaga
+// (yoki o'ziga) beriladi. Sovg'a — coin emas: oluvchiga coin o'tmaydi va sovg'ani coinga qaytarib bo'lmaydi.
+// Sanoqli (limited) sovg'alar cheklangan sonda chiqariladi va har biri raqamlanadi (#12 / 300).
 
 export interface GiftDef {
   id: string;
   emoji: string;
   title: string;
   price: number;
+  /** Sanoqli sovg'a: jami chiqariladigan soni */
+  limit?: number;
 }
 
 export const GIFTS: GiftDef[] = [
@@ -19,6 +22,10 @@ export const GIFTS: GiftDef[] = [
   { id: "trophy", emoji: "🏆", title: "Kubok", price: 250 },
   { id: "diamond", emoji: "💎", title: "Olmos", price: 500 },
   { id: "crown", emoji: "👑", title: "Toj", price: 1000 },
+  // Sanoqli (Yangi yil to'plami)
+  { id: "xmas-tree", emoji: "🎄", title: "Yangi yil archasi", price: 120, limit: 300 },
+  { id: "snowman", emoji: "☃️", title: "Qorbobo do'sti", price: 300, limit: 100 },
+  { id: "unicorn", emoji: "🦄", title: "Yagona shox", price: 800, limit: 30 },
 ];
 
 export const giftOf = (id: unknown): GiftDef | null => (typeof id === "string" ? GIFTS.find((g) => g.id === id) ?? null : null);

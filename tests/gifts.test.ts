@@ -7,10 +7,10 @@ vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: () => ({ allowed: true, rem
 const notify = { notify: vi.fn(), notifyGroup: vi.fn(), notifyMany: vi.fn(), notifyMentors: vi.fn(), notifyUser: vi.fn() };
 vi.mock("@/lib/notifications/notify", () => notify);
 
-const { sendGiftAction } = await import("@/actions/gift.actions");
+const { sendGiftAction, setGiftHiddenAction } = await import("@/actions/gift.actions");
 const { getPublicProfile } = await import("@/lib/public-profile");
 const { User } = await import("@/lib/db/models/user.model");
-const { Gift } = await import("@/lib/db/models/gift.model");
+const { Gift, GiftStock } = await import("@/lib/db/models/gift.model");
 
 beforeAll(startDb);
 afterAll(stopDb);
@@ -30,7 +30,6 @@ describe("sovg'alar", () => {
     expect((await User.findById(ali._id).lean())!.totalCoins).toBe(100); // reyting hisobi o'zgarmaydi
     expect(notify.notify).toHaveBeenCalledWith(String(vali._id), "gift_received", expect.objectContaining({ giftTitle: "Tort", message: "Tabriklayman!" }));
     expect(await sendGiftAction(String(vali._id), "rose")).toMatchObject({ success: false }); // coin yetmaydi
-    expect(await sendGiftAction(String(ali._id), "rose")).toMatchObject({ success: false }); // o'ziga
     expect(await sendGiftAction(String(vali._id), "bomba")).toMatchObject({ success: false });
 
     await User.updateOne({ _id: vali._id }, { $push: { chatBlocked: guli._id } });
@@ -45,5 +44,30 @@ describe("sovg'alar", () => {
     expect(asGuli.viewerBalance).toBe(50);
     const own = (await getPublicProfile(String(vali._id), { userId: String(vali._id), role: "student" }))!;
     expect(own.gifts.recent[0].message).toBe("Tabriklayman!");
+
+    // Oluvchi yashirsa — boshqalarga ko'rinmaydi, o'ziga ko'rinadi
+    actAs(sessionFor(guli));
+    expect(await setGiftHiddenAction(own.gifts.recent[0].id, true)).toMatchObject({ success: false }); // birovniki
+    actAs(sessionFor(vali));
+    expect(await setGiftHiddenAction(own.gifts.recent[0].id, true)).toEqual({ success: true, data: { hidden: true } });
+    expect((await getPublicProfile(String(vali._id), { userId: String(guli._id), role: "student" }))!.gifts.total).toBe(0);
+    expect((await getPublicProfile(String(vali._id), { userId: String(vali._id), role: "student" }))!.gifts.recent[0].hidden).toBe(true);
+  });
+
+  it("o'ziga sotib olish; sanoqli sovg'a raqamlanadi va tugaydi, to'lov o'tmasa nusxa qaytadi", async () => {
+    const ali = await User.create({ login: "ali", fullName: "Ali", role: "student", passwordHash: "x", spendableBalance: 10_000 });
+    const poor = await User.create({ login: "poor", fullName: "Poor", role: "student", passwordHash: "x", spendableBalance: 0 });
+    actAs(sessionFor(poor));
+    expect(await sendGiftAction(String(poor._id), "unicorn")).toMatchObject({ success: false });
+    expect((await GiftStock.findById("unicorn").lean())?.sold ?? 0).toBe(0); // band qilingan nusxa qaytdi
+
+    actAs(sessionFor(ali));
+    expect(await sendGiftAction(String(ali._id), "unicorn")).toMatchObject({ success: true, data: { balance: 9_200 } });
+    expect(await Gift.findOne({ gift: "unicorn" }).lean()).toMatchObject({ no: 1, coins: 800 });
+    await GiftStock.updateOne({ _id: "unicorn" }, { $set: { sold: 30 } });
+    expect(await sendGiftAction(String(poor._id), "unicorn")).toMatchObject({ success: false, error: "Bu sanoqli sovg'a tugadi" });
+    const p = (await getPublicProfile(String(ali._id), { userId: String(ali._id), role: "student" }))!;
+    expect(p.giftStock.unicorn).toBe(0);
+    expect(p.gifts.recent[0]).toMatchObject({ title: "Yagona shox", no: 1, limit: 30 });
   });
 });

@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Gift as GiftIcon, MessageCircle } from "lucide-react";
+import { Eye, EyeOff, Gift as GiftIcon, MessageCircle } from "lucide-react";
 import type { PublicProfile } from "@/lib/public-profile";
 import { openDirectChatAction } from "@/actions/chat.actions";
-import { sendGiftAction } from "@/actions/gift.actions";
+import { sendGiftAction, setGiftHiddenAction } from "@/actions/gift.actions";
 import { GIFTS, GIFT_MESSAGE_MAX } from "@/lib/gifts";
 import { Modal } from "@/components/ui/modal";
 import { Avatar } from "@/components/ui/avatar";
@@ -126,20 +126,27 @@ function GiftShelf({ p }: { p: PublicProfile }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [balance, setBalance] = useState(p.viewerBalance);
-  const canSend = !p.isMe && balance !== null;
+  const canSend = balance !== null;
+  const self = p.isMe;
+  const toggleHidden = async (id: string, hidden: boolean) => {
+    const r = await setGiftHiddenAction(id, hidden);
+    if (!r.success) return toast.error(r.error);
+    toast.success(hidden ? "Profilingizda yashirildi" : "Profilingizda ko'rinadi");
+    router.refresh();
+  };
   if (!canSend && p.gifts.total === 0) return null;
   const chosen = GIFTS.find((g) => g.id === pick) ?? null;
   const send = async () => {
     if (!chosen) return;
     setBusy(true);
-    const r = await sendGiftAction(p.id, chosen.id, msg);
+    const r = await sendGiftAction(p.id, chosen.id, self ? "" : msg);
     setBusy(false);
     if (!r.success) return toast.error(r.error);
     setBalance(r.data.balance);
     setOpen(false);
     setPick(null);
     setMsg("");
-    toast.success(`${chosen.emoji} ${chosen.title} yuborildi!`);
+    toast.success(self ? `${chosen.emoji} ${chosen.title} — endi sizniki!` : `${chosen.emoji} ${chosen.title} yuborildi!`);
     router.refresh();
   };
   return (
@@ -148,7 +155,7 @@ function GiftShelf({ p }: { p: PublicProfile }) {
         <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Sovg&apos;alar ({p.gifts.total})</h2>
         {canSend && (
           <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)} className="gap-1.5">
-            <GiftIcon className="h-4 w-4" /> Sovg&apos;a yuborish
+            <GiftIcon className="h-4 w-4" /> {self ? "O'zimga sovg'a olish" : "Sovg'a yuborish"}
           </Button>
         )}
       </div>
@@ -165,24 +172,49 @@ function GiftShelf({ p }: { p: PublicProfile }) {
             ))}
           </ul>
           <ul className="mt-3 space-y-1.5">
-            {p.gifts.recent.map((g, i) => (
-              <li key={i} className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400">
+            {p.gifts.recent.map((g) => (
+              <li key={g.id} className={cn("flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400", g.hidden && "opacity-50")}>
                 <span aria-hidden className="text-base leading-none">{g.emoji}</span>
-                <span className="min-w-0">
-                  <a href={`/u/${g.fromId}`} className="font-semibold text-slate-800 hover:underline dark:text-slate-200">{g.from}</a> — {g.title}
+                <span className="min-w-0 flex-1">
+                  {g.fromId === p.id ? (
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">O&apos;zi sotib olgan</span>
+                  ) : (
+                    <a href={`/u/${g.fromId}`} className="font-semibold text-slate-800 hover:underline dark:text-slate-200">{g.from}</a>
+                  )}{" "}
+                  — {g.title}
+                  {g.no && (
+                    <span className="ml-1 rounded-full bg-amber-50 px-1.5 font-mono text-[10px] font-bold text-amber-700 ring-1 ring-inset ring-amber-200 dark:bg-amber-400/10 dark:text-amber-300 dark:ring-amber-400/30">
+                      #{g.no}
+                      {g.limit ? ` / ${g.limit}` : ""}
+                    </span>
+                  )}
                   {g.message && <span className="block italic text-slate-500">«{g.message}»</span>}
                 </span>
+                {self && (
+                  <button
+                    type="button"
+                    onClick={() => void toggleHidden(g.id, !g.hidden)}
+                    title={g.hidden ? "Profilda ko'rsatish" : "Profilda yashirish"}
+                    aria-label={g.hidden ? "Profilda ko'rsatish" : "Profilda yashirish"}
+                    className="cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                  >
+                    {g.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
         </>
       )}
-      <Modal isOpen={open} onClose={() => !busy && setOpen(false)} title={`${p.name.split(" ")[0]}ga sovg'a`} maxWidth="md">
+      <Modal isOpen={open} onClose={() => !busy && setOpen(false)} title={self ? "Sovg'a sotib olish" : `${p.name.split(" ")[0]}ga sovg'a`} maxWidth="md">
         <div className="space-y-3">
-          <p className="text-xs text-slate-500">Balansingiz: <b className="tabular-nums text-slate-800 dark:text-slate-100">{balance ?? 0}</b> coin. Coin faqat sizdan yechiladi.</p>
+          <p className="text-xs text-slate-500">
+            Balansingiz: <b className="tabular-nums text-slate-800 dark:text-slate-100">{balance ?? 0}</b> coin. Sovg&apos;a coin evaziga sotib olinadi — u coin emas, qaytarib bo&apos;lmaydi.
+          </p>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             {GIFTS.map((g) => {
-              const poor = (balance ?? 0) < g.price;
+              const left = g.limit ? p.giftStock[g.id] ?? g.limit : null;
+              const poor = (balance ?? 0) < g.price || left === 0;
               return (
                 <button
                   key={g.id}
@@ -198,20 +230,25 @@ function GiftShelf({ p }: { p: PublicProfile }) {
                   <span aria-hidden className="text-3xl leading-none">{g.emoji}</span>
                   <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">{g.title}</span>
                   <span className="text-[11px] font-bold tabular-nums text-amber-600">🪙 {g.price}</span>
+                  {left !== null && (
+                    <span className={cn("text-[10px] font-semibold", left === 0 ? "text-rose-500" : "text-fuchsia-600 dark:text-fuchsia-400")}>
+                      {left === 0 ? "Tugadi" : `Sanoqli · ${left} qoldi`}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
-          <input
+          {!self && <input
             value={msg}
             onChange={(e) => setMsg(e.target.value)}
             maxLength={GIFT_MESSAGE_MAX}
             placeholder="Tilak (ixtiyoriy) — uni faqat oluvchi ko'radi"
             aria-label="Tilak"
             className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-          />
+          />}
           <Button className="w-full" disabled={!chosen} isLoading={busy} onClick={() => void send()}>
-            {chosen ? `${chosen.emoji} ${chosen.title} yuborish — ${chosen.price} coin` : "Sovg'ani tanlang"}
+            {chosen ? `${chosen.emoji} ${chosen.title} ${self ? "sotib olish" : "yuborish"} — ${chosen.price} coin` : "Sovg'ani tanlang"}
           </Button>
         </div>
       </Modal>
