@@ -60,13 +60,13 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "⚡",
         title: "Bir bosishda yuboriladi",
-        text: "Storislar qatoridagi ⚡ Instant tugmasini bosing — kamera sayt ichida ochiladi. Oq tugmani bosasiz va rasm darhol yuboriladi, oyna yoki tahrir yo'q. Old va orqa kamerani almashtirish mumkin, «Kim ko'radi» tanlovingiz eslab qolinadi. Video kerak bo'lsa, chapdagi tugma telefon kamerasini ochadi (10 soniyagacha).",
+        text: "Storislar qatoridagi ⚡ Instant tugmasini bosing — kamera sayt ichida ochiladi. Oq tugmani bir bossangiz rasm, bosib tursangiz video (10 soniyagacha) olinadi va darhol yuboriladi, oyna ham, tahrir ham yo'q. Adashib yuborsangiz, 5 soniya ichida «Bekor qilish»ni bosing. Kamera yopilmaydi, ketma-ket yuborishingiz mumkin. «Kim ko'radi» tanlovi shutter ostida va eslab qolinadi.",
       },
       {
         art: "emoji",
         emoji: "👁",
         title: "Har kim faqat bir marta ko'radi",
-        text: "Instantni har kim, ustozlar ham, faqat bir marta ochadi, keyin u ro'yxatdan yo'qoladi. Ochilmaguncha o'ngdagi kvadratchada faqat xira ko'rinadi. Siz o'z instantingizni va uni kim ko'rganini istalgan payt ko'rasiz.",
+        text: "Instantni har kim, ustozlar ham, faqat bir marta ochadi, keyin u ro'yxatdan yo'qoladi. Keyingisiga o'tib ketsangiz, orqaga qaytib bo'lmaydi. Instantni skrinshot qilishdan himoya ham bor. Ochilmaguncha o'ngdagi kvadratchada faqat xira ko'rinadi. Siz o'z instantingizni va uni kim ko'rganini istalgan payt ko'rasiz.",
       },
       {
         art: "emoji",

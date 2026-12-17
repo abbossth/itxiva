@@ -26,6 +26,8 @@ import { cn } from "@/lib/utils";
 import { Initials, PeoplePicker } from "./people-picker";
 import { ShotGuard } from "./shot-guard";
 import { REFRESH_EVENT } from "@/lib/refresh-event";
+import { MIC_CONSTRAINTS, enhanceMic } from "@/lib/audio/speech-chain";
+import { haptic } from "@/lib/haptics";
 import { QUICK_REACTIONS, REACTION_GROUPS, isPremiumReaction, isReaction } from "@/lib/chat/reactions";
 
 // Storislar va instantlar (Premium; rasm yoki video — storis 20 s, instant 10 s gacha).
@@ -252,26 +254,28 @@ async function publish(d: Draft, f: AudienceForm): Promise<string | null> {
     type = body.type || "image/jpeg";
     thumb = r.thumb;
   }
-  return upload(body, type, { kind: d.kind, contentType: type, duration: d.duration, caption: f.caption, thumb, ...aud });
+  return (await upload(body, type, { kind: d.kind, contentType: type, duration: d.duration, caption: f.caption, thumb, ...aud })).error ?? null;
 }
 
-/** Instant: kameradan olingan rasm — oynasiz, darhol (oxirgi tanlangan auditoriya bilan) */
-function publishShot(blob: Blob, thumb: string, audience: Audience): Promise<string | null> {
-  const type = blob.type || "image/jpeg";
-  return upload(blob, type, { kind: "instant", contentType: type, duration: 0, caption: "", thumb, audience, allow: [], hide: [], mentions: [] });
+/** Instant kamerasidan olingan kadr yoki video */
+type Shot = { blob: Blob; thumb: string; audience: Audience; duration: number };
+/** Instant: kameradan — oynasiz, darhol (oxirgi tanlangan auditoriya bilan) */
+function publishShot(x: Shot): Promise<{ id?: string; error?: string }> {
+  const type = (x.blob.type || "image/jpeg").split(";")[0];
+  return upload(x.blob, type, { kind: "instant", contentType: type, duration: x.duration, caption: "", thumb: x.thumb, audience: x.audience, allow: [], hide: [], mentions: [] });
 }
 
-async function upload(body: Blob, type: string, base: Record<string, unknown>): Promise<string | null> {
+async function upload(body: Blob, type: string, base: Record<string, unknown>): Promise<{ id?: string; error?: string }> {
   const call = async (extra: object) => {
     const r = await fetch("/api/stories", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...base, ...extra }) });
     return (await r.json().catch(() => ({}))) as { success?: boolean; error?: string; data?: { uploadUrl: string; key: string } };
   };
   const signed = await call({ action: "sign", size: body.size });
-  if (!signed.success || !signed.data) return signed.error || "Yuklab bo'lmadi";
-  const put = await fetch(signed.data.uploadUrl, { method: "PUT", headers: { "Content-Type": type }, body });
-  if (!put.ok) return "Faylni yuklab bo'lmadi — internetni tekshiring";
-  const made = await call({ action: "create", key: signed.data.key });
-  return made.success ? null : made.error || "Yuklab bo'lmadi";
+  if (!signed.success || !signed.data) return { error: signed.error || "Yuklab bo'lmadi" };
+  const put = await fetch(signed.data.uploadUrl, { method: "PUT", headers: { "Content-Type": type }, body }).catch(() => null);
+  if (!put?.ok) return { error: "Faylni yuklab bo'lmadi — internetni tekshiring" };
+  const made = (await call({ action: "create", key: signed.data.key })) as { success?: boolean; error?: string; data?: { id?: string } };
+  return made.success ? { id: made.data?.id } : { error: made.error || "Yuklab bo'lmadi" };
 }
 
 // Storislar tasmasi — butun sahifa uchun bitta (chat ro'yxati va o'ng o'rtadagi instant bir so'rovni bo'lishadi);
@@ -543,10 +547,7 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
             setShooting(false);
             camera.current?.click();
           }}
-          onShot={(blob, thumb, audience) => {
-            setShooting(false);
-            track("instant", publishShot(blob, thumb, audience));
-          }}
+          onSent={reload}
         />
       )}
     </>
@@ -678,12 +679,19 @@ function InstantDock({ users, onOpen }: { users: StoryUser[]; onOpen: () => void
 }
 
 /**
- * Instant kamerasi (Instagram'dagidek): sayt ichida ochiladi, bitta bosish — rasm olinadi va darhol yuboriladi
- * (tahrir, izoh yo'q). Old/orqa kamera almashadi, «Kimga» oxirgi tanlov eslab qolinadi.
- * Kamera ishlamasa (ruxsat yo'q, eski brauzer) — telefonning o'z kamerasi (u yerda video ham, 10 s gacha).
+ * Instant kamerasi (Instagram Instants kabi): sayt ichida ochiladi, faqat jonli kamera (galereyadan emas).
+ * Bosish — rasm, bosib turish — video (10 s gacha, qo'yib yuborilganda yuboriladi). Darhol yuboriladi — tahrir, izoh yo'q;
+ * shutter ostida bir necha soniya «Bekor qilish» chiqadi. Kamera yopilmaydi — ketma-ket yuborish mumkin.
+ * «Kim ko'radi» shutterdan oldin tanlanadi va eslab qolinadi. Kamera ishlamasa — telefonning o'z kamerasi.
  */
-function InstantCamera({ hasGroup, onClose, onPickFile, onShot }: { hasGroup: boolean; onClose: () => void; onPickFile: () => void; onShot: (blob: Blob, thumb: string, audience: Audience) => void }) {
+const UNDO_S = 5;
+const SHOT_VIDEO_TYPES = [...MP4_TYPES, "video/webm;codecs=vp8,opus", "video/webm"];
+type Sent = { key: number; video: boolean; state: "busy" | "done" | "undone" | "error"; id?: string; error?: string };
+
+function InstantCamera({ hasGroup, onClose, onPickFile, onSent }: { hasGroup: boolean; onClose: () => void; onPickFile: () => void; onSent: () => void }) {
+  const { toast } = useToast();
   const video = useRef<HTMLVideoElement>(null);
+  const stream = useRef<MediaStream | null>(null);
   const [facing, setFacing] = useState<"user" | "environment">(() => {
     try {
       return localStorage.getItem(FACING_KEY) === "environment" ? "environment" : "user";
@@ -693,20 +701,27 @@ function InstantCamera({ hasGroup, onClose, onPickFile, onShot }: { hasGroup: bo
   });
   const [aud, setAud] = useState<Audience>(() => readInstantAud(hasGroup));
   const [live, setLive] = useState<"wait" | "on" | "fail">(() => (typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getUserMedia === "function" ? "wait" : "fail"));
-  const busy = useRef(false);
+  const [recording, setRecording] = useState<number | null>(null);
+  const [sent, setSent] = useState<Sent | null>(null);
+  /** «Bekor qilish» uchun qolgan soniyalar */
+  const [undoLeft, setUndoLeft] = useState(0);
+  const undoneKeys = useRef(new Set<number>());
+  const rec = useRef<{ mr: MediaRecorder; chunks: Blob[]; start: number; thumb: string; close: () => void; timer: ReturnType<typeof setInterval> } | null>(null);
 
   useEffect(() => {
     if (typeof navigator.mediaDevices?.getUserMedia !== "function") return;
     let off = false;
-    let stream: MediaStream | null = null;
+    const video0 = { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } };
+    // Kamera va mikrofon birga (video uchun); mikrofonga ruxsat bo'lmasa — faqat kamera
     navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+      .getUserMedia({ video: video0, audio: MIC_CONSTRAINTS })
+      .catch(() => navigator.mediaDevices.getUserMedia({ video: video0, audio: false }))
       .then((st) => {
         if (off) return st.getTracks().forEach((t) => t.stop());
-        stream = st;
+        stream.current = st;
         const v = video.current;
         if (v) {
-          v.srcObject = st;
+          v.srcObject = new MediaStream(st.getVideoTracks());
           void v.play().catch(() => {});
         }
         setLive("on");
@@ -714,64 +729,161 @@ function InstantCamera({ hasGroup, onClose, onPickFile, onShot }: { hasGroup: bo
       .catch(() => !off && setLive("fail"));
     return () => {
       off = true;
-      stream?.getTracks().forEach((t) => t.stop());
+      stream.current?.getTracks().forEach((t) => t.stop());
+      stream.current = null;
     };
   }, [facing]);
 
-  const shoot = useCallback(() => {
+  // «Bekor qilish» sanog'i
+  useEffect(() => {
+    if (undoLeft <= 0) return;
+    const t = setTimeout(() => setUndoLeft((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [undoLeft]);
+
+  /** Kadr (ekranda ko'ringanidek: old kamera — ko'zgu) */
+  const frame = (maxSide: number) => {
     const v = video.current;
-    if (!v || !v.videoWidth || busy.current) return;
-    busy.current = true;
-    const k = Math.min(1, 1440 / Math.max(v.videoWidth, v.videoHeight));
+    if (!v || !v.videoWidth) return null;
+    const k = Math.min(1, maxSide / Math.max(v.videoWidth, v.videoHeight));
     const w = Math.round(v.videoWidth * k);
     const h = Math.round(v.videoHeight * k);
     const c = document.createElement("canvas");
     c.width = w;
     c.height = h;
     const ctx = c.getContext("2d")!;
-    // Old kamera — ekranda ko'ringanidek (ko'zgu)
     if (facing === "user") {
       ctx.translate(w, 0);
       ctx.scale(-1, 1);
     }
     ctx.drawImage(v, 0, 0, w, h);
-    const thumb = tinyThumb(c, w, h);
-    c.toBlob(
-      (b) => {
-        if (b) onShot(b, thumb, aud);
-        else busy.current = false;
-      },
-      "image/jpeg",
-      0.85
-    );
-  }, [facing, aud, onShot]);
+    return { c, w, h };
+  };
+
+  const deliver = (blob: Blob, thumb: string, duration: number) => {
+    const key = Date.now();
+    const video = duration > 0;
+    setSent({ key, video, state: "busy" });
+    setUndoLeft(UNDO_S);
+    haptic([20]);
+    void publishShot({ blob, thumb, audience: aud, duration }).then(async (r) => {
+      const undone = undoneKeys.current.has(key);
+      setSent((x) => (x?.key !== key ? x : r.error ? { ...x, state: "error", error: r.error } : { ...x, state: undone ? "undone" : "done", id: r.id }));
+      // «Bekor qilish» yuklanish tugamasdan bosilgan bo'lsa — endi o'chiriladi
+      if (undone && r.id) await deleteStoryAction(r.id);
+      if (r.error) toast.error(r.error);
+      else if (!undone) onSent();
+    });
+  };
+
+  const undo = async () => {
+    const x = sent;
+    if (!x || x.state === "undone" || x.state === "error") return;
+    undoneKeys.current.add(x.key);
+    setUndoLeft(0);
+    setSent({ ...x, state: "undone" });
+    if (x.id) {
+      const r = await deleteStoryAction(x.id);
+      if (!r.success) toast.error(r.error);
+      onSent();
+    }
+  };
+
+  const shoot = () => {
+    const f = frame(1440);
+    if (!f) return;
+    const thumb = tinyThumb(f.c, f.w, f.h);
+    f.c.toBlob((b) => b && deliver(b, thumb, 0), "image/jpeg", 0.85);
+  };
+
+  const startVideo = async () => {
+    const st = stream.current;
+    const type = typeof MediaRecorder === "undefined" ? undefined : SHOT_VIDEO_TYPES.find((t) => MediaRecorder.isTypeSupported(t));
+    if (!st || !type) return toast.error("Brauzeringiz video yozishni qo'llamaydi — bosing, rasm olinadi");
+    const first = frame(320);
+    const thumb = first ? tinyThumb(first.c, first.w, first.h) : "";
+    const clean = await enhanceMic(st);
+    const mr = new MediaRecorder(new MediaStream([...st.getVideoTracks(), ...clean.stream.getAudioTracks()]), { mimeType: type, videoBitsPerSecond: 2_000_000, audioBitsPerSecond: 96_000 });
+    const r: NonNullable<typeof rec.current> = { mr, chunks: [], start: Date.now(), thumb, close: clean.close, timer: undefined as unknown as ReturnType<typeof setInterval> };
+    r.timer = setInterval(() => {
+      const sec = (Date.now() - r.start) / 1000;
+      setRecording(sec);
+      if (sec >= VIDEO_MAX_S.instant && mr.state === "recording") mr.stop();
+    }, 100);
+    mr.ondataavailable = (e) => e.data.size && r.chunks.push(e.data);
+    mr.onstop = () => {
+      clearInterval(r.timer);
+      r.close();
+      rec.current = null;
+      setRecording(null);
+      const duration = Math.min(VIDEO_MAX_S.instant, Math.round(((Date.now() - r.start) / 1000) * 10) / 10);
+      if (duration < 1) return toast.info("Juda qisqa — video uchun bosib turing");
+      deliver(new Blob(r.chunks, { type: type.split(";")[0] }), r.thumb, duration);
+    };
+    rec.current = r;
+    mr.start(500);
+    setRecording(0);
+    haptic([25]);
+  };
+
+  // Shutter: qisqa bosish — rasm; bosib turish — video, qo'yib yuborilganda yuboriladi
+  const press = useRef<{ timer?: ReturnType<typeof setTimeout>; long: boolean; up: boolean }>({ long: false, up: false });
+  const onDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (live !== "on" || rec.current) return;
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+    press.current = { long: false, up: false };
+    press.current.timer = setTimeout(() => {
+      press.current.long = true;
+      void startVideo().then(() => {
+        // Ruxsat/tayyorlanish paytida qo'yib yuborilgan bo'lsa
+        if (press.current.up && rec.current?.mr.state === "recording") rec.current.mr.stop();
+      });
+    }, 300);
+  };
+  const onUp = () => {
+    clearTimeout(press.current.timer);
+    press.current.up = true;
+    if (!press.current.long) return shoot();
+    if (rec.current?.mr.state === "recording") rec.current.mr.stop();
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
-      if (e.key === " " || e.key === "Enter") {
-        e.preventDefault();
-        shoot();
-      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, shoot]);
+  }, [onClose]);
+  // Yopilganda yozilayotgan video to'xtatiladi
+  useEffect(
+    () => () => {
+      const r = rec.current;
+      if (r) {
+        r.mr.onstop = null;
+        clearInterval(r.timer);
+        if (r.mr.state === "recording") r.mr.stop();
+        r.close();
+      }
+    },
+    []
+  );
 
   const opts: { id: Audience; label: string }[] = [
     { id: "all", label: "Hammaga" },
     { id: "followers", label: "Obunachilarga" },
     ...(hasGroup ? [{ id: "group" as const, label: "Guruhimga" }] : []),
   ];
-  const nextAud = () => {
-    const i = opts.findIndex((o) => o.id === aud);
-    const n = opts[(i + 1) % opts.length].id;
+  const pickAud = (n: Audience) => {
     setAud(n);
     try {
       localStorage.setItem(INSTANT_AUD_KEY, n);
     } catch {}
   };
   const flip = () => {
+    if (rec.current) return;
     const n = facing === "user" ? "environment" : "user";
     setLive("wait");
     setFacing(n);
@@ -779,6 +891,8 @@ function InstantCamera({ hasGroup, onClose, onPickFile, onShot }: { hasGroup: bo
       localStorage.setItem(FACING_KEY, n);
     } catch {}
   };
+  const R = 44;
+  const C = 2 * Math.PI * R;
 
   return (
     <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black" role="dialog" aria-label="Instant kamerasi">
@@ -799,30 +913,83 @@ function InstantCamera({ hasGroup, onClose, onPickFile, onShot }: { hasGroup: bo
           <span className="flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-xs font-bold text-black">
             <Zap className="h-3.5 w-3.5 fill-black" /> Instant
           </span>
-          <button type="button" onClick={nextAud} aria-label="Kim ko'radi — almashtirish" className="ml-auto cursor-pointer rounded-full bg-black/40 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur hover:bg-black/60">
-            👁 {opts.find((o) => o.id === aud)?.label ?? "Hammaga"} ▾
-          </button>
+          {recording !== null && (
+            <span className="ml-auto flex items-center gap-1.5 rounded-full bg-rose-600 px-2.5 py-1 text-xs font-bold tabular-nums text-white">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-white" /> {Math.floor(recording)} / {VIDEO_MAX_S.instant} s
+            </span>
+          )}
         </div>
 
-        <div className="relative z-10 mt-auto space-y-3 bg-gradient-to-t from-black/70 to-transparent px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-10">
-          <p className="text-center text-[11px] text-white/80">Bosing — rasm darhol yuboriladi. Har kim faqat bir marta ko&apos;radi, 24 soatdan keyin o&apos;chadi.</p>
+        <div className="relative z-10 mt-auto space-y-3 bg-gradient-to-t from-black/75 to-transparent px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-10">
+          {/* Yuborilgandan keyin: holat va «Bekor qilish» (Instagram'dagidek shutter ustida) */}
+          <div className="flex h-9 items-center justify-center">
+            {sent?.state === "busy" && undoLeft > 0 && (
+              <span className="flex items-center gap-2 rounded-full bg-black/55 py-1 pl-3 pr-1 text-xs text-white backdrop-blur">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Yuborilmoqda…
+                <button type="button" onClick={() => void undo()} className="cursor-pointer rounded-full bg-white px-3 py-1 font-bold text-black">Bekor qilish</button>
+              </span>
+            )}
+            {sent?.state === "done" && undoLeft > 0 && (
+              <span className="flex items-center gap-2 rounded-full bg-black/55 py-1 pl-3 pr-1 text-xs text-white backdrop-blur">
+                ✓ Yuborildi
+                <button type="button" onClick={() => void undo()} className="cursor-pointer rounded-full bg-white px-3 py-1 font-bold text-black">Bekor qilish · {undoLeft}</button>
+              </span>
+            )}
+            {sent?.state === "done" && undoLeft <= 0 && <span className="rounded-full bg-black/55 px-3 py-1.5 text-xs text-white backdrop-blur">✓ Yuborildi — yana oling yoki yoping</span>}
+            {sent?.state === "undone" && <span className="rounded-full bg-black/55 px-3 py-1.5 text-xs text-white backdrop-blur">↩ Bekor qilindi</span>}
+            {sent?.state === "busy" && undoLeft <= 0 && (
+              <span className="flex items-center gap-2 rounded-full bg-black/55 px-3 py-1.5 text-xs text-white backdrop-blur">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Yuborilmoqda…
+              </span>
+            )}
+          </div>
+
           <div className="flex items-center justify-between">
-            <button type="button" onClick={onPickFile} aria-label="Telefon kamerasi (video ham)" title="Telefon kamerasi — video ham (10 s gacha)" className="grid h-12 w-12 cursor-pointer place-items-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25">
-              <ImagePlus className="h-5 w-5" />
-            </button>
+            <span className="w-12" />
             <button
               type="button"
-              onClick={shoot}
+              onPointerDown={onDown}
+              onPointerUp={onUp}
+              onPointerCancel={onUp}
+              onContextMenu={(e) => e.preventDefault()}
+              onKeyDown={(e) => {
+                if (e.key === " " || e.key === "Enter") {
+                  e.preventDefault();
+                  shoot();
+                }
+              }}
               disabled={live !== "on"}
-              aria-label="Rasmga olish va yuborish"
-              className="grid h-20 w-20 cursor-pointer place-items-center rounded-full border-4 border-white transition-transform active:scale-90 disabled:opacity-40"
+              aria-label="Bosing — rasm, bosib turing — video; darhol yuboriladi"
+              className="relative grid h-[88px] w-[88px] cursor-pointer touch-none select-none place-items-center rounded-full [-webkit-touch-callout:none] disabled:opacity-40"
             >
-              <span className="block h-16 w-16 rounded-full bg-white" />
+              <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
+                <circle cx="50" cy="50" r={R} fill="none" stroke="white" strokeWidth="5" />
+                {recording !== null && <circle cx="50" cy="50" r={R} fill="none" stroke="#f43f5e" strokeWidth="5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(1, recording / VIDEO_MAX_S.instant))} />}
+              </svg>
+              <span className={cn("block rounded-full transition-all duration-200", recording !== null ? "h-9 w-9 rounded-xl bg-rose-500" : "h-[68px] w-[68px] bg-white active:scale-90")} />
             </button>
-            <button type="button" onClick={flip} disabled={live === "fail"} aria-label="Kamerani almashtirish" className="grid h-12 w-12 cursor-pointer place-items-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25 disabled:opacity-40">
+            <button type="button" onClick={flip} disabled={live === "fail" || recording !== null} aria-label="Kamerani almashtirish" className="grid h-12 w-12 cursor-pointer place-items-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25 disabled:opacity-40">
               <SwitchCamera className="h-5 w-5" />
             </button>
           </div>
+
+          {/* Kim ko'radi — shutter ostida, oldindan tanlanadi */}
+          <div role="radiogroup" aria-label="Kim ko'radi" className="mx-auto flex w-fit rounded-full bg-black/45 p-0.5 backdrop-blur">
+            {opts.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                role="radio"
+                aria-checked={aud === o.id}
+                disabled={recording !== null}
+                onClick={() => pickAud(o.id)}
+                className={cn("cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold", aud === o.id ? "bg-white text-black" : "text-white/80")}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-center text-[11px] text-white/70">Bosing — rasm · bosib turing — video. Darhol yuboriladi, har kim bir marta ko&apos;radi.</p>
         </div>
       </div>
     </div>
@@ -1087,6 +1254,8 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
     } else onClose();
   }, [ii, ui, u, users.length, onClose]);
   const prev = () => {
+    // Instant — Instagram'dagidek: o'tib ketgandan keyin orqaga qaytilmaydi (bir martalik)
+    if (base?.kind === "instant" && !u.mine) return;
     setProgress(0);
     setSheet(null);
     if (ii > 0) setIi(ii - 1);
@@ -1307,7 +1476,7 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
               </button>
             </div>
           ) : !src ? null : (
-            <ShotGuard on={u.guard} className="relative max-h-full max-w-full">
+            <ShotGuard on={u.guard || (item.kind === "instant" && !u.mine)} className="relative max-h-full max-w-full">
             {item.media === "video" ? (
             <video
               key={`${item.id}:${attempt}`}
