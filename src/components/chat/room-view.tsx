@@ -84,6 +84,7 @@ import { DeleteChatModal, ForwardModal, RoomMenu, RoomPeopleModal, presenceLine,
 import { Initials, PeoplePicker } from "./people-picker";
 import { VideoNotePlayer, VideoNoteRecorder } from "./video-note";
 import { haptic } from "@/lib/haptics";
+import { MIC_CONSTRAINTS, enhanceMic } from "@/lib/audio/speech-chain";
 import { ShotGuard } from "./shot-guard";
 
 // Bitta suhbat. Tezlik uchun: birinchi ochilishda faqat oxirgi 30 ta xabar, yuqoriga aylantirganda yana 30 tadan;
@@ -795,11 +796,13 @@ export function RoomView({
     if (!mime || !navigator.mediaDevices?.getUserMedia) return toast.error("Brauzeringiz ovoz yozishni qo'llamaydi");
     let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: MIC_CONSTRAINTS });
     } catch {
       return toast.error("Mikrofonga ruxsat berilmadi — brauzer sozlamalarida ruxsat bering");
     }
-    const mr = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 32_000 });
+    // Tozalangan va balandroq ovoz, yuqori sifat (64 kbit/s — oldin 32)
+    const clean = await enhanceMic(stream);
+    const mr = new MediaRecorder(clean.stream, { mimeType: mime, audioBitsPerSecond: 64_000 });
     const state: { mr: MediaRecorder; chunks: Blob[]; start: number; cancel: boolean; timer: ReturnType<typeof setInterval> | undefined } = {
       mr,
       chunks: [],
@@ -821,6 +824,7 @@ export function RoomView({
     mr.onstop = () => {
       clearInterval(state.timer);
       stream.getTracks().forEach((t) => t.stop());
+      clean.close();
       recorder.current = null;
       setRec(null);
       const duration = Math.round((Date.now() - state.start) / 1000);

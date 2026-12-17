@@ -5,6 +5,7 @@ import { Send, SwitchCamera, X } from "lucide-react";
 import type { ChatMessageItem } from "@/lib/chat/core";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
+import { MIC_CONSTRAINTS, enhanceMic } from "@/lib/audio/speech-chain";
 
 // Dumaloq video xabar (Telegramdagidek): oldingi kamera, 60 s gacha, kichik o'lcham (~1 Mbit/s).
 // Fayl serverdan o'tmaydi: imzolangan havola orqali to'g'ridan-to'g'ri omborga yuklanadi.
@@ -61,6 +62,7 @@ export function VideoNoteRecorder({
   const { toast } = useToast();
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
+  const cleanMic = useRef<{ stream: MediaStream; close: () => void } | null>(null);
   const rec = useRef<{ mr: MediaRecorder; chunks: Blob[]; start: number; send: boolean } | null>(null);
   const [facing, setFacing] = useState<"user" | "environment">("user");
   const [ready, setReady] = useState(false);
@@ -76,11 +78,15 @@ export function VideoNoteRecorder({
       return;
     }
     navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: facing, width: { ideal: SIZE }, height: { ideal: SIZE }, frameRate: { ideal: 24, max: 30 } }, audio: { echoCancellation: true, noiseSuppression: true } })
-      .then((s) => {
+      .getUserMedia({ video: { facingMode: facing, width: { ideal: SIZE }, height: { ideal: SIZE }, frameRate: { ideal: 24, max: 30 } }, audio: MIC_CONSTRAINTS })
+      .then(async (s) => {
         if (!alive) return s.getTracks().forEach((t) => t.stop());
         stream.current = s;
-        if (video.current) video.current.srcObject = s;
+        if (video.current) video.current.srcObject = new MediaStream(s.getVideoTracks());
+        // Yoziladigan oqim: kamera + tozalangan, balandroq ovoz
+        const clean = await enhanceMic(s);
+        if (!alive) return clean.close();
+        cleanMic.current = clean;
         setReady(true);
       })
       .catch(() => {
@@ -91,6 +97,8 @@ export function VideoNoteRecorder({
       alive = false;
       stream.current?.getTracks().forEach((t) => t.stop());
       stream.current = null;
+      cleanMic.current?.close();
+      cleanMic.current = null;
     };
     // toast va onClose — barqaror
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -120,7 +128,8 @@ export function VideoNoteRecorder({
     const s = stream.current;
     const mime = pickVideoMime();
     if (!s || !mime) return;
-    const mr = new MediaRecorder(s, { mimeType: mime, videoBitsPerSecond: 900_000, audioBitsPerSecond: 48_000 });
+    const audio = cleanMic.current?.stream.getAudioTracks() ?? s.getAudioTracks();
+    const mr = new MediaRecorder(new MediaStream([...s.getVideoTracks(), ...audio]), { mimeType: mime, videoBitsPerSecond: 900_000, audioBitsPerSecond: 96_000 });
     const state = { mr, chunks: [] as Blob[], start: Date.now(), send: false };
     mr.ondataavailable = (e) => e.data.size && state.chunks.push(e.data);
     mr.onstop = () => {

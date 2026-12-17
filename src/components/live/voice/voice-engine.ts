@@ -12,6 +12,7 @@ import {
   type VoicePeer,
   type VoiceServerMessage,
 } from "@/lib/live-game/voice-protocol";
+import { MIC_CONSTRAINTS, speechChain } from "@/lib/audio/speech-chain";
 
 export interface VoiceSnapshot {
   /** off — ovozli suhbat yo'q (sozlanmagan yoki o'yin tugagan): panel ko'rinmaydi, qayta so'ralmaydi */
@@ -35,11 +36,15 @@ export interface VoiceSnapshot {
 const WORKLET_URL = "/voice-capture-worklet.js";
 
 /** Shundan baland — gapiryapti (shovqin bostirilgandan keyin); gap tugagach yana 350 ms yuboriladi */
-const VAD_ON = 0.012;
+const VAD_ON = 0.02;
 const HANGOVER_MS = 350;
 /** Ijro buferi: paketlar notekis kelsa ham uzilmasin */
-const JITTER_S = 0.08;
-const MAX_AHEAD_S = 0.35;
+const JITTER_S = 0.12;
+const MAX_AHEAD_S = 0.5;
+/** Eshitish balandligi: sozlamadagi qiymat shunga ko'paytiriladi (cheklovchi bor — «yorilmaydi») */
+const PLAY_BOOST = 1.5;
+/** Gap boshi kesilmasin: jim paytdagi oxirgi kadrlar (60 ms) gap boshlanganda birga yuboriladi */
+const PREROLL_FRAMES = 3;
 /** Bir vaqtda eshitiladigan (dekodlanadigan) eng ko'p gapiruvchi va "hozir gapiryapti" oynasi */
 const MAX_HEARD = 4;
 const HEARD_MS = 700;
@@ -92,6 +97,7 @@ export class VoiceEngine {
   private pending: Uint8Array[] = [];
   private gateUntil = 0;
   private myLevel = 0;
+  private preroll: Float32Array[] = [];
 
   constructor(
     /** Bilet manzili; null — vaqtincha olinmadi (qayta urinadi), "off" — ovozli suhbat yo'q */
@@ -127,8 +133,15 @@ export class VoiceEngine {
       this.ctx = new AudioContext({ latencyHint: "interactive" });
     }
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.snap.deaf ? 0 : this.snap.volume;
-    this.master.connect(this.ctx.destination);
+    this.master.gain.value = this.snap.deaf ? 0 : this.snap.volume * PLAY_BOOST;
+    // Bir necha kishi birga gapirsa ham yoki baland ovoz ham — kliplanmaydi
+    const limiter = this.ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.1;
+    this.master.connect(limiter).connect(this.ctx.destination);
     return this.ctx;
   }
 
@@ -360,14 +373,15 @@ export class VoiceEngine {
     const support = await AudioEncoder.isConfigSupported({ codec: "opus", sampleRate: VOICE_SAMPLE_RATE, numberOfChannels: 1, bitrate: VOICE_BITRATE });
     if (!support.supported) throw new Error("opus");
     this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+      audio: MIC_CONSTRAINTS,
     });
     await ctx.audioWorklet.addModule(WORKLET_URL);
     this.source = ctx.createMediaStreamSource(this.stream);
     this.gain = ctx.createGain();
     this.gain.gain.value = this.snap.micGain;
     this.node = new AudioWorkletNode(ctx, "itx-voice-cap", { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" });
-    this.source.connect(this.gain).connect(this.node);
+    // Mikrofon → balandlik → tozalash va bir tekis balandlatish → kodlash
+    speechChain(ctx, this.source.connect(this.gain)).connect(this.node);
     this.enc = new AudioEncoder({
       output: (chunk) => {
         const data = new Uint8Array(chunk.byteLength);
@@ -377,7 +391,7 @@ export class VoiceEngine {
       },
       error: () => {},
     });
-    this.enc.configure({ codec: "opus", sampleRate: VOICE_SAMPLE_RATE, numberOfChannels: 1, bitrate: VOICE_BITRATE, opus: { frameDuration: 20_000, usedtx: false } } as AudioEncoderConfig);
+    this.enc.configure({ codec: "opus", sampleRate: VOICE_SAMPLE_RATE, numberOfChannels: 1, bitrate: VOICE_BITRATE, opus: { frameDuration: 20_000, complexity: 10, usedtx: false } } as AudioEncoderConfig);
     this.node.port.onmessage = (ev: MessageEvent<{ pcm: Float32Array; rms: number }>) => this.onFrame(ev.data.pcm, ev.data.rms);
     void ctx.resume().catch(() => {});
   }
@@ -388,15 +402,21 @@ export class VoiceEngine {
     this.myLevel = Math.min(1, rms * 12);
     if (now >= this.gateUntil || !this.canSpeak() || !this.enc || this.enc.state !== "configured") {
       if (this.pending.length > 0) this.flush();
+      this.preroll.push(pcm);
+      if (this.preroll.length > PREROLL_FRAMES) this.preroll.shift();
       return;
     }
-    try {
-      const data = new AudioData({ format: "f32", sampleRate: VOICE_SAMPLE_RATE, numberOfFrames: VOICE_FRAME, numberOfChannels: 1, timestamp: this.encTs, data: pcm as Float32Array<ArrayBuffer> });
-      this.encTs += 20_000;
-      this.enc.encode(data);
-      data.close();
-    } catch {
-      // kadr tashlab yuboriladi
+    const frames = this.preroll.length ? [...this.preroll, pcm] : [pcm];
+    this.preroll = [];
+    for (const f of frames) {
+      try {
+        const data = new AudioData({ format: "f32", sampleRate: VOICE_SAMPLE_RATE, numberOfFrames: VOICE_FRAME, numberOfChannels: 1, timestamp: this.encTs, data: f as Float32Array<ArrayBuffer> });
+        this.encTs += 20_000;
+        this.enc.encode(data);
+        data.close();
+      } catch {
+        // kadr tashlab yuboriladi
+      }
     }
   }
 
@@ -431,6 +451,7 @@ export class VoiceEngine {
     this.node = null;
     this.enc = null;
     this.pending = [];
+    this.preroll = [];
     this.gateUntil = 0;
   }
 
@@ -439,7 +460,7 @@ export class VoiceEngine {
   setDeaf(on: boolean) {
     this.unlock();
     this.set({ deaf: on });
-    if (this.master) this.master.gain.value = on ? 0 : this.snap.volume;
+    if (this.master) this.master.gain.value = on ? 0 : this.snap.volume * PLAY_BOOST;
     this.send({ t: "deaf", on });
   }
 
@@ -447,7 +468,7 @@ export class VoiceEngine {
     this.unlock();
     const volume = Math.max(0, Math.min(2, v));
     this.set({ volume });
-    if (this.master && !this.snap.deaf) this.master.gain.setTargetAtTime(volume, this.ctx!.currentTime, 0.02);
+    if (this.master && !this.snap.deaf) this.master.gain.setTargetAtTime(volume * PLAY_BOOST, this.ctx!.currentTime, 0.02);
   }
 
   setMicGain(v: number) {

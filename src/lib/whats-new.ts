@@ -29,6 +29,27 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "voice-quality-2026-12-17",
+    date: "2026-12-17",
+    audience: "student",
+    badge: "Ovoz",
+    title: "Ovoz endi tiniqroq va balandroq 🔊",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎙️",
+        title: "Ovozli va video xabarlar",
+        text: "Ovozli xabar va dumaloq video endi ikki barobar yuqori sifatda yoziladi. Past g'uvillash kesiladi, ovoz bir tekis va balandroq chiqadi. Past ovozda gapirsangiz ham eshitiladi, baland gapirsangiz ham «yorilmaydi».",
+      },
+      {
+        art: "emoji",
+        emoji: "🎮",
+        title: "Jonli o'yindagi suhbat",
+        text: "O'yin paytidagi ovozli suhbat ham tiniqroq va balandroq. So'zning boshi kesilib qolmaydi, internet sal notekis bo'lsa ham ovoz kamroq uziladi.",
+      },
+    ],
+  },
+  {
     id: "instant-camera-2026-12-17",
     date: "2026-12-17",
     audience: "student",

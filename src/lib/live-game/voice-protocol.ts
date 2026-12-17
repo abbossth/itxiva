@@ -128,7 +128,8 @@ export const VOICE_FRAME = 960;
 /** Bitta paketda nechta kadr (40 ms — kechikish va xabarlar soni o'rtasida) */
 export const VOICE_FRAMES_PER_PACKET = 2;
 export const VOICE_MAX_PACKET = 2000;
-export const VOICE_BITRATE = 24000;
+/** Opus: 40 kbit/s — nutq aniq va tabiiy (oldin 24) */
+export const VOICE_BITRATE = 40000;
 
 export function packFrames(level: number, frames: Uint8Array[]): Uint8Array {
   let size = 2;
