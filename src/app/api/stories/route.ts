@@ -7,6 +7,7 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { User } from "@/lib/db/models/user.model";
 import {
   INSTANTS_PER_DAY,
+  INSTANT_REOPEN_MS,
   STORIES_PER_DAY,
   STORY_TTL_MS,
   STORY_VIDEO_MAX_BYTES,
@@ -15,6 +16,7 @@ import {
   STORY_VIDEO_TYPES,
   Story,
   canSeeStory,
+  instantOpenedAt,
   isStoryThumb,
   type StoryKind,
 } from "@/lib/db/models/story.model";
@@ -185,14 +187,14 @@ export async function GET(req: NextRequest) {
   await connectToDatabase();
   // Faqat shu ko'ruvchining ko'rish yozuvi olinadi (butun ro'yxat emas)
   const s = await Story.findOne({ _id: id, expiresAt: { $gt: new Date() } })
-    .select({ key: 1, kind: 1, userId: 1, audience: 1, groupId: 1, allowIds: 1, hideIds: 1, mentions: 1, views: { $elemMatch: { userId: new mongoose.Types.ObjectId(user.userId) } } })
+    .select({ key: 1, kind: 1, userId: 1, audience: 1, groupId: 1, allowIds: 1, hideIds: 1, mentions: 1, views: { $elemMatch: { userId: new mongoose.Types.ObjectId(user.userId) } }, opened: { $elemMatch: { userId: new mongoose.Types.ObjectId(user.userId) } } })
     .lean();
   const following = s?.audience === "followers" && String(s.userId) !== user.userId && user.role !== "mentor" ? new Set((await Follow.exists({ followerId: user.userId, followeeId: s.userId })) ? [String(s.userId)] : []) : undefined;
   if (!s || !canSeeStory(s, user, following)) return err("Topilmadi", 404);
-  // Instant — bir marta: ko'rilganidan bir daqiqa o'tgach qayta ochilmaydi (egasi va ustoz — har doim)
-  if (s.kind === "instant" && user.role !== "mentor" && String(s.userId) !== user.userId) {
-    const seen = (s.views ?? []).find((x) => String(x.userId) === user.userId);
-    if (seen && Date.now() - new Date(seen.at).getTime() > 60_000) return err("Instant faqat bir marta ko'riladi", 404);
+  // Instant — bir marta (ustozga ham): ochilganidan bir daqiqa o'tgach qayta ochilmaydi; egasi — har doim
+  if (s.kind === "instant" && String(s.userId) !== user.userId) {
+    const seen = instantOpenedAt(s, user.userId);
+    if (seen && Date.now() - seen.getTime() > INSTANT_REOPEN_MS) return err("Instant faqat bir marta ko'riladi", 404);
   }
   const url = await getDownloadPresignedUrl({ key: s.key, expiresInSeconds: 600 });
   // Shu brauzer bir necha daqiqa qayta so'ramaydi (instant — 1 daqiqa)

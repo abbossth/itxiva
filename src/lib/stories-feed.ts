@@ -6,7 +6,7 @@ import { getDownloadPresignedUrl } from "@/lib/storage/r2";
 // so'rovda olinib, 30 soniya keshda turadi; har bir ko'ruvchi uchun saralash xotirada.
 // Ko'rish, ❤️ va izoh keshni tashlamaydi — shu yerda joyida tuzatiladi (aks holda har ko'rishda baza qayta so'ralardi);
 // yangi storis yoki o'chirishda kesh tashlanadi.
-export type FeedRow = Pick<IStory, "_id" | "userId" | "kind" | "key" | "media" | "duration" | "caption" | "views" | "likes" | "audience" | "groupId" | "allowIds" | "hideIds" | "createdAt" | "thumb" | "mentions"> & { commentCount: number };
+export type FeedRow = Pick<IStory, "_id" | "userId" | "kind" | "key" | "media" | "duration" | "caption" | "views" | "opened" | "likes" | "audience" | "groupId" | "allowIds" | "hideIds" | "createdAt" | "thumb" | "mentions"> & { commentCount: number };
 let feedCache: { at: number; rows: FeedRow[]; people: Map<string, { fullName: string; role: string; guard: boolean }> } | null = null;
 const FEED_TTL_MS = 30_000;
 export function dropFeed() {
@@ -20,7 +20,7 @@ export function patchFeed(id: string, fn: (row: FeedRow) => void) {
 export async function feedRows() {
   if (feedCache && Date.now() - feedCache.at < FEED_TTL_MS) return feedCache;
   const rows = (await Story.find({ expiresAt: { $gt: new Date() } })
-    .select({ userId: 1, kind: 1, key: 1, media: 1, duration: 1, caption: 1, views: 1, likes: 1, audience: 1, groupId: 1, allowIds: 1, hideIds: 1, createdAt: 1, thumb: 1, mentions: 1, commentCount: { $size: { $ifNull: ["$comments", []] } } })
+    .select({ userId: 1, kind: 1, key: 1, media: 1, duration: 1, caption: 1, views: 1, opened: 1, likes: 1, audience: 1, groupId: 1, allowIds: 1, hideIds: 1, createdAt: 1, thumb: 1, mentions: 1, commentCount: { $size: { $ifNull: ["$comments", []] } } })
     .sort({ createdAt: 1 })
     .limit(500)
     .lean()) as unknown as FeedRow[];

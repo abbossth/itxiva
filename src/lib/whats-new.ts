@@ -29,6 +29,33 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "instant-camera-2026-12-17",
+    date: "2026-12-17",
+    audience: "student",
+    badge: "Instant",
+    title: "Instant — bir bosishda, bir martalik ⚡",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚡",
+        title: "Bir bosishda yuboriladi",
+        text: "Storislar qatoridagi ⚡ Instant tugmasini bosing — kamera sayt ichida ochiladi. Oq tugmani bosasiz va rasm darhol yuboriladi, oyna yoki tahrir yo'q. Old va orqa kamerani almashtirish mumkin, «Kim ko'radi» tanlovingiz eslab qolinadi. Video kerak bo'lsa, chapdagi tugma telefon kamerasini ochadi (10 soniyagacha).",
+      },
+      {
+        art: "emoji",
+        emoji: "👁",
+        title: "Har kim faqat bir marta ko'radi",
+        text: "Instantni har kim, ustozlar ham, faqat bir marta ochadi, keyin u ro'yxatdan yo'qoladi. Ochilmaguncha o'ngdagi kvadratchada faqat xira ko'rinadi. Siz o'z instantingizni va uni kim ko'rganini istalgan payt ko'rasiz.",
+      },
+      {
+        art: "emoji",
+        emoji: "🛠️",
+        title: "Endi ochilmay qolmaydi",
+        text: "Video ochilmay aylanib turib qolardi, endi tuzatildi: brauzer ovozli videoni o'zi boshlamasa, video ovozsiz boshlanadi, ovozni 🔇 tugmasi bilan yoqasiz. Fayl ochilmasa, cheksiz kutish o'rniga sababi va «Qayta urinish» tugmasi chiqadi.",
+      },
+    ],
+  },
+  {
     id: "chat-hold-record-2026-12-17",
     date: "2026-12-17",
     audience: "student",

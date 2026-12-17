@@ -2,7 +2,7 @@ import mongoose, { Schema, Model } from "mongoose";
 
 /**
  * Storis va instant (faqat rasm, Premium): 24 soatdan keyin bazadan o'zi o'chadi (TTL), fayli — kunlik cron.
- * story — galereyadan, qayta ko'rish mumkin; instant — kameradan tezkor rasm, har kim bir marta ko'radi.
+ * story — galereyadan, qayta ko'rish mumkin; instant — kameradan tezkor rasm, har kim (ustoz ham) bir marta ko'radi, egasidan tashqari.
  */
 export type StoryKind = "story" | "instant";
 /** Kim ko'radi: hamma (sukut), o'z o'quv guruhi yoki faqat tanlanganlar. hideIds — shulardan yashiriladi. Ustoz — har doim ko'radi */
@@ -20,6 +20,8 @@ export interface IStory {
   duration?: number | null;
   caption: string;
   views: { userId: mongoose.Types.ObjectId; at: Date }[];
+  /** Instant: ustoz nazorat uchun ochganlari («Ko'rganlar»ga yozilmaydi, lekin bir martalik qoidasi unga ham) */
+  opened?: { userId: mongoose.Types.ObjectId; at: Date }[];
   audience: StoryAudience;
   /** audience = group: egasining o'quv guruhi */
   groupId?: mongoose.Types.ObjectId | null;
@@ -47,6 +49,7 @@ const StorySchema = new Schema<IStory>(
     duration: { type: Number, default: null },
     caption: { type: String, default: "", maxlength: 150 },
     views: { type: [new Schema({ userId: Schema.Types.ObjectId, at: Date }, { _id: false })], default: [] },
+    opened: { type: [new Schema({ userId: Schema.Types.ObjectId, at: Date }, { _id: false })], default: [] },
     audience: { type: String, enum: ["all", "followers", "group", "custom"], default: "all" },
     groupId: { type: Schema.Types.ObjectId, default: null },
     allowIds: { type: [Schema.Types.ObjectId], default: [] },
@@ -97,4 +100,12 @@ export function canSeeStory(
   if (audience === "group") return Boolean(v.groupId) && String(s.groupId ?? "") === v.groupId;
   if (audience === "custom") return (s.allowIds ?? []).some((id) => String(id) === v.userId);
   return true;
+}
+
+/** Instantni qayta ochish oynasi: birinchi ochilgandan keyin shu vaqt ichida (sahifa qayta yuklansa, internet uzilsa) yana ochiladi, keyin — yo'q */
+export const INSTANT_REOPEN_MS = 60_000;
+/** Shu odam instantni qachon birinchi ochgan (ko'rgan yoki ustoz nazorat uchun ochgan); ochmagan bo'lsa — null */
+export function instantOpenedAt(x: Pick<IStory, "views" | "opened">, userId: string): Date | null {
+  const hit = [...(x.views ?? []), ...(x.opened ?? [])].find((v) => String(v.userId) === userId);
+  return hit ? new Date(hit.at) : null;
 }

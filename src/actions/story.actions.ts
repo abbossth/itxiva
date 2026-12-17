@@ -4,7 +4,8 @@ import mongoose from "mongoose";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { connectToDatabase } from "@/lib/db/connect";
 import { User } from "@/lib/db/models/user.model";
-import { STORY_COMMENTS_MAX, Story, canSeeStory, type IStory, type StoryAudience, type StoryKind } from "@/lib/db/models/story.model";
+import { INSTANT_REOPEN_MS, STORY_COMMENTS_MAX, Story, canSeeStory, instantOpenedAt, type IStory, type StoryAudience, type StoryKind } from "@/lib/db/models/story.model";
+import { getDownloadPresignedUrl } from "@/lib/storage/r2";
 import { AuditLog } from "@/lib/db/models/audit-log.model";
 import { isPremium } from "@/lib/premium";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -90,7 +91,8 @@ function addressedToMentor(x: Parameters<typeof canSeeStory>[0], mentorId: strin
 }
 
 /**
- * Hozirgi storislar: o'zimniki birinchi, keyin ko'rilmaganlar, keyin eng yangilari. Ko'rilgan instantlar ko'rsatilmaydi.
+ * Hozirgi storislar: o'zimniki birinchi, keyin ko'rilmaganlar, keyin eng yangilari. Ochilgan instantlar (ustozga ham) ko'rsatilmaydi;
+ * boshqaning instanti havolasiz keladi — faqat openInstantAction bir marta beradi.
  * Ustoz: oddiy rejimda — o'ziga tegishlilari; «Kuzatuv» (watch) rejimida — nazorat uchun hammasi
  * (tegishli bo'lmaganlari watch: true belgisi bilan, ularni ko'rish «Ko'rganlar»ga yozilmaydi).
  */
@@ -110,8 +112,8 @@ export async function getStoriesAction(opts: { watch?: boolean } = {}): Promise<
     const u = people.get(uid);
     if (!u) continue;
     const mine = uid === s.userId;
-    const seen = x.views.some((v) => String(v.userId) === s.userId);
-    if (x.kind === "instant" && seen && !mine && !mentor) continue;
+    const seen = x.kind === "instant" ? Boolean(instantOpenedAt(x, s.userId)) : x.views.some((v) => String(v.userId) === s.userId);
+    if (x.kind === "instant" && seen && !mine) continue;
     const entry = byUser.get(uid) ?? { userId: uid, name: u.fullName, role: u.role === "mentor" ? "mentor" : "student", mine, unseen: false, followed: following.has(uid), guard: u.guard && !mine, items: [] } as StoryUser;
     entry.items.push({
       id: String(x._id),
@@ -126,7 +128,7 @@ export async function getStoriesAction(opts: { watch?: boolean } = {}): Promise<
       comments: x.commentCount ?? 0,
       views: mine || mentor ? x.views.length : null,
       audience: mine || mentor ? x.audience ?? "all" : null,
-      src: x.key ? await mediaUrl(x.key) : `/api/stories?s=${String(x._id)}`,
+      src: x.kind === "instant" && !mine ? "" : x.key ? await mediaUrl(x.key) : `/api/stories?s=${String(x._id)}`,
       thumb: x.thumb ?? "",
       mentions: (x.mentions ?? []).map((m) => ({ id: String(m.userId), name: m.name })),
       watch: watchMode && !addressedToMentor(x, s.userId, following),
@@ -147,12 +149,43 @@ export async function markStorySeenAction(id: string): Promise<Result<{ ok: true
   await connectToDatabase();
   const st = await visible(id, s, false);
   if (!st) return fail("Topilmadi");
-  // Ustoz nazorat uchun ko'rganda (unga tegishli bo'lmagan storis) — «Ko'rganlar»ga yozilmaydi
-  if (s.role === "mentor" && !addressedToMentor(st, s.userId, await followingIds(s.userId))) return { success: true, data: { ok: true } };
-  const view = { userId: oid(s.userId), at: new Date() };
-  const r = await Story.updateOne({ _id: id, userId: { $ne: view.userId }, "views.userId": { $ne: view.userId } }, { $push: { views: view } });
-  if (r.modifiedCount) patchFeed(id, (row) => void row.views.push(view as never));
+  await recordView(st, s);
   return { success: true, data: { ok: true } };
+}
+
+/** Ko'rishni yozish (bir marta). Ustoz nazorat uchun ko'rganda (unga tegishli bo'lmagan) — «Ko'rganlar»ga yozilmaydi;
+ *  instant bo'lsa — baribir «ochilgan» deb belgilanadi (bir martalik qoida ustozga ham) */
+async function recordView(st: Pick<IStory, "_id" | "userId" | "kind" | "audience" | "hideIds" | "allowIds" | "mentions">, s: Me) {
+  if (String(st.userId) === s.userId) return;
+  const id = String(st._id);
+  const view = { userId: oid(s.userId), at: new Date() };
+  if (s.role === "mentor" && !addressedToMentor(st, s.userId, await followingIds(s.userId))) {
+    if (st.kind !== "instant") return;
+    const r = await Story.updateOne({ _id: st._id, "opened.userId": { $ne: view.userId }, "views.userId": { $ne: view.userId } }, { $push: { opened: view } });
+    if (r.modifiedCount) patchFeed(id, (row) => void (row.opened = [...(row.opened ?? []), view] as never));
+    return;
+  }
+  const r = await Story.updateOne({ _id: st._id, "views.userId": { $ne: view.userId }, ...(st.kind === "instant" ? { "opened.userId": { $ne: view.userId } } : {}) }, { $push: { views: view } });
+  if (r.modifiedCount) patchFeed(id, (row) => void row.views.push(view as never));
+}
+
+/**
+ * Instantni ochish — bir martalik: birinchi marta (yoki sahifa qayta yuklansa, birinchi ochilgandan 1 daqiqa ichida)
+ * qisqa muddatli (2 daqiqa) havola beradi va ochilganini yozadi. Keyin — hech kimga (ustozga ham), egasidan tashqari.
+ */
+export async function openInstantAction(id: string): Promise<Result<{ src: string }>> {
+  const s = await me();
+  if (!s) return fail("Tizimga kiring");
+  if (!valid(id)) return fail("Topilmadi");
+  await connectToDatabase();
+  const st = await visible(id, s, false);
+  if (!st || st.kind !== "instant") return fail("Instant topilmadi yoki muddati tugagan");
+  if (String(st.userId) !== s.userId) {
+    const first = instantOpenedAt(st, s.userId);
+    if (first && Date.now() - first.getTime() > INSTANT_REOPEN_MS) return fail("Bu instant allaqachon ko'rilgan — u faqat bir marta ochiladi");
+    if (!first) await recordView(st, s);
+  }
+  return { success: true, data: { src: await getDownloadPresignedUrl({ key: st.key, expiresInSeconds: 120 }) } };
 }
 
 /** ❤️ qo'yish / olib tashlash */

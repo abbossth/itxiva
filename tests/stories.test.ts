@@ -11,7 +11,7 @@ vi.mock("@/lib/storage/r2", () => ({
 }));
 
 const { POST, GET } = await import("@/app/api/stories/route");
-const { getStoriesAction, markStorySeenAction, deleteStoryAction, storyDetailsAction, toggleStoryLikeAction, commentStoryAction, deleteStoryCommentAction, replyStoryAction, reactStoryAction } = await import(
+const { getStoriesAction, openInstantAction, markStorySeenAction, deleteStoryAction, storyDetailsAction, toggleStoryLikeAction, commentStoryAction, deleteStoryCommentAction, replyStoryAction, reactStoryAction } = await import(
   "@/actions/story.actions"
 );
 const { setFollowAction } = await import("@/actions/follow.actions");
@@ -48,7 +48,7 @@ describe("storis va instant", () => {
     actAs(sessionFor(vali));
     const a = await getStoriesAction();
     const item = a.success ? a.data.users[0].items[0] : null;
-    expect(item?.src).toBe("https://r2.example/x.webp");
+    expect(item?.src).toBe(""); // boshqaning instanti — havolasiz (faqat bir marta ochilganda beriladi)
     const find = vi.spyOn(Story, "find");
     await toggleStoryLikeAction(String(st!._id));
     const b = await getStoriesAction();
@@ -58,6 +58,51 @@ describe("storis va instant", () => {
     expect(c.success && c.data.users).toEqual([]); // ko'rilgan instant darhol yo'qoladi
     expect(find).not.toHaveBeenCalled();
     find.mockRestore();
+  });
+
+  it("instant bir martalik — hamma uchun (ustoz ham): havola faqat ochilganda, 1 daqiqadan keyin qayta ochilmaydi; egasi — har doim", async () => {
+    const ali = await User.create({ login: "ali", fullName: "Ali Valiyev", role: "student", passwordHash: "x", premiumUntil: new Date(Date.now() + 86_400_000) });
+    const vali = await User.create({ login: "vali", fullName: "Vali Karimov", role: "student", passwordHash: "x" });
+    const sami = await User.create({ login: "sami", fullName: "Sami Olimov", role: "student", passwordHash: "x" });
+    const mentor = await User.create({ login: "ustoz", fullName: "Ustoz", role: "mentor", passwordHash: "x" });
+    actAs(sessionFor(ali));
+    expect((await post("instant")).status).toBe(200);
+    expect((await post("instant", "", { audience: "custom", allow: String(sami._id) })).status).toBe(200);
+    const [pub, priv] = await Story.find().sort({ createdAt: 1 }).lean();
+    const age = (id: unknown, who: unknown) => Story.collection.updateOne({ _id: id as never }, { $set: { "views.$[v].at": new Date(Date.now() - 120_000), "opened.$[v].at": new Date(Date.now() - 120_000) } }, { arrayFilters: [{ "v.userId": who }] });
+
+    // Egasi — o'zinikini har doim ochadi, ko'rganlarga yozilmaydi
+    const own = await getStoriesAction();
+    expect(own.success && own.data.users[0].items[0].src).toBe("https://r2.example/x.webp");
+    expect(await openInstantAction(String(pub._id))).toMatchObject({ success: true });
+
+    actAs(sessionFor(vali));
+    expect(await openInstantAction(String(pub._id))).toEqual({ success: true, data: { src: "https://r2.example/x.webp" } });
+    expect(await openInstantAction(String(pub._id))).toMatchObject({ success: true }); // sahifa qayta yuklansa — 1 daqiqa ichida
+    expect((await Story.findById(pub._id).lean())!.views).toHaveLength(1);
+    const vf = await getStoriesAction();
+    expect(vf.success && vf.data.users).toEqual([]); // ochilgan instant tasmadan darhol yo'qoladi
+    await age(pub._id, vali._id);
+    expect(await openInstantAction(String(pub._id))).toMatchObject({ success: false, error: expect.stringContaining("bir marta") });
+    expect((await GET(new NextRequest(`http://localhost/api/stories?s=${pub._id}`))).status).toBe(404);
+    expect(await openInstantAction(String(priv._id))).toMatchObject({ success: false }); // unga emas
+
+    // Ustoz ham bir marta: unga tegishlisi — «Ko'rganlar»ga, nazorat uchun ochgani — faqat «ochilgan»
+    actAs(sessionFor(mentor));
+    const watch = await getStoriesAction({ watch: true });
+    expect(watch.success && watch.data.users[0].items.map((i) => i.src)).toEqual(["", ""]);
+    expect(await openInstantAction(String(pub._id))).toMatchObject({ success: true });
+    expect(await openInstantAction(String(priv._id))).toMatchObject({ success: true });
+    const [p2, v2] = [(await Story.findById(pub._id).lean())!, (await Story.findById(priv._id).lean())!];
+    expect(p2.views.map((v) => String(v.userId))).toEqual([String(vali._id), String(mentor._id)]);
+    expect([v2.views.length, v2.opened?.map((v) => String(v.userId))]).toEqual([0, [String(mentor._id)]]);
+    const after = await getStoriesAction({ watch: true });
+    expect(after.success && after.data.users).toEqual([]);
+    await age(pub._id, mentor._id);
+    await age(priv._id, mentor._id);
+    expect(await openInstantAction(String(pub._id))).toMatchObject({ success: false });
+    expect(await openInstantAction(String(priv._id))).toMatchObject({ success: false });
+    expect((await GET(new NextRequest(`http://localhost/api/stories?s=${pub._id}`))).status).toBe(404);
   });
 
   it("faqat Premium joylaydi; instant bir marta; egasi/ustoz ko'rganlarni ko'radi va o'chiradi", async () => {
