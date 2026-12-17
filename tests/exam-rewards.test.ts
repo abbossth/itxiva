@@ -15,7 +15,7 @@ const { Group } = await import("@/lib/db/models/group.model");
 const { Exam } = await import("@/lib/db/models/exam.model");
 const { CoinLedger } = await import("@/lib/db/models/coin-ledger.model");
 const exams = await import("@/actions/exam.actions");
-const { examRewardFor, settleExamRewards } = await import("@/lib/exam-rewards");
+const { examRewardFor, settleExamRewards, settleRecentExamRewards } = await import("@/lib/exam-rewards");
 
 beforeAll(startDb);
 afterAll(stopDb);
@@ -89,5 +89,17 @@ describe("imtihon mukofoti", () => {
     expect(await settleExamRewards(examId)).toBe(100);
     expect(await balance(a._id)).toBe(200);
     expect(await settleExamRewards(examId)).toBe(0);
+  });
+
+  it("ilgari topshirganlar (natijalar ochiq) — keyin ham oladi: bugungilar, bir marta", async () => {
+    const { a, b, examId, submit } = await seed();
+    await submit(a, 10);
+    await submit(b, 6);
+    // Natijalar shu orada boshqa yo'l bilan (mukofotsiz) ochilgan
+    await Exam.updateOne({ _id: examId }, { $set: { isResultsPublished: true } });
+    expect(await CoinLedger.countDocuments()).toBe(0);
+    expect(await settleRecentExamRewards(new Date(Date.now() - 3_600_000))).toBe(300);
+    expect([await balance(a._id), await balance(b._id)]).toEqual([200, 100]);
+    expect(await settleRecentExamRewards(new Date(Date.now() - 3_600_000))).toBe(0);
   });
 });

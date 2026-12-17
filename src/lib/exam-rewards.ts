@@ -69,9 +69,8 @@ export async function settleExamRewardsSafe(examId: string | mongoose.Types.Obje
   await settleExamRewards(examId).catch((error) => console.error("Exam reward error:", error));
 }
 
-/** Kunlik cron: natijalari ochiq, yaqinda o'zgargan imtihonlar */
-export async function settleRecentExamRewards(now = new Date()): Promise<number> {
-  const since = new Date(now.getTime() - 14 * 86_400_000);
+/** Natijalari ochiq, `since` dan keyin o'zgargan yoki baholangan imtihonlar (cron — 2 kun, server ishga tushganda — bugun) */
+export async function settleRecentExamRewards(since: Date = new Date(Date.now() - 2 * 86_400_000)): Promise<number> {
   const exams = await Exam.find({ isResultsPublished: true, updatedAt: { $gte: since } }).select("_id").lean();
   const graded = await ExamSubmission.distinct("examId", { status: "graded", updatedAt: { $gte: since } });
   const ids = new Set([...exams.map((e) => String(e._id)), ...graded.map(String)]);

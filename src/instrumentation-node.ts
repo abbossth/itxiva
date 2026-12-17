@@ -52,6 +52,16 @@ if (enabled && !(globalThis as { __itxivaMaintenance?: boolean }).__itxivaMainte
     } catch (error) {
       console.error("One-time coin recovery error:", error);
     }
+    // Imtihon mukofoti (o'tgan — 100, 90+ — 200 coin): deploydan oldin topshirganlar ham oladi (bir marta, takror berilmaydi)
+    try {
+      const { settleRecentExamRewards } = await import("@/lib/exam-rewards");
+      const { dateFromKey } = await import("@/lib/schedule");
+      const { dayKey } = await import("@/lib/gamification/periods");
+      const n = await settleRecentExamRewards(dateFromKey(dayKey()));
+      if (n > 0) console.log(`Exam rewards settled on start: ${n} coin`);
+    } catch (error) {
+      console.error("Exam rewards on start error:", error);
+    }
   }, 20_000);
   t.unref?.();
 }
