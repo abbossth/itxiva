@@ -33,6 +33,7 @@ import { after } from "next/server";
 import { notifyFinishedExams } from "@/lib/notifications/scheduled";
 import { MAX_EXAM_VIOLATIONS, shiftedStartForUnlock } from "@/lib/exam-proctoring";
 import { compareUz } from "@/lib/sort-uz";
+import { settleExamRewardsSafe } from "@/lib/exam-rewards";
 
 export type ActionState<T = unknown> = {
   success: boolean;
@@ -144,6 +145,7 @@ async function finalizeExpiredAttempts(filter: Record<string, unknown>): Promise
     finalizeSubmission(submission, exam, savedAnswers, new Date(deadline));
     await submission.save();
     scheduleAiGrading(submission, exam);
+    if (submission.status === "graded") await settleExamRewardsSafe(exam._id);
   }
 }
 
@@ -638,6 +640,8 @@ export async function submitExamAction(
       return { success: false, error: "Imtihon allaqachon yakunlangan" };
     }
     const aiPending = scheduleAiGrading(submission, exam);
+    // Natijalar ochiq bo'lsa — o'tganlik mukofoti (100 / 90+ ball — 200 coin)
+    if (finalStatus === "graded") after(() => settleExamRewardsSafe(exam._id));
 
     // Hamma topshirib bo'lgan bo'lsa, mentorga statistika darhol ketadi (aks holda — vaqt tugagach, kunlik tekshiruvda)
     after(() => notifyFinishedExams(exam._id.toString()).catch((error) => console.error("Exam notify error:", error)));
@@ -1090,6 +1094,7 @@ export async function updateExamAction(
       action: "UPDATE_EXAM",
       details: { title: exam.title },
     });
+    if (exam.isResultsPublished) await settleExamRewardsSafe(exam._id);
 
     revalidatePath("/mentor/exams");
     revalidatePath(`/mentor/exams/${examId}`);
@@ -1185,6 +1190,8 @@ export async function togglePublishResultsAction(examId: string): Promise<Action
 
     exam.isResultsPublished = !exam.isResultsPublished;
     await exam.save();
+    // Natijalar ochilganda — o'tganlarga mukofot
+    if (exam.isResultsPublished) await settleExamRewardsSafe(exam._id);
 
     revalidatePath("/mentor/exams");
     revalidatePath(`/mentor/exams/${examId}`);
@@ -1477,6 +1484,7 @@ export async function gradeExamSubmissionAction(data: unknown): Promise<ActionSt
     submission.isPassed = isPassingScore(totalScore, maxScore, exam.passingScore);
 
     await submission.save();
+    await settleExamRewardsSafe(submission.examId);
 
     await AuditLog.create({
       actorId: user.userId,

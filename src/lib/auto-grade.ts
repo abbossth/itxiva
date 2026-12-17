@@ -1,3 +1,4 @@
+import { settleExamRewardsSafe } from "@/lib/exam-rewards";
 import mongoose from "mongoose";
 import { Quiz } from "@/lib/db/models/quiz.model";
 import { QuizSubmission } from "@/lib/db/models/quiz-submission.model";
@@ -134,6 +135,8 @@ export async function aiGradeExamSubmission(submissionId: Id): Promise<boolean> 
       },
     }
   );
+  // To'liq baholandi — natijalar ochiq bo'lsa, o'tganlik mukofoti
+  if (!remaining) await settleExamRewardsSafe(exam._id);
   return !remaining;
 }
 

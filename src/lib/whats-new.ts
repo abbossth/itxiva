@@ -29,6 +29,38 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "exam-pass-reward-2026-12-17",
+    date: "2026-12-17",
+    audience: "student",
+    badge: "Imtihonlar",
+    title: "Imtihondan o'ting — +100 coin, 90+ ball — +200 coin 🏆",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🏆",
+        title: "Imtihon mukofoti",
+        text: "Imtihondan o'tsangiz (60 ball va undan yuqori) +100 coin olasiz, 90 va undan yuqori ball olsangiz — +200 coin. Coin natijalar e'lon qilinganda beriladi. Ustoz qayta baholab balingiz 90 dan oshsa, qolgan 100 coin ham qo'shiladi.",
+      },
+    ],
+    cta: { label: "Imtihonlarga o'tish", href: "/exams" },
+  },
+  {
+    id: "mentor-exam-pass-reward-2026-12-17",
+    date: "2026-12-17",
+    audience: "mentor",
+    badge: "Imtihonlar",
+    title: "Imtihon mukofoti: o'tganga +100, 90+ ballga +200 coin",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🏆",
+        title: "Avtomatik mukofot",
+        text: "Imtihondan o'tgan o'quvchi (o'tish bali va undan yuqori) +100 coin, 90% va undan yuqori ball olgan — +200 coin oladi. Coin natijalarni e'lon qilganingizda beriladi (oldin emas). Natijalar ochiq bo'lsa — topshirish va baholash bilan darhol. Qayta baholashda ball oshsa — farqi qo'shiladi, kamaysa — berilgani qaytarib olinmaydi. Bir nechta urinishda eng yaxshi natija hisoblanadi.",
+      },
+    ],
+    cta: { label: "Imtihonlar", href: "/mentor/exams" },
+  },
+  {
     id: "chat-open-unread-2026-12-17",
     date: "2026-12-17",
     audience: "student",
@@ -39,7 +71,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "💬",
         title: "«Yangi xabarlar» joyida ochiladi",
-        text: "Suhbatni ochganingizda chat birinchi o'qilmagan xabardan («Yangi xabarlar» chizig'idan) boshlanadi. Rasm, stiker yoki video keyin yuklanganda ham ko'rinish o'qilgan xabarlarga siljib ketmaydi. Yangi xabar bo'lmasa, eng oxirgi xabar ko'rinadi.",
+        text: "Suhbatni ochganingizda (to'liq sahifada ham, yig'iladigan chat oynasida ham) chat birinchi o'qilmagan xabardan («Yangi xabarlar» chizig'idan) boshlanadi. Rasm, stiker yoki video keyin yuklanganda ham ko'rinish o'qilgan xabarlarga siljib ketmaydi. Yangi xabar bo'lmasa, eng oxirgi xabar ko'rinadi.",
       },
     ],
     cta: { label: "Chatga o'tish", href: "/chat" },

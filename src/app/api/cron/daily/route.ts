@@ -6,6 +6,7 @@ import { retryFailedAiWork } from "@/lib/ai/retry";
 import { applyMissedHomeworkPenalties, applyMonthlyHomeworkPenalties } from "@/lib/homework-penalties";
 import { awardQuizPlaces } from "@/lib/quiz-places";
 import { recoverLostCoins } from "@/lib/coin-recovery";
+import { settleRecentExamRewards } from "@/lib/exam-rewards";
 import { rollForwardLessons } from "@/lib/lesson-plan";
 import { deleteObjectsOlderThan } from "@/lib/storage/r2";
 import { CHAT_MESSAGE_TTL_DAYS, ensureChatTtl } from "@/lib/db/models/chat.model";
@@ -52,6 +53,11 @@ export async function GET(req: NextRequest) {
       console.error("Coin recovery cron error:", error);
       return null;
     });
+    // Imtihon mukofoti (o'tgan — 100, 90+ — 200 coin): biror sabab bilan berilmay qolganlari
+    const examRewards = await settleRecentExamRewards().catch((error) => {
+      console.error("Exam rewards cron error:", error);
+      return null;
+    });
     // Orqada qolgan darslar (sanasi o'tgan, lekin hali o'tilmagan) jadval bo'yicha oldinga suriladi
     const lessonDates = await rollForwardLessons().catch((error) => {
       console.error("Lesson roll-forward error:", error);
@@ -66,7 +72,7 @@ export async function GET(req: NextRequest) {
         console.error("Chat media cleanup error:", error);
         return null;
       });
-    return NextResponse.json({ ok: true, homework, examsNotified: exams, gamification, aiRetry, homeworkPenalties, monthlyHomework, quizPlaces, coinRecovery, lessonDates, chatVoiceDeleted });
+    return NextResponse.json({ ok: true, homework, examsNotified: exams, gamification, aiRetry, homeworkPenalties, monthlyHomework, quizPlaces, coinRecovery, examRewards, lessonDates, chatVoiceDeleted });
   } catch (error) {
     console.error("Daily cron error:", error);
     return NextResponse.json({ ok: false }, { status: 500 });

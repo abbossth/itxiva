@@ -117,10 +117,19 @@ export function ChatApp({
   }, [loadRooms]);
 
   // Tashqaridan (bildirishnoma bosilganda) suhbat tanlanishi mumkin
+  // O'qilmaganlar soni yangidan olinadi (ro'yxat 10 soniyagacha eskirgan bo'lishi mumkin) — suhbat birinchi o'qilmagan xabardan ochilsin
   useEffect(() => {
     if (!initialRoom) return;
-    const t = setTimeout(() => setActive(initialRoom), 0);
-    return () => clearTimeout(t);
+    let alive = true;
+    void getJson<RoomsRes>("/api/chat/rooms").then((d) => {
+      if (!alive) return;
+      const r = d?.rooms.find((x) => x.id === initialRoom);
+      if (r) setOpened({ id: r.id, unread: r.unread });
+      setActive(initialRoom);
+    });
+    return () => {
+      alive = false;
+    };
   }, [initialRoom]);
 
   // To'liq sahifada — manzil satrida (havola ulashish uchun); panelda — ota komponentga
