@@ -27,7 +27,7 @@ async function seed(questions = 6) {
   const group = await Group.create({ name: "9-A", grade: 9 });
   const mk = (login: string) => User.create({ login, fullName: login.toUpperCase(), role: "student", passwordHash: "x", groupId: group._id });
   const [ali, vali] = await Promise.all([mk("ali"), mk("vali")]);
-  const lesson = await Lesson.create({ groupId: group._id, quarter: 2, order: 1, title: "Dars", isPublished: true, date: NOW });
+  const lesson = await Lesson.create({ groupId: group._id, quarter: 1, order: 1, title: "Dars", isPublished: true, date: NOW });
   await Quiz.create({
     lessonId: lesson._id,
     title: "Test",

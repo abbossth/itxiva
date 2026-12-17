@@ -40,8 +40,9 @@ export function LessonPlanManager({ status }: { status: PlanStatus }) {
 
   // Sukutda: yo'q darslar — qo'shish, chala darslar — to'ldirish
   const [selected, setSelected] = useState<Set<string>>(() => new Set(rows.filter((r) => stateOf(r) !== "complete").map((r) => r.key)));
-  const [publish, setPublish] = useState(true);
-  const [openQuiz, setOpenQuiz] = useState(true);
+  const future = status.future;
+  const [publish, setPublish] = useState(!future);
+  const [openQuiz, setOpenQuiz] = useState(!future);
   const [openHomework, setOpenHomework] = useState(false);
   const [preview, setPreview] = useState<PlanRow | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -74,6 +75,7 @@ export function LessonPlanManager({ status }: { status: PlanStatus }) {
     startTransition(async () => {
       const res = await applyLessonPlanAction({
         groupId: status.groupId,
+        quarter: status.quarter,
         add: toAdd.map((r) => r.key),
         fill: toFill.map((r) => ({ key: r.key, lessonId: r.match!.lessonId })),
         publish,
@@ -99,7 +101,7 @@ export function LessonPlanManager({ status }: { status: PlanStatus }) {
             <p className="text-xs font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400">{status.groupName}</p>
             <h2 className="text-lg font-black text-slate-900 dark:text-slate-100 truncate">{status.courseTitle}</h2>
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Qo&apos;llanma bo&apos;yicha 1-chorakda {rows.length} ta mashg&apos;ulot
+              Qo&apos;llanma bo&apos;yicha {status.quarter}-chorakda {rows.length} ta mashg&apos;ulot
               {status.otherLessons > 0 && ` · rejaga mos kelmagan ${status.otherLessons} ta darsingiz ham bor (ularga tegilmaydi)`}
             </p>
           </div>
@@ -109,15 +111,23 @@ export function LessonPlanManager({ status }: { status: PlanStatus }) {
           <Stat value={counts.partial} label="Chala" tone="amber" />
           <Stat value={counts.missing} label="Yo'q" tone="rose" />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-1 rounded-2xl bg-slate-50 dark:bg-slate-800/40 px-3 py-2">
-          <Toggle checked={publish} onChange={setPublish} label="Darsni o'quvchilarga ko'rsatish" />
-          <Toggle checked={openQuiz} onChange={setOpenQuiz} label="Testni ochish" />
-          <Toggle checked={openHomework} onChange={setOpenHomework} label="Uyga vazifani ochish" />
-        </div>
+        {future ? (
+          <p className="rounded-2xl bg-indigo-50 dark:bg-indigo-500/10 px-3 py-2 text-sm text-indigo-900 dark:text-indigo-200 leading-relaxed">
+            Hozir faol chorak — {status.activeQuarter}-chorak. {status.quarter}-chorak darslari <b>qoralama</b> bo&apos;lib tayyorlanadi: test va
+            uyga vazifa yopiq, o&apos;quvchilar ko&apos;rmaydi, jonli o&apos;yin va imtihonlarga tushmaydi. Sozlamalarda chorak {status.quarter}-chorakka
+            o&apos;tkazilgach, har dars o&apos;z kunida avtomatik ochiladi.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-1 rounded-2xl bg-slate-50 dark:bg-slate-800/40 px-3 py-2">
+            <Toggle checked={publish} onChange={setPublish} label="Darsni o'quvchilarga ko'rsatish" />
+            <Toggle checked={openQuiz} onChange={setOpenQuiz} label="Testni ochish" />
+            <Toggle checked={openHomework} onChange={setOpenHomework} label="Uyga vazifani ochish" />
+          </div>
+        )}
         <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
           Mavjud darsdagi narsalar o&apos;zgartirilmaydi — faqat bo&apos;sh qismlari (konspekt, vazifa, test) to&apos;ldiriladi. Yangi darslar reja
-          tartibida mavjudlari orasiga joylanadi. Vazifalar muddatsiz qo&apos;shiladi, shuning uchun jarima tushmaydi. Testlar &laquo;Testlar&raquo;
-          bo&apos;limi savollaridan tuziladi.
+          tartibida mavjudlari orasiga joylanadi. Vazifalar muddatsiz qo&apos;shiladi, shuning uchun jarima tushmaydi.{" "}
+          {status.quarter === 1 ? "Testlar «Testlar» bo'limi savollaridan tuziladi." : "Testlar har darsning o'z mavzusi bo'yicha tayyorlangan."}
         </p>
       </section>
 
@@ -219,11 +229,18 @@ export function LessonPlanManager({ status }: { status: PlanStatus }) {
               {toAdd.length > 0 && toFill.length > 0 && ", "}
               {toFill.length > 0 && `${toFill.length} ta darsning bo'sh qismlari to'ldiriladi`}.
             </p>
-            <ul className="list-disc pl-5 text-slate-600 dark:text-slate-400">
-              <li>{publish ? "Yangi darslar o'quvchilarga darhol ko'rinadi" : "Yangi darslar qoralama bo'lib turadi"}</li>
-              <li>{openQuiz ? "Testlar ochiq bo'ladi" : "Testlar yopiq bo'ladi"}</li>
-              <li>{openHomework ? "Uyga vazifalar ochiq (muddatsiz)" : "Uyga vazifalar yozilgan, lekin yopiq"}</li>
-            </ul>
+            {future ? (
+              <ul className="list-disc pl-5 text-slate-600 dark:text-slate-400">
+                <li>Darslar qoralama, test va vazifalar yopiq bo&apos;ladi</li>
+                <li>{status.quarter}-chorak faol bo&apos;lgach, har dars o&apos;z kunida o&apos;zi ochiladi</li>
+              </ul>
+            ) : (
+              <ul className="list-disc pl-5 text-slate-600 dark:text-slate-400">
+                <li>{publish ? "Yangi darslar o'quvchilarga darhol ko'rinadi" : "Yangi darslar qoralama bo'lib turadi"}</li>
+                <li>{openQuiz ? "Testlar ochiq bo'ladi" : "Testlar yopiq bo'ladi"}</li>
+                <li>{openHomework ? "Uyga vazifalar ochiq (muddatsiz)" : "Uyga vazifalar yozilgan, lekin yopiq"}</li>
+              </ul>
+            )}
             <p className="text-slate-500">O&apos;quvchilarga har bir dars uchun alohida bildirishnoma yuborilmaydi.</p>
           </div>
         }
@@ -250,8 +267,10 @@ function PlanPreview({ row }: { row: PlanRow }) {
       )}
       <PreviewBlock icon={FileQuestion} title="Test">
         <p className="text-sm text-slate-700 dark:text-slate-300">
-          {row.quizCount} ta savol &laquo;Testlar&raquo; bo&apos;limi bankidan (har darsda boshqa savollar). Qo&apos;shilgandan keyin dars sahifasida
-          tahrirlash mumkin.
+          {row.ownQuiz
+            ? `${row.quizCount} ta savol — shu dars mavzusi bo'yicha.`
+            : `${row.quizCount} ta savol «Testlar» bo'limi bankidan (har darsda boshqa savollar).`}{" "}
+          Qo&apos;shilgandan keyin dars sahifasida tahrirlash mumkin.
         </p>
       </PreviewBlock>
       {row.links.length > 0 && (

@@ -14,6 +14,7 @@ const { Lesson } = await import("@/lib/db/models/lesson.model");
 const { Quiz } = await import("@/lib/db/models/quiz.model");
 const { User } = await import("@/lib/db/models/user.model");
 const { Announcement } = await import("@/lib/db/models/announcement.model");
+const { AppSettings } = await import("@/lib/db/models/app-settings.model");
 
 beforeAll(startDb);
 afterAll(stopDb);
@@ -21,6 +22,7 @@ beforeEach(clearDb);
 
 describe("imtihonga tayyorgarlik", () => {
   it("vazifa qo'shiladi/ochiladi, muddat 28-dekabr, testlar ochiladi, e'lon chiqadi; qoralama va nofaol guruhga tegmaydi", async () => {
+    await AppSettings.create({ key: "global", quarter: 2 }); // faol chorak — 2 (3-chorak darslari olinmaydi)
     const g = await Group.create({ name: "XSH-25I0801", grade: 8 });
     const old = await Group.create({ name: "XSH-24I0801", grade: 8, isActive: false });
     const mentor = await User.create({ login: "ustoz", fullName: "Ustoz", role: "mentor", passwordHash: "x" });

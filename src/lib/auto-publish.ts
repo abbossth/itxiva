@@ -5,6 +5,7 @@ import { Quiz } from "@/lib/db/models/quiz.model";
 import { notifyGroup } from "@/lib/notifications/notify";
 import { addDaysToKey, dateFromKey, homeworkDueAfter, isValidSchedule, toDateKey } from "@/lib/schedule";
 import { formatDateTimeUz } from "@/lib/utils";
+import { getAppSettings } from "@/lib/settings";
 
 // Kun darsini avtomatik nashr qilish: dars kuni, guruh jadvalidagi dars boshlanishida dars o'quvchilarga ochiladi —
 // uyga vazifasi (yozilgan bo'lsa) va testi bilan. Har bir dars bir marta (`autoPublishedAt`): mentor keyin uni
@@ -16,9 +17,12 @@ const FALLBACK_TIME = "08:00";
 export async function autoPublishTodayLessons(now: Date = new Date()): Promise<{ published: number }> {
   await connectToDatabase();
   const todayKey = toDateKey(now);
+  // Faol chorakdan keyingi chorak darslari (oldindan tayyorlangan) ochilmaydi — chorak sozlamalarda almashtirilgach ochiladi
+  const { quarter } = await getAppSettings();
   const lessons = await Lesson.find({
     isPublished: false,
     autoPublishedAt: null,
+    quarter: { $lte: quarter },
     date: { $gte: dateFromKey(todayKey), $lt: dateFromKey(addDaysToKey(todayKey, 1)) },
   })
     .select("groupId title homework")

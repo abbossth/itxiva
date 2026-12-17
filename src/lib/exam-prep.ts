@@ -1,3 +1,4 @@
+import { getAppSettings } from "@/lib/settings";
 import mongoose from "mongoose";
 import { connectToDatabase } from "@/lib/db/connect";
 import { Group } from "@/lib/db/models/group.model";
@@ -57,7 +58,9 @@ type LessonRow = {
 export async function applyExamPrep(actorId: string, opts: { dryRun?: boolean; announce?: boolean } = {}): Promise<ExamPrepResult> {
   await connectToDatabase();
   const groups = await Group.find({ isActive: true }).select("grade").lean();
-  const lessons = (await Lesson.find({ groupId: { $in: groups.map((g) => g._id) }, isPublished: true })
+  // Imtihon faol chorak bo'yicha: keyingi chorak darslari (oldindan ochilgan bo'lsa ham) olinmaydi
+  const { quarter } = await getAppSettings();
+  const lessons = (await Lesson.find({ groupId: { $in: groups.map((g) => g._id) }, isPublished: true, quarter: { $lte: quarter } })
     .select("groupId title topic planKey quarter homework")
     .lean()) as unknown as LessonRow[];
 

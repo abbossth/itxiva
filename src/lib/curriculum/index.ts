@@ -6,18 +6,38 @@ import type { BankQuestion, PracticeCourseId } from "@/lib/practice/types";
 import { CS8_PLAN } from "./cs8";
 import { PY9_PLAN } from "./py9";
 import { UX10_PLAN } from "./ux10";
+import { CS8_Q2_PLAN } from "./cs8-q2";
+import { PY9_Q2_PLAN } from "./py9-q2";
+import { UX10_Q2_PLAN } from "./ux10-q2";
 import type { CoursePlan, PlanLesson } from "./types";
 
-// 1-chorak dars rejasi (faqat serverda: savollar banki node:crypto ishlatadi).
+// Choraklar bo'yicha dars rejalari (faqat serverda: savollar banki node:crypto ishlatadi).
 
-const PLANS: Record<PracticeCourseId, CoursePlan> = { cs8: CS8_PLAN, py9: PY9_PLAN, ux10: UX10_PLAN };
+const PLANS: Record<PracticeCourseId, CoursePlan[]> = {
+  cs8: [CS8_PLAN, CS8_Q2_PLAN],
+  py9: [PY9_PLAN, PY9_Q2_PLAN],
+  ux10: [UX10_PLAN, UX10_Q2_PLAN],
+};
 
+/** Rejasi tayyor choraklar */
+export const PLAN_QUARTERS = [1, 2] as const;
+
+/** 1-chorak rejasi */
 export function planFor(course: PracticeCourseId): CoursePlan {
-  return PLANS[course];
+  return PLANS[course][0];
+}
+
+/** Chorak rejasi (yo'q bo'lsa — null) */
+export function planForQuarter(course: PracticeCourseId, quarter: number): CoursePlan | null {
+  return PLANS[course].find((p) => p.quarter === quarter) ?? null;
 }
 
 export function findPlanLesson(course: PracticeCourseId, key: string): PlanLesson | null {
-  return PLANS[course].lessons.find((l) => l.key === key) ?? null;
+  for (const plan of PLANS[course]) {
+    const hit = plan.lessons.find((l) => l.key === key);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 function seedOf(text: string): number {
@@ -29,9 +49,20 @@ function seedOf(text: string): number {
  * bo'linadi (har darsda boshqa savollar). Natija har safar bir xil — qayta yaratilganda ham.
  */
 export function quizQuestionsFor(course: PracticeCourseId, key: string): Omit<IQuizQuestion, "_id">[] {
-  const plan = PLANS[course];
-  const lesson = plan.lessons.find((l) => l.key === key);
+  const lesson = findPlanLesson(course, key);
   if (!lesson) return [];
+  // Darsning o'z savollari (2-chorakdan)
+  if (lesson.questions?.length) {
+    return lesson.questions.map(([prompt, correct, ...wrong]) => ({
+      type: "single_choice" as const,
+      prompt,
+      options: shuffled([correct, ...wrong], seededRandom(seedOf(`${key}:${prompt}`))),
+      correctAnswers: [correct],
+      points: 1,
+      grading: "auto" as const,
+    }));
+  }
+  const plan = planForQuarter(course, lesson.quarter)!;
   const groupKey = lesson.practice.join("+");
   const siblings = plan.lessons.filter((l) => l.practice.join("+") === groupKey);
   const index = siblings.findIndex((l) => l.key === key);

@@ -20,23 +20,25 @@ export function homeworkText(d: Pick<LessonDraft, "homework" | "submit">): strin
   return lines.join("\n");
 }
 
-export function buildPlan(course: PracticeCourseId, title: string, topics: TopicDraft[]): CoursePlan {
+export function buildPlan(course: PracticeCourseId, title: string, topics: TopicDraft[], quarter = 1): CoursePlan {
   const lessons: PlanLesson[] = [];
   for (const t of topics) {
     t.lessons.forEach((d) => {
       const n = lessons.length + 1;
       lessons.push({
-        key: `${course}-q1-${String(n).padStart(2, "0")}`,
+        key: `${course}-q${quarter}-${String(n).padStart(2, "0")}`,
+        quarter,
         chapter: t.chapter,
         topic: t.topic,
         title: d.title,
         practice: d.practice ?? t.practice,
-        quizSize: d.quizSize ?? DEFAULT_QUIZ_SIZE,
+        quizSize: d.quiz?.length ?? d.quizSize ?? DEFAULT_QUIZ_SIZE,
         konspekt: konspektText(d),
         homework: homeworkText(d),
         links: d.links ?? [],
+        ...(d.quiz?.length ? { questions: d.quiz } : {}),
       });
     });
   }
-  return { course, title, lessons };
+  return { course, quarter, title, lessons };
 }

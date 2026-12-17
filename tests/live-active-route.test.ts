@@ -33,7 +33,7 @@ async function seed() {
   const other = await Group.create({ name: "9-B", grade: 9 });
   const ali = await User.create({ login: "ali", fullName: "Ali", role: "student", passwordHash: "x", groupId: group._id });
   const begona = await User.create({ login: "begona", fullName: "Begona", role: "student", passwordHash: "x", groupId: other._id });
-  const lesson = await Lesson.create({ groupId: group._id, quarter: 2, order: 1, title: "Dars", isPublished: true, date: new Date() });
+  const lesson = await Lesson.create({ groupId: group._id, quarter: 1, order: 1, title: "Dars", isPublished: true, date: new Date() });
   await Quiz.create({
     lessonId: lesson._id,
     title: "Test",

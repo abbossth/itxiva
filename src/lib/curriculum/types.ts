@@ -9,9 +9,14 @@ export interface PlanLink {
   url: string;
 }
 
+/** Darsning o'z test savoli: [savol, to'g'ri javob, ...noto'g'ri javoblar] */
+export type QuizItem = readonly [prompt: string, correct: string, ...wrong: string[]];
+
 export interface PlanLesson {
   /** Barqaror kalit ("cs8-q1-07"): qo'shilgan dars `Lesson.planKey` da saqlanadi — qayta qo'shilmaydi */
   key: string;
+  /** Chorak (1–4) */
+  quarter: number;
   /** Bob nomi (ro'yxatda guruhlash uchun) */
   chapter: string;
   /** Qo'llanmadagi mavzu nomi (darsning "mavzu" maydoni) */
@@ -27,10 +32,13 @@ export interface PlanLesson {
   /** Uyga vazifa matni; bo'sh — vazifasiz dars (nazorat ishi) */
   homework: string;
   links: PlanLink[];
+  /** Darsning o'z test savollari (2-chorakdan): «Testlar» bankiga qo'shilmaydi — mashq bo'limi faol chorakniki bo'lib qoladi */
+  questions?: readonly QuizItem[];
 }
 
 export interface CoursePlan {
   course: PracticeCourseId;
+  quarter: number;
   title: string;
   lessons: PlanLesson[];
 }
@@ -55,6 +63,8 @@ export interface LessonDraft {
   quizSize?: number;
   /** Shu dars uchun test mavzulari (sukutda — mavzuniki) */
   practice?: string[];
+  /** Darsning o'z test savollari (bank o'rniga) */
+  quiz?: readonly QuizItem[];
 }
 
 export interface TopicDraft {

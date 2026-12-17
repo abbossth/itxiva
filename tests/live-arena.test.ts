@@ -34,7 +34,7 @@ async function seed(arena = true) {
   const ali = await mk("ali");
   const vali = await mk("vali");
   const begona = await mk("begona", other._id);
-  const lesson = await Lesson.create({ groupId: group._id, quarter: 2, order: 1, title: "Dars", isPublished: true, date: NOW });
+  const lesson = await Lesson.create({ groupId: group._id, quarter: 1, order: 1, title: "Dars", isPublished: true, date: NOW });
   await Quiz.create({
     lessonId: lesson._id,
     title: "Test",
@@ -150,7 +150,7 @@ describe("jamoaviy arena", () => {
     const group = await Group.create({ name: "9-A", grade: 9 });
     const mk = (login: string) => User.create({ login, fullName: login.toUpperCase(), role: "student", passwordHash: "x", groupId: group._id });
     const studs = [await mk("ali"), await mk("vali"), await mk("olim"), await mk("soli")];
-    const lesson = await Lesson.create({ groupId: group._id, quarter: 2, order: 1, title: "Dars", isPublished: true, date: NOW });
+    const lesson = await Lesson.create({ groupId: group._id, quarter: 1, order: 1, title: "Dars", isPublished: true, date: NOW });
     await Quiz.create({ lessonId: lesson._id, title: "T", isPublished: true, questions: [{ type: "single_choice" as const, prompt: "?", options: ["ok", "x"], correctAnswers: ["ok"], points: 1, timeLimit: 10 }] });
     as(mentor);
     const res = await live.createLiveGameAction({ groupId: group._id.toString(), mode: "team", source: "all", count: 5, teams: 2, minigames: false, arena: true, teamArena: true });
@@ -222,7 +222,7 @@ describe("jamoaviy arena", () => {
     const group = await Group.create({ name: "9-A", grade: 9 });
     const mk = (login: string) => User.create({ login, fullName: login.toUpperCase(), role: "student", passwordHash: "x", groupId: group._id });
     const studs = [await mk("ali"), await mk("vali"), await mk("olim"), await mk("soli")];
-    const lesson = await Lesson.create({ groupId: group._id, quarter: 2, order: 1, title: "Dars", isPublished: true, date: NOW });
+    const lesson = await Lesson.create({ groupId: group._id, quarter: 1, order: 1, title: "Dars", isPublished: true, date: NOW });
     await Quiz.create({ lessonId: lesson._id, title: "T", isPublished: true, questions: [{ type: "single_choice" as const, prompt: "?", options: ["ok", "x"], correctAnswers: ["ok"], points: 1, timeLimit: 10 }] });
     as(mentor);
     const res = await live.createLiveGameAction({ groupId: group._id.toString(), mode, source: "all", count: 5, teams: 2, minigames: false, arena: true, teamArena: true });
@@ -252,7 +252,7 @@ describe("jamoaviy arena", () => {
     const group = await Group.create({ name: "9-A", grade: 9 });
     const mk = (login: string) => User.create({ login, fullName: login.toUpperCase(), role: "student", passwordHash: "x", groupId: group._id });
     const studs = [await mk("ali"), await mk("vali"), await mk("olim"), await mk("soli"), await mk("lola"), await mk("nodir")];
-    const lesson = await Lesson.create({ groupId: group._id, quarter: 2, order: 1, title: "Dars", isPublished: true, date: NOW });
+    const lesson = await Lesson.create({ groupId: group._id, quarter: 1, order: 1, title: "Dars", isPublished: true, date: NOW });
     await Quiz.create({ lessonId: lesson._id, title: "T", isPublished: true, questions: [{ type: "single_choice" as const, prompt: "?", options: ["ok", "x"], correctAnswers: ["ok"], points: 1, timeLimit: 10 }] });
     as(mentor);
     const res = await live.createLiveGameAction({ groupId: group._id.toString(), mode: "arena", source: "all", count: 5, teams: 3, arena: true, teamArena: true });
@@ -285,7 +285,7 @@ describe("jamoaviy arena", () => {
     const mentor = await User.create({ login: "ustoz", fullName: "Ustoz", role: "mentor", passwordHash: "x" });
     const group = await Group.create({ name: "9-A", grade: 9 });
     as(mentor);
-    const lesson = await Lesson.create({ groupId: group._id, quarter: 2, order: 1, title: "Dars", isPublished: true, date: NOW });
+    const lesson = await Lesson.create({ groupId: group._id, quarter: 1, order: 1, title: "Dars", isPublished: true, date: NOW });
     await Quiz.create({ lessonId: lesson._id, title: "T", isPublished: true, questions: [{ type: "single_choice" as const, prompt: "?", options: ["ok", "x"], correctAnswers: ["ok"], points: 1, timeLimit: 10 }] });
     const res = await live.createLiveGameAction({ groupId: group._id.toString(), mode: "team", source: "all", count: 5, minigames: false, arena: true, teamArena: false });
     if (!res.success) throw new Error(res.error);

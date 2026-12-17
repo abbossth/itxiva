@@ -6,13 +6,17 @@ import { Quiz } from "@/lib/db/models/quiz.model";
 import { AuditLog } from "@/lib/db/models/audit-log.model";
 import { DEFAULT_HOMEWORK_COINS } from "@/lib/homework-status";
 import { courseForGrade } from "@/lib/practice/courses";
-import { currentAcademicYear, isAcademicYear } from "@/lib/settings";
+import { currentAcademicYear, getAppSettings, isAcademicYear } from "@/lib/settings";
+import { groupShortName } from "@/lib/group-name";
 import { addDaysToKey, dateFromKey, isValidSchedule, lessonDaysFrom, type GroupSchedule } from "@/lib/schedule";
-import { findPlanLesson, matchPlan, mergeOrder, planFor, quizQuestionsFor } from "./index";
+import { findPlanLesson, matchPlan, mergeOrder, planForQuarter, quizQuestionsFor } from "./index";
 import type { PlanLesson } from "./types";
 
-// 1-chorak rejasi: guruh darslarini qo'llanma bilan solishtirish va yetishmaganlarini qo'shish (faqat serverda).
+// Chorak rejasi: guruh darslarini qo'llanma bilan solishtirish va yetishmaganlarini qo'shish (faqat serverda).
+// Faol chorakdan keyingi chorak darslari tayyorlab qo'yiladi: qoralama, testi va vazifasi yopiq; chorak sozlamalarda
+// almashtirilgach, har dars o'z kunida avtomatik ochiladi (auto-publish faol chorakdan keyingilarini ochmaydi).
 
+/** 1-chorak (darslarni tartiblash va imtihon tayyorgarligi shu chorak rejasi bilan ishlaydi) */
 export const PLAN_QUARTER = 1;
 
 export interface PlanRow {
@@ -24,6 +28,8 @@ export interface PlanRow {
   homework: string;
   links: { title: string; url: string }[];
   quizCount: number;
+  /** Test darsning o'z savollaridan (bank emas) */
+  ownQuiz: boolean;
   match: null | {
     lessonId: string;
     title: string;
@@ -37,6 +43,10 @@ export interface PlanStatus {
   groupId: string;
   groupName: string;
   courseTitle: string;
+  quarter: number;
+  /** Faol chorakdan keyingi chorak: darslar qoralama bo'lib tayyorlanadi */
+  future: boolean;
+  activeQuarter: number;
   rows: PlanRow[];
   /** Rejaga mos kelmagan mavjud 1-chorak darslari soni */
   otherLessons: number;
@@ -55,8 +65,8 @@ type LessonLite = {
   homework?: { instructions?: string; attachments?: unknown[] } | null;
 };
 
-async function loadGroupLessons(groupId: string) {
-  const lessons = (await Lesson.find({ groupId, quarter: PLAN_QUARTER })
+async function loadGroupLessons(groupId: string, quarter: number) {
+  const lessons = (await Lesson.find({ groupId, quarter })
     .sort({ order: 1, date: 1 })
     .select("title topic planKey description date order homework.instructions homework.attachments materials.urlOrKey")
     .lean()) as unknown as (LessonLite & { materials?: { urlOrKey: string }[] })[];
@@ -73,16 +83,18 @@ function missingOf(l: LessonLite, withQuiz: Set<string>) {
   };
 }
 
-export async function getPlanStatus(groupId: string): Promise<PlanStatus | null> {
+export async function getPlanStatus(groupId: string, quarter = PLAN_QUARTER): Promise<PlanStatus | null> {
   if (!mongoose.isValidObjectId(groupId)) return null;
   await connectToDatabase();
   const group = await Group.findById(groupId).select("name grade").lean();
   if (!group) return null;
   const course = courseForGrade(group.grade);
   if (!course) return null;
-  const plan = planFor(course.id);
+  const plan = planForQuarter(course.id, quarter);
+  if (!plan) return null;
+  const active = (await getAppSettings()).quarter;
 
-  const { lessons, withQuiz } = await loadGroupLessons(groupId);
+  const { lessons, withQuiz } = await loadGroupLessons(groupId, quarter);
   const byId = new Map(lessons.map((l) => [String(l._id), l]));
   const matches = matchPlan(
     plan.lessons,
@@ -101,6 +113,7 @@ export async function getPlanStatus(groupId: string): Promise<PlanStatus | null>
       homework: p.homework,
       links: p.links,
       quizCount: p.quizSize,
+      ownQuiz: Boolean(p.questions?.length),
       match: m && l ? { lessonId: m.lessonId, title: l.title, exact: m.exact, missing: missingOf(l, withQuiz) } : null,
     };
   });
@@ -110,6 +123,9 @@ export async function getPlanStatus(groupId: string): Promise<PlanStatus | null>
     groupId,
     groupName: group.name,
     courseTitle: plan.title,
+    quarter,
+    future: quarter > active,
+    activeQuarter: active,
     rows,
     otherLessons: lessons.filter((l) => !matched.has(String(l._id))).length,
   };
@@ -117,6 +133,8 @@ export async function getPlanStatus(groupId: string): Promise<PlanStatus | null>
 
 export interface ApplyPlanInput {
   groupId: string;
+  /** Chorak (sukutda 1) */
+  quarter?: number;
   /** Yangi qo'shiladigan reja darslari */
   add: string[];
   /** Mavjud darsning yetishmagan qismlarini to'ldirish */
@@ -150,10 +168,15 @@ async function createQuiz(course: Parameters<typeof quizQuestionsFor>[0], p: Pla
   return true;
 }
 
-/** Guruh jadvali bo'yicha 1-chorak dars kunlari (2-sentabrdan); jadval bo'lmasa — haftada uch marta */
-function q1Slots(schedule: GroupSchedule | null | undefined, academicYear: string | undefined, count: number): Date[] {
-  const year = (isAcademicYear(academicYear) ? academicYear : currentAcademicYear()).slice(0, 4);
-  const startKey = `${year}-09-02`;
+/** Chorak boshlanishi: 1-chorak — 2-sentabr, 2-chorak — 11-yanvar (qo'llanma bo'yicha) */
+export function quarterStartKey(academicYear: string | null | undefined, quarter: number): string {
+  const year = Number((isAcademicYear(academicYear) ? academicYear : currentAcademicYear()).slice(0, 4));
+  return quarter === 2 ? `${year + 1}-01-11` : `${year}-09-02`;
+}
+
+/** Guruh jadvali bo'yicha chorak dars kunlari; jadval bo'lmasa — haftada uch marta */
+function quarterSlots(schedule: GroupSchedule | null | undefined, academicYear: string | undefined, quarter: number, count: number): Date[] {
+  const startKey = quarterStartKey(academicYear, quarter);
   const valid = isValidSchedule(schedule);
   const keys = valid ? lessonDaysFrom(schedule, startKey, count) : [];
   while (keys.length < count) keys.push(addDaysToKey(startKey, Math.floor(keys.length / 3) * 7 + (keys.length % 3) * 2));
@@ -168,9 +191,15 @@ export async function applyPlan(actorId: string, input: ApplyPlanInput): Promise
   if (!group) throw new Error("Guruh topilmadi");
   const course = courseForGrade(group.grade);
   if (!course) throw new Error("Bu sinf uchun qo'llanma rejasi yo'q");
-  const plan = planFor(course.id);
+  const quarter = input.quarter ?? PLAN_QUARTER;
+  const plan = planForQuarter(course.id, quarter);
+  if (!plan) throw new Error(`${quarter}-chorak rejasi hali tayyor emas`);
+  // Faol chorakdan keyingi chorak: o'quvchilarga hech narsa ochilmaydi (testlar, jonli o'yinlar faol chorakniki bo'lib qoladi)
+  const future = quarter > (await getAppSettings()).quarter;
+  if (future) input = { ...input, publish: false, openQuiz: false, openHomework: false };
+  const inPlan = (key: string) => plan.lessons.some((l) => l.key === key);
 
-  const { lessons, withQuiz } = await loadGroupLessons(input.groupId);
+  const { lessons, withQuiz } = await loadGroupLessons(input.groupId, quarter);
   const byId = new Map(lessons.map((l) => [String(l._id), l]));
   const takenKeys = new Set(lessons.map((l) => l.planKey).filter(Boolean) as string[]);
 
@@ -182,7 +211,7 @@ export async function applyPlan(actorId: string, input: ApplyPlanInput): Promise
   const anchors = new Map<string, string>();
   for (const l of lessons) if (l.planKey) anchors.set(l.planKey, String(l._id));
   for (const f of input.fill) {
-    const p = findPlanLesson(course.id, f.key);
+    const p = inPlan(f.key) ? findPlanLesson(course.id, f.key) : null;
     const l = byId.get(f.lessonId);
     if (!p || !l) continue;
     const miss = missingOf(l, withQuiz);
@@ -208,7 +237,7 @@ export async function applyPlan(actorId: string, input: ApplyPlanInput): Promise
   }
 
   // 2) Yangi darslar: reja tartibida mavjudlari orasiga
-  const adding = new Set(input.add.filter((k) => !takenKeys.has(k) && findPlanLesson(course.id, k)));
+  const adding = new Set(input.add.filter((k) => !takenKeys.has(k) && inPlan(k)));
   if (adding.size > 0) {
     // Taxminiy moslik ham joylashtirish uchun tayanch bo'ladi
     const guess = matchPlan(
@@ -223,7 +252,7 @@ export async function applyPlan(actorId: string, input: ApplyPlanInput): Promise
       anchors,
       adding
     );
-    const slots = q1Slots(group.schedule, group.academicYear, plan.lessons.length);
+    const slots = quarterSlots(group.schedule, group.academicYear, quarter, plan.lessons.length);
     const planIndex = new Map(plan.lessons.map((p, i) => [p.key, i]));
     // Sana: guruh jadvalidagi 1-chorak dars kunlaridan rejadagi o'rniga mosi; atrofdagi mavjud darslar sanasi oralig'ida
     const dateOf = (i: number, key: string): Date => {
@@ -245,7 +274,7 @@ export async function applyPlan(actorId: string, input: ApplyPlanInput): Promise
       try {
         const lesson = await Lesson.create({
           groupId: input.groupId,
-          quarter: PLAN_QUARTER,
+          quarter,
           order: i + 1,
           title: p.title,
           topic: p.topic,
@@ -256,8 +285,9 @@ export async function applyPlan(actorId: string, input: ApplyPlanInput): Promise
           homework: p.homework ? homeworkDoc(p, input.openHomework) : null,
           planKey: p.key,
           // O'tgan chorak darsi: dars kuni avtomatik ochilmaydi (vazifasiga muddat qo'yilib, jarima tushmasin) —
-          // o'quvchilarga ko'rsatishni mentor o'zi hal qiladi
-          autoPublishedAt: new Date(),
+          // o'quvchilarga ko'rsatishni mentor o'zi hal qiladi. Keyingi chorak darsi esa o'z kunida ochiladi
+          // (faqat o'sha chorak faol bo'lganda)
+          autoPublishedAt: future ? null : new Date(),
         });
         idOf.set(token, String(lesson._id));
         added++;
@@ -285,8 +315,63 @@ export async function applyPlan(actorId: string, input: ApplyPlanInput): Promise
   await AuditLog.create({
     actorId,
     action: "APPLY_LESSON_PLAN",
-    details: { groupId: input.groupId, course: course.id, added, filled, quizzes, publish: input.publish },
+    details: { groupId: input.groupId, course: course.id, quarter, added, filled, quizzes, publish: input.publish },
   });
 
   return { added, filled, quizzes };
+}
+
+export interface PrepareGroupRow {
+  groupId: string;
+  name: string;
+  courseTitle: string;
+  /** Qo'shiladigan darslar */
+  add: number;
+  /** Rejadagi darslar soni */
+  total: number;
+  /** Birinchi va oxirgi dars kuni (YYYY-MM-DD) */
+  firstKey: string | null;
+  lastKey: string | null;
+}
+
+export interface PrepareQuarterResult {
+  quarter: number;
+  groups: PrepareGroupRow[];
+  added: number;
+  quizzes: number;
+}
+
+/**
+ * Keyingi chorakni barcha faol guruhlarga tayyorlash: rejadagi yetishmagan darslar konspekt, vazifa va test bilan
+ * qoralama sifatida qo'shiladi (mavjud darslarga tegilmaydi). dryRun — faqat nima qo'shilishini ko'rsatadi.
+ */
+export async function prepareQuarter(actorId: string, quarter: number, opts: { dryRun?: boolean } = {}): Promise<PrepareQuarterResult> {
+  await connectToDatabase();
+  const groups = await Group.find({ isActive: true }).select("name shortName grade schedule academicYear").sort({ grade: 1, name: 1 }).lean();
+  const out: PrepareGroupRow[] = [];
+  let added = 0;
+  let quizzes = 0;
+  for (const g of groups) {
+    const course = courseForGrade(g.grade);
+    const plan = course ? planForQuarter(course.id, quarter) : null;
+    if (!course || !plan) continue;
+    const status = await getPlanStatus(String(g._id), quarter);
+    if (!status) continue;
+    const add = status.rows.filter((r) => !r.match).map((r) => r.key);
+    const keys = isValidSchedule(g.schedule) ? lessonDaysFrom(g.schedule, quarterStartKey(g.academicYear, quarter), plan.lessons.length) : [];
+    out.push({
+      groupId: String(g._id),
+      name: groupShortName(g),
+      courseTitle: plan.title,
+      add: add.length,
+      total: plan.lessons.length,
+      firstKey: keys[0] ?? null,
+      lastKey: keys[keys.length - 1] ?? null,
+    });
+    if (opts.dryRun || add.length === 0) continue;
+    const r = await applyPlan(actorId, { groupId: String(g._id), quarter, add, fill: [], publish: false, openQuiz: false, openHomework: false });
+    added += r.added;
+    quizzes += r.quizzes;
+  }
+  return { quarter, groups: out, added, quizzes };
 }

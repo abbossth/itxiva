@@ -30,8 +30,8 @@ async function seed() {
     User.create({ login, fullName: login.toUpperCase(), role: "student", passwordHash: "x", groupId, totalCoins: 0, spendableBalance: 0 });
   const [ali, vali, guli, begona] = await Promise.all([mk("ali"), mk("vali"), mk("guli"), mk("begona", other._id)]);
 
-  const today = await Lesson.create({ groupId: group._id, quarter: 2, order: 2, title: "Bugun", isPublished: true, date: NOW });
-  const old = await Lesson.create({ groupId: group._id, quarter: 2, order: 1, title: "Kecha", isPublished: true, date: new Date(NOW.getTime() - 7 * 86_400_000) });
+  const today = await Lesson.create({ groupId: group._id, quarter: 1, order: 2, title: "Bugun", isPublished: true, date: NOW });
+  const old = await Lesson.create({ groupId: group._id, quarter: 1, order: 1, title: "Kecha", isPublished: true, date: new Date(NOW.getTime() - 7 * 86_400_000) });
   const sc = (prompt: string, ok: string) => ({ type: "single_choice" as const, prompt, options: [ok, "x", "y"], correctAnswers: [ok], points: 1, timeLimit: 10 });
   await Quiz.create({
     lessonId: today._id,

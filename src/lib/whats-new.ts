@@ -29,6 +29,28 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-quarter2-prepare-2026-12-17",
+    date: "2026-12-17",
+    audience: "mentor",
+    badge: "Darslar",
+    title: "2-chorak darslari tayyor: bir bosishda barcha guruhlarga 📘",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📘",
+        title: "Qo'llanma bo'yicha 2-chorak",
+        text: "Har yo'nalish uchun 21 tadan dars qo'shildi: 8-sinfda Web Full-stack (HTML va CSS), 9-sinfda Python (meros, polimorfizm, Telegram bot, Linux, PostgreSQL), 10–11-sinfda Front-end (accessibility, responsiv dizayn, JavaScript). Har darsda konspekt, uyga vazifa va test bor. «Darslar» sahifasidagi «2-chorakni tayyorlash» kartasi avval guruhlar bo'yicha nima qo'shilishini ko'rsatadi, keyin hammasini bir bosishda qo'shadi. «Qo'llanma bo'yicha» sahifasida endi chorak tanlanadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🔒",
+        title: "Faol chorak hozircha 1-chorak",
+        text: "2-chorak darslari qoralama bo'lib turadi: test va vazifalar yopiq, o'quvchilar ularni ko'rmaydi. Testlar, jonli o'yinlar va imtihonga tayyorgarlik faqat faol chorakgacha bo'lgan darslardan olinadi. Sozlamalarda chorak 2-chorakka o'tkazilgach, har dars o'z kunida, dars boshlanishida avtomatik ochiladi.",
+      },
+    ],
+    cta: { label: "Darslarga o'tish", href: "/mentor/lessons" },
+  },
+  {
     id: "mentor-lesson-reorder-2026-12-17",
     date: "2026-12-17",
     audience: "mentor",

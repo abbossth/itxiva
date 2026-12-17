@@ -4,8 +4,9 @@ import { Quiz } from "@/lib/db/models/quiz.model";
 import type { ILiveQuestion, LiveGameSource, LiveQuestionType } from "@/lib/db/models/live-game.model";
 import { addDaysToKey, dateFromKey, toDateKey } from "@/lib/schedule";
 import { questionTimeLimit } from "@/lib/quiz-game";
+import { getAppSettings } from "@/lib/settings";
 
-// Jonli o'yin savollari: guruhning bugungi dars testidan yoki barcha dars testlaridan tasodifiy.
+// Jonli o'yin savollari: guruhning bugungi dars testidan yoki barcha dars testlaridan (faol chorakgacha) tasodifiy.
 // Ochiq savollar olinmaydi — jonli o'yinda ularni darhol baholab bo'lmaydi. Bu fayl "use server" emas.
 
 const LIVE_TYPES: LiveQuestionType[] = ["single_choice", "multiple_choice", "short_answer"];
@@ -22,9 +23,12 @@ export function shuffle<T>(items: T[], rng: () => number = Math.random): T[] {
 /** Guruhning manbadagi testlari (bugungi — Toshkent sanasi bo'yicha) */
 async function sourceQuizzes(groupId: mongoose.Types.ObjectId | string, source: LiveGameSource, now: Date) {
   const todayKey = toDateKey(now);
+  // Faqat faol chorakgacha bo'lgan darslar testlari (keyingi chorak oldindan ochilgan bo'lsa ham olinmaydi)
+  const { quarter } = await getAppSettings();
   const lessons = await Lesson.find({
     groupId,
     isPublished: true,
+    quarter: { $lte: quarter },
     ...(source === "today" ? { date: { $gte: dateFromKey(todayKey), $lt: dateFromKey(addDaysToKey(todayKey, 1)) } } : {}),
   })
     .select("_id")

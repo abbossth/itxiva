@@ -67,8 +67,8 @@ describe("darslarni tartiblash", () => {
     expect((await get(q2a._id)).homework!.dueAt).toEqual(DUE_FAR);
     expect((await get(extra._id)).homework!.dueAt).toEqual(new Date("2026-12-28T18:59:00Z")); // yashirilgan — tegilmaydi
     expect((await get(past._id)).homework!.dueAt).toEqual(new Date("2026-11-01T18:59:00Z"));
-    // Imtihon tayyorgarligi keyin muddatlarni 28-dekabrga qaytarmaydi
-    expect((await applyExamPrep(String(mentor._id), { dryRun: true })).moved).toBe(1); // faqat o'tgan muddatli
+    // Imtihon tayyorgarligi keyin muddatlarni 28-dekabrga qaytarmaydi (2-chorak darslari faol chorakdan keyin — kirmaydi)
+    expect((await applyExamPrep(String(mentor._id), { dryRun: true })).moved).toBe(0);
     // E'lon: yangi muddatlar
     expect(await Announcement.findOne({ title: /muddatlari yangilandi/ }).lean()).toMatchObject({ status: "published", groupIds: [g._id], endsAt: DUE_FAR });
     // Ikkinchi marta — karta ko'rinmaydi
