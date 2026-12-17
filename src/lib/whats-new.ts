@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "exam-prompt-width-2026-12-17",
+    date: "2026-12-17",
+    audience: "student",
+    badge: "Imtihonlar",
+    title: "Imtihon va test savollari endi to'liq kenglikda 📐",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📐",
+        title: "Savol matni siqilmaydi",
+        text: "Imtihon, imtihon natijasi va dars testlarida savol matni chap tomonda tor ustunga siqilib qolardi. Endi u kartaning butun kengligida, o'qishga qulay bo'lib chiqadi.",
+      },
+    ],
+  },
+  {
     id: "mentor-q1-exams-2026-12-17",
     date: "2026-12-17",
     audience: "mentor",

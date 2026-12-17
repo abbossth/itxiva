@@ -377,7 +377,7 @@ export function ExamTaker({
                     className="scroll-mt-48 lg:scroll-mt-24 p-5 sm:p-6 rounded-2xl border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-surface shadow-xs space-y-4"
                   >
                     <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800/80 pb-3">
-                      <div className="space-y-1">
+                      <div className="min-w-0 flex-1 space-y-1">
                         <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400">
                           {idx + 1}-savol &bull; {q.points} ball
                         </span>

@@ -171,7 +171,7 @@ export function QuizView({ quiz, initialSubmission, role, footer }: QuizViewProp
               className="p-4 md:p-5 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 space-y-4"
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
+                <div className="min-w-0 flex-1 space-y-1">
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                     {idx + 1}-savol ({q.points} ball)
                   </span>
