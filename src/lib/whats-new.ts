@@ -93,7 +93,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "💬",
         title: "«Yangi xabarlar» joyida ochiladi",
-        text: "Suhbatni ochganingizda (to'liq sahifada ham, yig'iladigan chat oynasida ham) chat birinchi o'qilmagan xabardan («Yangi xabarlar» chizig'idan) boshlanadi. Rasm, stiker yoki video keyin yuklanganda ham ko'rinish o'qilgan xabarlarga siljib ketmaydi. Yangi xabar bo'lmasa, eng oxirgi xabar ko'rinadi.",
+        text: "Suhbatni ochganingizda (to'liq sahifada ham, yig'iladigan chat oynasida ham) chat birinchi o'qilmagan xabardan («Yangi xabarlar» chizig'idan) boshlanadi. Chiziq siz o'qigan oxirgi xabardan keyin qo'yiladi; o'qigan xabarlaringiz qayta «yangi» bo'lib chiqmaydi (faqat adminlar yozadigan guruhlarda ham). Rasm, stiker yoki video keyin yuklanganda ham ko'rinish o'qilgan xabarlarga siljib ketmaydi. Yangi xabar bo'lmasa, eng oxirgi xabar ko'rinadi.",
       },
     ],
     cta: { label: "Chatga o'tish", href: "/chat" },

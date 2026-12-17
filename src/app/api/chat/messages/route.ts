@@ -2,9 +2,9 @@ import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { connectToDatabase } from "@/lib/db/connect";
-import { ChatRoom } from "@/lib/db/models/chat.model";
+import { ChatRead, ChatRoom } from "@/lib/db/models/chat.model";
 import { User } from "@/lib/db/models/user.model";
-import { canRead, canWrite, loadChanged, loadMessages, markRead, markSeen, roomReaders, typingIn } from "@/lib/chat/core";
+import { canMarkRead, canRead, canWrite, loadChanged, loadMessages, markRead, markSeen, roomReaders, typingIn } from "@/lib/chat/core";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { clearedAtOf, roomPresence, touchPresence } from "@/lib/chat/presence";
 
@@ -37,7 +37,14 @@ export async function GET(req: NextRequest) {
     const changed = Number.isFinite(sinceRaw) && sinceRaw > 0 ? await loadChanged(room._id, new Date(sinceRaw), minId) : [];
     const presence = p.get("before") ? null : await roomPresence(room, user.userId, user.role);
     const last = messages[messages.length - 1];
-    if (!p.get("before") && canWrite(room, v)) {
+    // Birinchi yuklashda: qaysi xabargacha o'qilgan edi (belgilashdan OLDIN) — «Yangi xabarlar» chizig'i aynan shu joyga qo'yiladi
+    const firstLoad = !p.get("after") && !p.get("before");
+    let readUpTo: string | null | undefined;
+    if (firstLoad && canMarkRead(room, v)) {
+      const r = await ChatRead.findOne({ userId: user.userId, roomId: room._id }).select("lastReadId").lean();
+      readUpTo = r?.lastReadId ? String(r.lastReadId) : null;
+    }
+    if (!p.get("before") && canMarkRead(room, v)) {
       if (last) await markRead(room._id, user.userId, last.id);
       await markSeen(room._id, user.userId);
     }
@@ -49,7 +56,7 @@ export async function GET(req: NextRequest) {
       if (me?.chatMutedUntil && new Date(me.chatMutedUntil).getTime() > Date.now()) mutedUntil = new Date(me.chatMutedUntil).toISOString();
     }
     return NextResponse.json(
-      { success: true, data: { messages, changed, now: Date.now(), readers, typing, canWrite: canWrite(room, v), mutedUntil, kind: room.kind, ownerId: room.ownerId ? String(room.ownerId) : null, presence } },
+      { success: true, data: { messages, changed, now: Date.now(), ...(readUpTo !== undefined ? { readUpTo } : {}), readers, typing, canWrite: canWrite(room, v), mutedUntil, kind: room.kind, ownerId: room.ownerId ? String(room.ownerId) : null, presence } },
       { headers: NO_STORE }
     );
   } catch (err) {

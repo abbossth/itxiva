@@ -14,6 +14,8 @@ const { Group } = await import("@/lib/db/models/group.model");
 const { ChatMessage, ChatRoom } = await import("@/lib/db/models/chat.model");
 const chat = await import("@/actions/chat.actions");
 const core = await import("@/lib/chat/core");
+const messagesRoute = await import("@/app/api/chat/messages/route");
+const { NextRequest } = await import("next/server");
 
 beforeAll(startDb);
 afterAll(stopDb);
@@ -297,7 +299,7 @@ describe("chat: javob, reaksiya, stiker", () => {
 
 describe("chat: guruh boshqaruvi va xavfsizlik", () => {
   it("egasi admin tayinlaydi; admin a'zo qo'shadi; 'faqat adminlar yozadi' rejimi", async () => {
-    const { ali, vali, guli } = await seed();
+    const { ali, vali, guli, v } = await seed();
     as(ali);
     const g = await chat.createChatGroupAction("E'lonlar", [String(vali._id)]);
     if (!g.success) throw new Error(g.error);
@@ -313,6 +315,31 @@ describe("chat: guruh boshqaruvi va xavfsizlik", () => {
     expect((await chat.removeChatMemberAction(g.data.roomId, String(vali._id))).success).toBe(false);
     as(vali);
     expect((await chat.sendChatMessageAction(g.data.roomId, "Ertaga dars 9:00 da")).success).toBe(true);
+    // Yoza olmaydigan oddiy a'zo ham o'qiganini saqlaydi — o'qilgan xabar yana «yangi» bo'lib chiqmaydi
+    {
+      const room = (await ChatRoom.findById(g.data.roomId).lean())!;
+      const { mentor } = { mentor: await User.findOne({ role: "mentor" }).lean() };
+      expect([core.canWrite(room, v(guli)), core.canMarkRead(room, v(guli))]).toEqual([false, true]);
+      expect(core.canMarkRead(room, { userId: String(mentor!._id), role: "mentor", groupId: null, fullName: "U" })).toBe(false); // kuzatuv
+      expect((await core.listRooms(v(guli))).find((r) => r.id === g.data.roomId)!.unread).toBeGreaterThan(0);
+      const last = await ChatMessage.findOne({ roomId: g.data.roomId }).sort({ _id: -1 }).lean();
+      await core.markRead(g.data.roomId, String(guli._id), String(last!._id));
+      expect((await core.listRooms(v(guli))).find((r) => r.id === g.data.roomId)!.unread).toBe(0);
+    }
+    // Suhbat ochilganda: qaysi xabargacha o'qilgani (belgilashdan oldin) qaytadi, keyin hammasi o'qilgan bo'ladi
+    {
+      as(vali);
+      await chat.sendChatMessageAction(g.data.roomId, "Yangi e'lon");
+      as(guli);
+      const before = await ChatMessage.find({ roomId: g.data.roomId }).sort({ _id: -1 }).limit(2).lean();
+      const open = async () => (await (await messagesRoute.GET(new NextRequest(`http://localhost/api/chat/messages?room=${g.data.roomId}`))).json()).data;
+      const d1 = await open();
+      expect(d1.readUpTo).toBe(String(before[1]._id)); // yangi e'londan oldingisigacha o'qilgan edi
+      expect(d1.messages.find((m: { id: string }) => m.id > d1.readUpTo).text).toBe("Yangi e'lon");
+      const d2 = await open();
+      expect(d2.readUpTo).toBe(String(before[0]._id)); // endi hammasi o'qilgan
+      expect((await core.listRooms(v(guli))).find((r) => r.id === g.data.roomId)!.unread).toBe(0);
+    }
     const info = await chat.getChatMembersAction(g.data.roomId);
     expect(info.success && info.data.members.find((m) => m.id === String(vali._id))).toMatchObject({ admin: true, owner: false });
     // Egasi chiqsa — guruh adminga o'tadi

@@ -112,6 +112,8 @@ type MsgRes = {
   messages: ChatMessageItem[];
   changed: ChatMessageItem[];
   now: number;
+  /** Birinchi yuklashda: ochilishdan oldin qaysi xabargacha o'qilgan edi (null — hali o'qilmagan) */
+  readUpTo?: string | null;
   readers: ChatReader[];
   typing: string[];
   canWrite: boolean;
@@ -392,7 +394,12 @@ export function RoomView({
         if (first) setStagger((prev) => ({ ...prev, ...staggerOf(d.messages) }));
         // Birinchi o'qilmagan xabar: oxiridan boshqalarning xabarlari sanaladi (yuklanganidan ko'p bo'lsa — eng birinchisi)
         let unreadAnchor: string | null = null;
-        if (first && unreadStart > 0) {
+        if (first && !room.watching && d.readUpTo) {
+          // Aniq joy: o'qilgan xabardan keyingi birinchi boshqa odamning xabari (son eskirgan bo'lsa ham to'g'ri)
+          const upTo = d.readUpTo;
+          unreadAnchor = d.messages.find((m) => m.id > upTo && m.senderId !== me && !m.deleted)?.id ?? null;
+          if (unreadAnchor) setFirstUnread(unreadAnchor);
+        } else if (first && unreadStart > 0) {
           let left = unreadStart;
           for (let i = d.messages.length - 1; i >= 0 && left > 0; i--) {
             const m = d.messages[i];
@@ -454,7 +461,7 @@ export function RoomView({
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener(REFRESH_EVENT, pulled);
     };
-  }, [room.id, me, unreadStart]);
+  }, [room.id, room.watching, me, unreadStart]);
 
   // Rasm, stiker, video yoki havola kartasi keyin yuklanib, balandlik o'zgarsa, ko'rinish o'qilgan xabarlarga siljimasin:
   // ochilish paytida — «Yangi xabarlar» chizig'i (yoki pastki qism) joyida qoladi, keyin — pastda turgan bo'lsa pastda qoladi.

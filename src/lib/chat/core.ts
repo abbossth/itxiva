@@ -85,6 +85,16 @@ export function canRead(room: Pick<IChatRoom, "kind" | "groupId" | "members">, v
   return isMember(room, v.userId);
 }
 
+/**
+ * O'qilganini saqlash mumkinmi: suhbat ishtirokchisi (umumiy / o'z sinfi chati yoki a'zo). Yoza olmasa ham — masalan,
+ * «faqat adminlar yozadi» guruhining oddiy a'zosi; aks holda o'qigan xabarlari har safar yana «yangi» bo'lib chiqadi.
+ * Mentor kuzatuvi (a'zo bo'lmagan guruh va shaxsiy suhbatlar) hech narsa yozmaydi.
+ */
+export function canMarkRead(room: Pick<IChatRoom, "kind" | "groupId" | "members">, v: ChatViewer): boolean {
+  if (room.kind === "general" || room.kind === "group") return canRead(room, v);
+  return isMember(room, v.userId);
+}
+
 /** Yoza oladimi (taqiq alohida tekshiriladi) */
 export function canWrite(room: Pick<IChatRoom, "kind" | "groupId" | "members" | "onlyAdmins" | "ownerId" | "admins">, v: ChatViewer): boolean {
   if (room.kind === "general" || room.kind === "group") return canRead(room, v);
