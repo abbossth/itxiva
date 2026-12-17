@@ -29,6 +29,22 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "quiz-finish-reward-2026-12-17",
+    date: "2026-12-17",
+    audience: "student",
+    badge: "Testlar",
+    title: "Test mukofoti endi oxirida: natijangizga qarab coin va XP 🎯",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎯",
+        title: "Testni oxirigacha yeching",
+        text: "Dars testlarida endi har to'g'ri javob uchun alohida coin va XP berilmaydi. Mukofot test yakunlanganda bir marta beriladi va natijangizga bog'liq: hammasi to'g'ri bo'lsa — to'liq mukofot, 7/10 bo'lsa — uning 70%i. «Testlar» bo'limida esa avvalgidek bosqich tugaganda yulduzlar uchun coin va XP olasiz.",
+      },
+    ],
+    cta: { label: "Darslarga o'tish", href: "/lessons" },
+  },
+  {
     id: "mentor-quarter2-prepare-2026-12-17",
     date: "2026-12-17",
     audience: "mentor",

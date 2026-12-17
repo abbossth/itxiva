@@ -18,7 +18,7 @@ const { QuizSubmission } = await import("@/lib/db/models/quiz-submission.model")
 const { CoinLedger } = await import("@/lib/db/models/coin-ledger.model");
 const { AppSettings } = await import("@/lib/db/models/app-settings.model");
 const live = await import("@/actions/live-game.actions");
-const { recoverLostCoins, runOneTimeCoinRecovery } = await import("@/lib/coin-recovery");
+const { recoverLostCoins, runOneTimeCoinRecovery, QUIZ_FINISH_SINCE } = await import("@/lib/coin-recovery");
 const { dayKey } = await import("@/lib/gamification/periods");
 
 beforeAll(startDb);
@@ -45,9 +45,10 @@ describe("berilmay qolgan coinlarni tiklash", () => {
     await LiveGamePlayer.updateOne({ gameId: g.data.gameId }, { $set: { score: 900 } });
     await LiveGame.updateOne({ _id: g.data.gameId }, { $set: { status: "finished", finishedAt: new Date(), rewardedAt: null } });
 
-    // 2) Test: to'g'ri javob bor, coini yo'q
+    // 2) Test yakunlangan (yangi qoida — yakunlash mukofoti), coini yo'q
     const qid = String(quiz.questions[0]._id);
-    await QuizSubmission.create({ quizId: quiz._id, lessonId: lesson._id, studentId: ali._id, answers: [{ questionId: qid, value: "a", isCorrect: true, pointsEarned: 1 }], totalScore: 1, maxScore: 1, status: "graded", submittedAt: new Date() });
+    const submittedAt = new Date(Math.max(Date.now(), QUIZ_FINISH_SINCE.getTime() + 60_000));
+    await QuizSubmission.create({ quizId: quiz._id, lessonId: lesson._id, studentId: ali._id, answers: [{ questionId: qid, value: "a", isCorrect: true, pointsEarned: 1 }], totalScore: 1, maxScore: 1, status: "graded", submittedAt });
 
     // 3) Kirish: seriya "bugun kirdi", kirish voqeasi va bonus yo'q
     await Quest.create({ title: "Kunlik kirish", verify: "auto", autoRule: { kind: "login", target: 1 }, reward: { coinsMin: 2, coinsMax: 2 }, repeat: "daily", status: "published", isActive: true });

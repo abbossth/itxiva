@@ -15,7 +15,7 @@ const { QuestSubmission } = await import("@/lib/db/models/quest-submission.model
 const { CoinLedger } = await import("@/lib/db/models/coin-ledger.model");
 const { AppSettings } = await import("@/lib/db/models/app-settings.model");
 const { ensureSystemQuests, dailyCheckIn, trackMaterialView } = await import("@/lib/gamification/quests");
-const { rewardQuizAnswers } = await import("@/lib/gamification/quiz-rewards");
+const { rewardQuizAnswers, rewardQuizFinish, quizFinishReward } = await import("@/lib/gamification/quiz-rewards");
 const { stepStreak } = await import("@/lib/gamification/streak");
 const questActions = await import("@/actions/quest.actions");
 const studentQuests = await import("@/actions/student-quest.actions");
@@ -84,7 +84,25 @@ describe("kunlik topshiriqlar", () => {
     expect(await CoinLedger.countDocuments({ studentId: ali._id, type: "login" })).toBe(1);
   });
 
-  it("test: savol uchun bir marta, kunlik chegara; 10 ta javobdan keyin kunlik topshiriq bajariladi", async () => {
+  it("dars testi: har to'g'ri javobga emas — yakunlanganda natija ulushi (coin = XP), test uchun bir marta, kunlik chegara", async () => {
+    expect([quizFinishReward(10, 10, 10), quizFinishReward(10, 7, 10), quizFinishReward(10, 1, 3), quizFinishReward(10, 0, 10), quizFinishReward(0, 5, 5)]).toEqual([10, 7, 3, 0, 0]);
+    const { ali } = await seed({ quizFinishCoins: 10, quizDailyCap: 12 });
+    await ensureSystemQuests();
+    const quizA = new mongoose.Types.ObjectId();
+    const answers = Array.from({ length: 10 }, (_, i) => ({ questionId: `q${i}`, isCorrect: i < 7 }));
+    expect(await rewardQuizFinish(ali._id, quizA, answers, 10)).toBe(7);
+    expect(await rewardQuizFinish(ali._id, quizA, answers, 10)).toBe(0); // shu test uchun qayta berilmaydi
+    const quizLedger = await CoinLedger.find({ studentId: ali._id, type: "quiz" }).lean();
+    expect(quizLedger).toHaveLength(1); // har javobga alohida yozuv yo'q
+    expect(quizLedger[0]).toMatchObject({ amount: 7, xp: 7 });
+    // Boshqa test: kunlik chegara (12 − 7 = 5)
+    expect(await rewardQuizFinish(ali._id, new mongoose.Types.ObjectId(), answers.map((a) => ({ ...a, isCorrect: true })), 10)).toBe(5);
+    // 10 ta javob — "10 ta test yeching" kunlik topshirig'i bajarildi
+    const tests = await Quest.findOne({ "autoRule.kind": "tests_today" });
+    expect(await QuestSubmission.countDocuments({ questId: tests!._id, studentId: ali._id, status: "approved" })).toBe(1);
+  });
+
+  it("jonli o'yin: to'g'ri javob uchun coin (XP'siz), kunlik chegara; 10 ta javobdan keyin kunlik topshiriq bajariladi", async () => {
     const { ali } = await seed({ quizCoinPerQuestion: 2, quizDailyCap: 10 });
     await ensureSystemQuests();
     const answers = Array.from({ length: 10 }, (_, i) => ({ questionId: `q${i}`, isCorrect: i < 8 }));

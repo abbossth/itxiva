@@ -10,8 +10,10 @@ export interface GamificationSettings {
   levelUpBonus: number;
   /** Testlardan bir kunda olinadigan coin chegarasi */
   quizDailyCap: number;
-  /** Test savoliga birinchi to'g'ri javob uchun coin */
+  /** Jonli o'yinda to'g'ri javob uchun coin (dars testlarida har javobga coin berilmaydi) */
   quizCoinPerQuestion: number;
+  /** Dars testini yakunlaganda: 100% natija uchun coin (va shuncha XP); natija ulushiga qarab, test uchun bir marta */
+  quizFinishCoins: number;
   /** "Platformaga kiring" kunlik topshirig'i */
   dailyLoginCoins: number;
   /** Mentor bitta tasdiqda beradigan eng ko'p coin (inflyatsiyaga qarshi) */
@@ -28,6 +30,7 @@ export const DEFAULT_GAMIFICATION: GamificationSettings = {
   levelUpBonus: 50,
   quizDailyCap: 20,
   quizCoinPerQuestion: 1,
+  quizFinishCoins: 10,
   dailyLoginCoins: 2,
   mentorBonusMax: 200,
   monthlyCoinTarget: 200,
@@ -47,6 +50,7 @@ export function parseGamification(raw: unknown): GamificationSettings {
     levelUpBonus: intIn(r.levelUpBonus, 0, 1000, d.levelUpBonus),
     quizDailyCap: intIn(r.quizDailyCap, 0, 1000, d.quizDailyCap),
     quizCoinPerQuestion: intIn(r.quizCoinPerQuestion, 0, 100, d.quizCoinPerQuestion),
+    quizFinishCoins: intIn(r.quizFinishCoins, 0, 500, d.quizFinishCoins),
     dailyLoginCoins: intIn(r.dailyLoginCoins, 0, 100, d.dailyLoginCoins),
     mentorBonusMax: intIn(r.mentorBonusMax, 1, 10000, d.mentorBonusMax),
     monthlyCoinTarget: intIn(r.monthlyCoinTarget, 1, 100000, d.monthlyCoinTarget),

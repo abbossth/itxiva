@@ -312,7 +312,7 @@ export function LeaderboardView({ data, groups, type, groupId, grade, metric, ro
           {[
             { href: "/attendance", icon: QrCode, title: "Darsga keling", text: "Har bir dars uchun +5 coin" },
             { href: "/homework", icon: ClipboardCheck, title: "Vazifani topshiring", text: "Ball qancha yuqori bo'lsa, coin shuncha ko'p" },
-            { href: "/exams", icon: GraduationCap, title: "Test va imtihon", text: "To'g'ri javoblar uchun coin" },
+            { href: "/exams", icon: GraduationCap, title: "Test va imtihon", text: "Testni yakunlaganda — natijaga qarab coin va XP" },
           ].map((item) => (
             <Link
               key={item.href}

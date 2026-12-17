@@ -5,7 +5,7 @@ import type { IQuizQuestion } from "@/lib/db/models/quiz.model";
 import { QuizSubmission, type IQuizAnswer, type IQuizGameResult } from "@/lib/db/models/quiz-submission.model";
 import { isAutoOpenQuestion } from "@/lib/grading";
 import { aiGradeQuizSubmission, pendingAiAnswers } from "@/lib/auto-grade";
-import { rewardQuizAnswers } from "@/lib/gamification/quiz-rewards";
+import { rewardQuizFinish } from "@/lib/gamification/quiz-rewards";
 
 // Test javoblarini yakunlash: QuizSubmission ga yozish, coin (gamifikatsiya) va ochiq javoblarni AI bilan tekshirish.
 // Oddiy topshirish (submitQuizAction) ham, o'yin rejimi ham shu yerdan o'tadi. Bu fayl "use server" emas.
@@ -90,13 +90,15 @@ export async function finalizeQuizAnswers(params: {
     }
   }
 
-  // Gamifikatsiya: javob berilgan savollar kunlik topshiriqqa sanaladi, to'g'ri javoblar coin beradi (javobdan keyin)
+  // Gamifikatsiya: javob berilgan savollar kunlik topshiriqqa sanaladi; har to'g'ri javobga emas — test yakunlanganda
+  // natija ulushiga qarab coin va XP (test uchun bir marta; javobdan keyin)
   const answered = graded.answers
     .filter((a) => (Array.isArray(a.value) ? a.value.length > 0 : String(a.value ?? "").trim() !== ""))
     .map((a) => ({ questionId: a.questionId, isCorrect: a.isCorrect }));
   if (answered.length > 0) {
-    const studentId = params.studentId;
-    after(() => rewardQuizAnswers(studentId, answered).then(() => undefined).catch((error) => console.error("Quiz reward error:", error)));
+    const { studentId, quizId } = params;
+    const total = questions.length;
+    after(() => rewardQuizFinish(studentId, quizId, answered, total).then(() => undefined).catch((error) => console.error("Quiz reward error:", error)));
   }
 
   // Ochiq javoblar javob qaytarilgandan keyin AI bilan tekshiriladi; mentor belgilagan savollar unga qoladi

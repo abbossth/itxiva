@@ -99,7 +99,7 @@ export function QuizView({ quiz, initialSubmission, role, footer }: QuizViewProp
         });
         // To'g'ri javoblar va tushuntirishlarni serverdan qayta yuklash
         router.refresh();
-        // To'g'ri javoblar uchun coin javobdan keyin yoziladi — mukofot oynasi shuni kutadi
+        // Test yakunlangani uchun coin va XP javobdan keyin yoziladi — mukofot oynasi shuni kutadi
         requestRewardCheck();
       }
     } catch {

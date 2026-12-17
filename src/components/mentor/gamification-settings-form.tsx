@@ -19,7 +19,8 @@ type NumberKey = Exclude<keyof GamificationSettings, "enabled" | "levelThreshold
 const ECONOMY_FIELDS: { key: NumberKey; label: string; hint: string }[] = [
   { key: "levelUpBonus", label: "Yangi daraja bonusi (coin)", hint: "Har daraja uchun bir marta" },
   { key: "dailyLoginCoins", label: "Kunlik kirish (coin)", hint: "\"Platformaga kiring\" topshirig'i" },
-  { key: "quizCoinPerQuestion", label: "Test savoli uchun (coin)", hint: "Faqat birinchi to'g'ri javobga" },
+  { key: "quizFinishCoins", label: "Dars testini yakunlash (coin)", hint: "100% uchun; natijaga qarab ulushi, XP ham shuncha" },
+  { key: "quizCoinPerQuestion", label: "Jonli o'yinda to'g'ri javob (coin)", hint: "Dars testlarida har javobga berilmaydi" },
   { key: "quizDailyCap", label: "Testdan kunlik chegara (coin)", hint: "Bir kunda testlardan ko'pi bilan" },
   { key: "mentorBonusMax", label: "Bitta tasdiqda eng ko'p (coin)", hint: "Topshiriq mukofoti chegarasi" },
   { key: "streakShieldPrice", label: "Seriya himoyasi narxi (coin)", hint: "Do'kondagi mahsulot" },

@@ -10,6 +10,7 @@ import { awardCoins } from "@/lib/gamification/award";
 import { getAppSettings } from "@/lib/settings";
 import { dateFromKey } from "@/lib/schedule";
 import { dayKey } from "@/lib/gamification/periods";
+import { quizFinishKey, quizFinishReward } from "@/lib/gamification/quiz-rewards";
 import { rewardFinishedGame } from "@/lib/live-game/finish";
 import { refundStudentGame } from "@/lib/live-game/student-games";
 import { QUIZ_PLACE_COINS } from "@/lib/quiz-game";
@@ -27,7 +28,7 @@ import { completeAutoQuest, evaluateAutoQuests, loadStudentScope, questOpen, que
 // server nusxasi coin berishni to'xtatgan edi), mukofot "berildi" deb belgilanib, coin esa tushmay qolishi mumkin:
 //  - jonli o'yin yakunlangan, lekin sovrinlar berilmagan (rewardedAt yo'q);
 //  - super baraban / priz qutisi ochilgan, coin tushmagan;
-//  - test savollariga to'g'ri javob coini (fonda beriladi);
+//  - dars testini yakunlash coini (fonda beriladi);
 //  - test reytingidagi 1–3 o'rin bonusi;
 //  - kunlik kirish (va boshqa avtomatik topshiriqlar) bonusi: seriya "bugun kirdi" deb yozilgan, kirish voqeasi va
 //    coin esa yozilmagan (o'sha kuni qayta urinilmasdi).
@@ -100,33 +101,38 @@ async function recoverLivePrizes(since: Date): Promise<number> {
   return n;
 }
 
+/** Shu paytdan boshlab dars testi har to'g'ri javobga emas, yakunlanganda mukofot beradi (oldingilar eski qoida bilan berilgan) */
+export const QUIZ_FINISH_SINCE = new Date("2026-12-17T15:00:00+05:00");
+
 async function recoverQuizCoins(since: Date): Promise<number> {
   const { gamification: s } = await getAppSettings();
-  const per = s.quizCoinPerQuestion;
-  if (!s.enabled || per <= 0) return 0;
-  const subs = await QuizSubmission.find({ $or: [{ submittedAt: { $gte: since } }, { updatedAt: { $gte: since } }] })
-    .select("studentId answers submittedAt updatedAt")
+  if (!s.enabled || s.quizFinishCoins <= 0) return 0;
+  const from = since > QUIZ_FINISH_SINCE ? since : QUIZ_FINISH_SINCE;
+  const subs = await QuizSubmission.find({ submittedAt: { $gte: from } })
+    .select("studentId quizId answers submittedAt")
     .limit(5000)
     .lean();
-  const items = subs.flatMap((sub) =>
-    (sub.answers ?? [])
-      .filter((a) => a.isCorrect)
-      .map((a) => ({
-        studentId: String(sub.studentId),
-        questionId: String(a.questionId),
-        day: dayKey(sub.updatedAt ?? sub.submittedAt ?? new Date()),
-        key: `quiz:${sub.studentId}:${a.questionId}`,
-      }))
-  );
+  if (subs.length === 0) return 0;
+  const quizzes = await Quiz.find({ _id: { $in: [...new Set(subs.map((x) => String(x.quizId)))] } })
+    .select("questions._id")
+    .lean();
+  const sizeOf = new Map(quizzes.map((q) => [String(q._id), q.questions?.length ?? 0]));
+  const items = subs.map((sub) => ({
+    studentId: String(sub.studentId),
+    day: dayKey(sub.submittedAt ?? new Date()),
+    key: quizFinishKey(sub.studentId, sub.quizId),
+    correct: (sub.answers ?? []).filter((a) => a.isCorrect).length,
+    total: sizeOf.get(String(sub.quizId)) ?? 0,
+  }));
   const have = await existingKeys([...new Set(items.map((i) => i.key))]);
-  // Kunlik chegara — javob berilgan KUN bo'yicha (bugungi emas)
+  // Kunlik chegara — topshirilgan KUN bo'yicha (bugungi emas)
   const usedOn = new Map<string, number>();
   const used = async (studentId: string, day: string) => {
     const k = `${studentId}:${day}`;
     if (!usedOn.has(k)) {
-      const from = dateFromKey(day);
+      const dayStart = dateFromKey(day);
       const [row] = await CoinLedger.aggregate<{ sum: number }>([
-        { $match: { studentId: new mongoose.Types.ObjectId(studentId), type: "quiz", amount: { $gt: 0 }, createdAt: { $gte: from, $lt: new Date(from.getTime() + DAY_MS) }, idempotencyKey: { $not: /^quiz-place:/ } } },
+        { $match: { studentId: new mongoose.Types.ObjectId(studentId), type: "quiz", amount: { $gt: 0 }, createdAt: { $gte: dayStart, $lt: new Date(dayStart.getTime() + DAY_MS) }, idempotencyKey: { $not: /^quiz-place:/ } } },
         { $group: { _id: null, sum: { $sum: "$amount" } } },
       ]);
       usedOn.set(k, row?.sum ?? 0);
@@ -138,17 +144,18 @@ async function recoverQuizCoins(since: Date): Promise<number> {
   for (const it of items) {
     if (have.has(it.key) || done.has(it.key)) continue;
     done.add(it.key);
-    if ((await used(it.studentId, it.day)) + per > s.quizDailyCap) continue;
+    const coins = Math.min(quizFinishReward(s.quizFinishCoins, it.correct, it.total), Math.max(0, s.quizDailyCap - (await used(it.studentId, it.day))));
+    if (coins <= 0) continue;
     const r = await awardCoins({
       studentId: it.studentId,
-      coin: per,
+      coin: coins,
       type: "quiz",
-      description: "Test savoliga to'g'ri javob",
+      description: `Test yakunlandi: ${it.correct}/${it.total} to'g'ri`,
       idempotencyKey: it.key,
     });
     if (r.ok && r.applied) {
-      n += per;
-      usedOn.set(`${it.studentId}:${it.day}`, (usedOn.get(`${it.studentId}:${it.day}`) ?? 0) + per);
+      n += coins;
+      usedOn.set(`${it.studentId}:${it.day}`, (usedOn.get(`${it.studentId}:${it.day}`) ?? 0) + coins);
     }
   }
   return n;

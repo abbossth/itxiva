@@ -720,7 +720,7 @@ function ResultsScreen({
                 <RotateCcw className="h-5 w-5" />
                 {activePractice ? `Davom ettirish (${activePractice.index + 1}/${activePractice.total})` : "Qayta ishlash"}
               </button>
-              {!practice && <p className="text-[11px] text-slate-400">Qayta ishlaganda to&apos;g&apos;ri javoblar uchun coin berilmaydi.</p>}
+              {!practice && <p className="text-[11px] text-slate-400">Qayta ishlaganda coin va XP berilmaydi.</p>}
             </div>
           )}
         </div>
