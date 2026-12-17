@@ -29,6 +29,28 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-q1-exams-2026-12-17",
+    date: "2026-12-17",
+    audience: "mentor",
+    badge: "Imtihonlar",
+    title: "1-chorak imtihonlari har sinf uchun tayyor 📝",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📝",
+        title: "8, 9, 10 va 11-sinf imtihonlari",
+        text: "«Imtihonlar» sahifasidagi kartada har sinf uchun 1-chorak imtihoni bor. Savollar namuna (mashq) testlari darajasida, lekin boshqa: 25 ta test 3 balldan va 5 ta yozma topshiriq 5 balldan, jami 100 ball. 60 ball va undan yuqori olgan o'quvchi imtihondan o'tadi. Vaqt — 90 daqiqa, 1 urinish. Test variantlari har o'quvchiga aralash tartibda chiqadi. Yozma javoblarni namunaviy javob va baholash mezoni bo'yicha AI tekshiradi, bahoni o'zingiz o'zgartira olasiz.",
+      },
+      {
+        art: "emoji",
+        emoji: "🗓️",
+        title: "Qoralama — sanani siz tasdiqlaysiz",
+        text: "«Ko'rib chiqish» bosilganda qaysi guruhlarga nima yaratilishi ko'rinadi. Imtihonlar qoralama bo'lib yaratiladi, taklif etilgan vaqt 29-dekabr 08:30 dan 30-dekabr 18:00 gacha. Sana va vaqtni tekshirib, imtihonni o'zingiz e'lon qilasiz.",
+      },
+    ],
+    cta: { label: "Imtihonlarga o'tish", href: "/mentor/exams" },
+  },
+  {
     id: "ready-bonus-2026-12-17",
     date: "2026-12-17",
     audience: "student",

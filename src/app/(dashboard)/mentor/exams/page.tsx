@@ -3,6 +3,7 @@ import { getExamsForMentor } from "@/actions/exam.actions";
 import { ExamsManager } from "@/components/mentor/exams-manager";
 import { getAppSettings } from "@/lib/settings";
 import { GraduationCap } from "lucide-react";
+import { Q1ExamsCard } from "@/components/mentor/q1-exams-card";
 
 export const metadata = {
   title: "Imtihonlar boshqaruvi — ITXiva",
@@ -31,6 +32,8 @@ export default async function MentorExamsPage() {
           </p>
         </div>
       </div>
+
+      <Q1ExamsCard />
 
       <ExamsManager initialExams={exams} activeQuarter={settings.quarter} />
     </div>
