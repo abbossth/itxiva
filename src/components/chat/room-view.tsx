@@ -90,6 +90,8 @@ import { ShotGuard } from "./shot-guard";
 // keyingisi yuborilmaydi; tab yashirin bo'lsa — 10 s da bir.
 
 const POLL_MS = 2000;
+/** Ochilgandan keyin ko'rinish shuncha vaqt «Yangi xabarlar» chizig'ida (yoki pastda) qotirilib turadi */
+const PIN_MS = 4000;
 const POLL_HIDDEN_MS = 10_000;
 const TYPING_PING_MS = 3000;
 const VOICE_MAX_S = 120;
@@ -327,6 +329,10 @@ export function RoomView({
   const since = useRef<number>(0);
   const stick = useRef(true);
   const olderBusy = useRef(false);
+  /** Ro'yxat ichi (rasm, stiker, video yuklanib balandligi o'zgarishini kuzatish uchun) */
+  const contentRef = useRef<HTMLDivElement>(null);
+  /** Ochilgandan keyin bir necha soniya «Yangi xabarlar» chizig'i (yoki pastki qism) joyida turadi — o'quvchi o'zi aylantirmaguncha */
+  const pin = useRef<{ to: "unread" | "bottom"; until: number } | null>(null);
   /** Paketda kelgan xabarlar birin-ketin paydo bo'ladi: id → navbatdagi o'rni (pastdagisi birinchi) */
   const [stagger, setStagger] = useState<Record<string, number>>({});
   const [olderLoading, setOlderLoading] = useState(false);
@@ -404,12 +410,16 @@ export function RoomView({
               const line = document.getElementById(`unread-${room.id}`);
               if (el && line) {
                 el.scrollTop = Math.max(0, line.offsetTop - 12);
+                pin.current = { to: "unread", until: Date.now() + PIN_MS };
                 // Joy o'zgarmasa scroll hodisasi kelmaydi — «pastga» tugmasi shu yerda ko'rsatiladi
                 stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
                 setAway(el.scrollHeight - el.scrollTop - el.clientHeight > 320);
               } else scrollDown();
             });
-          } else if (d.messages.length && (stick.current || first)) scrollDown();
+          } else if (d.messages.length && (stick.current || first)) {
+            if (first) pin.current = { to: "bottom", until: Date.now() + PIN_MS };
+            scrollDown();
+          }
         } else setMessages((prev) => prev ?? []);
       }
       timer = setTimeout(() => void tick(), document.visibilityState === "visible" ? POLL_MS : POLL_HIDDEN_MS);
@@ -428,6 +438,38 @@ export function RoomView({
       window.removeEventListener(REFRESH_EVENT, pulled);
     };
   }, [room.id, me, unreadStart]);
+
+  // Rasm, stiker, video yoki havola kartasi keyin yuklanib, balandlik o'zgarsa, ko'rinish o'qilgan xabarlarga siljimasin:
+  // ochilish paytida — «Yangi xabarlar» chizig'i (yoki pastki qism) joyida qoladi, keyin — pastda turgan bo'lsa pastda qoladi.
+  useEffect(() => {
+    const el = listRef.current;
+    const content = contentRef.current;
+    if (!el || !content) return;
+    const keep = () => {
+      if (olderBusy.current) return;
+      const p = pin.current && pin.current.until > Date.now() ? pin.current : null;
+      if (p?.to === "unread") {
+        const line = document.getElementById(`unread-${room.id}`);
+        if (line) el.scrollTop = Math.max(0, line.offsetTop - 12);
+      } else if (p?.to === "bottom" || stick.current) el.scrollTop = el.scrollHeight;
+    };
+    const ro = new ResizeObserver(keep);
+    ro.observe(content);
+    // O'quvchi o'zi aylantirsa — endi qotirilmaydi
+    const release = () => (pin.current = null);
+    const opts = { passive: true } as const;
+    el.addEventListener("wheel", release, opts);
+    el.addEventListener("touchstart", release, opts);
+    el.addEventListener("pointerdown", release, opts);
+    el.addEventListener("keydown", release);
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("wheel", release);
+      el.removeEventListener("touchstart", release);
+      el.removeEventListener("pointerdown", release);
+      el.removeEventListener("keydown", release);
+    };
+  }, [room.id]);
 
   // Qoralama saqlanadi (tahrirlash paytida emas — u boshqa xabarning matni)
   useEffect(() => {
@@ -1004,6 +1046,7 @@ export function RoomView({
         }}
         className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain chat-wallpaper px-3 py-3"
       >
+        <div ref={contentRef}>
         {messages && hasMore && messages.length >= PAGE && (
           <p className="mb-2 flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-400">
             {olderLoading ? (
@@ -1077,6 +1120,7 @@ export function RoomView({
             {room.kind !== "dm" && <span>{typing.join(", ")} yozmoqda</span>}
           </div>
         )}
+        </div>
         </div>
         {/* Tepaga aylantirilganda: pastga tushish va shu orada kelgan yangi xabarlar soni */}
         {away && (

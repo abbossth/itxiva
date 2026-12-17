@@ -29,6 +29,22 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "chat-open-unread-2026-12-17",
+    date: "2026-12-17",
+    audience: "student",
+    badge: "Chat",
+    title: "Chat o'qilmagan xabardan davom etadi 💬",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "💬",
+        title: "«Yangi xabarlar» joyida ochiladi",
+        text: "Suhbatni ochganingizda chat birinchi o'qilmagan xabardan («Yangi xabarlar» chizig'idan) boshlanadi. Rasm, stiker yoki video keyin yuklanganda ham ko'rinish o'qilgan xabarlarga siljib ketmaydi. Yangi xabar bo'lmasa, eng oxirgi xabar ko'rinadi.",
+      },
+    ],
+    cta: { label: "Chatga o'tish", href: "/chat" },
+  },
+  {
     id: "exam-prompt-width-2026-12-17",
     date: "2026-12-17",
     audience: "student",
