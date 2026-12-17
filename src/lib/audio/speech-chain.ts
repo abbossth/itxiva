@@ -1,5 +1,5 @@
 // Nutq ovozini tozalash va balandlatish (brauzer, Web Audio): ovozli xabar, dumaloq video va jonli o'yin suhbati uchun.
-// 80 Hz dan past g'uvillash kesiladi → kompressor ovozni bir tekis qiladi (past gap ham eshitiladi) →
+// 80–100 Hz dan past g'uvillash va 7,5 kHz dan yuqori shitirlash kesiladi → (xabarlarda) gap orasidagi shovqin pasaytiriladi → kompressor ovozni bir tekis qiladi (past gap ham eshitiladi) →
 // qo'shimcha kuchaytirish → cheklovchi (limiter): baland qilinadi, lekin «yorilmaydi» (kliplanmaydi).
 
 /** Mikrofon uchun tavsiya etilgan sozlamalar: aks-sado va shovqin bostirish, avtomatik balandlik, mono 48 kHz */
@@ -11,12 +11,51 @@ export const MIC_CONSTRAINTS: MediaTrackConstraints = {
   sampleRate: 48_000,
 };
 
-/** input → tozalangan va balandlatilgan chiqish (oxirgi tugun) */
-export function speechChain(ctx: BaseAudioContext, input: AudioNode, makeup = 1.8): AudioNode {
+/** Shovqin darvozasi: gapirilmayotganda fon shovqini shuncha marta pasaytiriladi (butunlay o'chmaydi — tabiiy eshitiladi) */
+const GATE_FLOOR = 0.2;
+const GATE_OPEN = 0.012;
+const GATE_CLOSE = 0.007;
+const GATE_HOLD_MS = 250;
+
+/**
+ * input → tozalangan va balandlatilgan chiqish (oxirgi tugun).
+ * gate: true bo'lsa — gap orasidagi fon shovqini pasaytiriladi; darvozani to'xtatish — natijadagi `stopGate()`.
+ */
+export function speechChain(ctx: BaseAudioContext, input: AudioNode, makeup = 1.8, gate = false): AudioNode & { stopGate?: () => void } {
   const hp = ctx.createBiquadFilter();
   hp.type = "highpass";
-  hp.frequency.value = 80;
+  hp.frequency.value = gate ? 100 : 80;
   hp.Q.value = 0.7;
+  // Yuqori shitirlash (nutq uchun 7,5 kHz dan yuqorisi kerak emas)
+  const lp = ctx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = 7500;
+  lp.Q.value = 0.7;
+  const door = ctx.createGain();
+  let stopGate: (() => void) | undefined;
+  if (gate) {
+    const an = ctx.createAnalyser();
+    an.fftSize = 1024;
+    lp.connect(an);
+    const buf = new Float32Array(an.fftSize);
+    let openUntil = 0;
+    let open = true;
+    const id = setInterval(() => {
+      an.getFloatTimeDomainData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+      const rms = Math.sqrt(sum / buf.length);
+      const now = performance.now();
+      if (rms > GATE_OPEN || (open && rms > GATE_CLOSE)) openUntil = now + GATE_HOLD_MS;
+      const want = now < openUntil;
+      if (want !== open) {
+        open = want;
+        // Ochilish — tez (so'z boshi kesilmasin), yopilish — sekin (so'z oxiri yutilmasin)
+        door.gain.setTargetAtTime(want ? 1 : GATE_FLOOR, ctx.currentTime, want ? 0.005 : 0.08);
+      }
+    }, 20);
+    stopGate = () => clearInterval(id);
+  }
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -28;
   comp.knee.value = 10;
@@ -31,8 +70,8 @@ export function speechChain(ctx: BaseAudioContext, input: AudioNode, makeup = 1.
   limiter.ratio.value = 20;
   limiter.attack.value = 0.001;
   limiter.release.value = 0.08;
-  input.connect(hp).connect(comp).connect(gain).connect(limiter);
-  return limiter;
+  input.connect(hp).connect(lp).connect(door).connect(comp).connect(gain).connect(limiter);
+  return Object.assign(limiter, { stopGate });
 }
 
 /**
@@ -58,10 +97,13 @@ export async function enhanceMic(stream: MediaStream): Promise<{ stream: MediaSt
     const src = ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
     const dst = ctx.createMediaStreamDestination();
     dst.channelCount = 1;
-    speechChain(ctx, src).connect(dst);
+    // Xabarlar uchun: shovqin darvozasi bilan, kuchaytirish biroz yumshoqroq (fon shovqini ko'tarilmasin)
+    const out = speechChain(ctx, src, 1.5, true);
+    out.connect(dst);
     return {
       stream: dst.stream,
       close: () => {
+        out.stopGate?.();
         dst.stream.getTracks().forEach((t) => t.stop());
         void ctx.close().catch(() => {});
       },

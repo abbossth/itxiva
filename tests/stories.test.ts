@@ -105,6 +105,29 @@ describe("storis va instant", () => {
     expect((await GET(new NextRequest(`http://localhost/api/stories?s=${pub._id}`))).status).toBe(404);
   });
 
+  it("«Instantlarni yashirish»: boshqalarniki kelmaydi, storislar va o'zinikilar qoladi; sozlama chat sozlamalaridan", async () => {
+    const { setChatSettingsAction } = await import("@/actions/chat.actions");
+    const premium = { premiumUntil: new Date(Date.now() + 86_400_000) };
+    const ali = await User.create({ login: "ali", fullName: "Ali Valiyev", role: "student", passwordHash: "x", ...premium });
+    const vali = await User.create({ login: "vali", fullName: "Vali Karimov", role: "student", passwordHash: "x", ...premium });
+    actAs(sessionFor(ali));
+    expect((await post("instant")).status).toBe(200);
+    expect((await post("story", "Salom")).status).toBe(200);
+    actAs(sessionFor(vali));
+    expect((await post("instant")).status).toBe(200);
+    const kinds = async () => {
+      dropFeed();
+      const f = await getStoriesAction();
+      return f.success ? { hidden: f.data.instantsHidden, items: f.data.users.flatMap((u) => u.items.map((i) => `${u.mine ? "men" : "ali"}:${i.kind}`)).sort() } : null;
+    };
+    expect(await kinds()).toEqual({ hidden: false, items: ["ali:instant", "ali:story", "men:instant"] });
+    expect(await setChatSettingsAction({ hideInstants: true })).toMatchObject({ success: true, data: { hideInstants: true } });
+    expect(await kinds()).toEqual({ hidden: true, items: ["ali:story", "men:instant"] });
+    expect(await openInstantAction(String((await Story.findOne({ userId: ali._id, kind: "instant" }).lean())!._id))).toMatchObject({ success: true }); // havola bilan — baribir ochiladi
+    await setChatSettingsAction({ hideInstants: false });
+    expect((await kinds())?.hidden).toBe(false);
+  });
+
   it("faqat Premium joylaydi; instant bir marta; egasi/ustoz ko'rganlarni ko'radi va o'chiradi", async () => {
     const ali = await User.create({ login: "ali", fullName: "Ali Valiyev", role: "student", passwordHash: "x" });
     const vali = await User.create({ login: "vali", fullName: "Vali Karimov", role: "student", passwordHash: "x" });

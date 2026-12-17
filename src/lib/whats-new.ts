@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "instant-hide-2026-12-17",
+    date: "2026-12-17",
+    audience: "student",
+    badge: "Instant",
+    title: "Instantlarni yashirish mumkin ⚡",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🙈",
+        title: "Instantlar sizni chalg'itmasin",
+        text: "Chat → ⚙️ Sozlamalar → «Instantlar» bo'limida «Instantlarni yashirish»ni yoqing. Shunda boshqalarning instantlari va o'ngdagi kvadratcha ko'rinmaydi, o'zingiz esa yuborishingiz mumkin. Vaqtincha yashirish uchun kvadratchani o'ngga suring: 24 soatga yashirinadi, «Qaytarish» bilan darhol qaytadi.",
+      },
+    ],
+  },
+  {
     id: "voice-quality-2026-12-17",
     date: "2026-12-17",
     audience: "student",
@@ -39,7 +54,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "🎙️",
         title: "Ovozli va video xabarlar",
-        text: "Ovozli xabar va dumaloq video endi ikki barobar yuqori sifatda yoziladi. Past g'uvillash kesiladi, ovoz bir tekis va balandroq chiqadi. Past ovozda gapirsangiz ham eshitiladi, baland gapirsangiz ham «yorilmaydi».",
+        text: "Ovozli xabar va dumaloq video endi ikki barobar yuqori sifatda yoziladi. Past g'uvillash kesiladi, ovoz bir tekis va balandroq chiqadi. Gap orasidagi fon shovqini va shitirlash pasaytiriladi. Past ovozda gapirsangiz ham eshitiladi, baland gapirsangiz ham «yorilmaydi».",
       },
       {
         art: "emoji",

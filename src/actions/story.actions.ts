@@ -63,6 +63,8 @@ export interface StoriesFeed {
   isMentor: boolean;
   /** O'quv guruhi bormi («Guruhimga» tanlovi uchun) */
   hasGroup: boolean;
+  /** Sozlamada «Instantlarni yashirish» yoqilgan — boshqalarning instantlari kelmaydi */
+  instantsHidden: boolean;
 }
 
 async function me() {
@@ -100,7 +102,8 @@ export async function getStoriesAction(opts: { watch?: boolean } = {}): Promise<
   const s = await me();
   if (!s) return fail("Tizimga kiring");
   await connectToDatabase();
-  const [{ rows: list, people }, user] = await Promise.all([feedRows(), s.role === "mentor" ? null : User.findById(s.userId).select("premiumUntil").lean()]);
+  const [{ rows: list, people }, user] = await Promise.all([feedRows(), User.findById(s.userId).select("premiumUntil chatHideInstants").lean()]);
+  const hideInstants = Boolean(user?.chatHideInstants);
   const mentor = s.role === "mentor";
   // Obunalar — bitta indeksli so'rov (tasma uchun ham: obuna bo'linganlar oldinroq)
   const following = await followingIds(s.userId);
@@ -114,6 +117,8 @@ export async function getStoriesAction(opts: { watch?: boolean } = {}): Promise<
     const mine = uid === s.userId;
     const seen = x.kind === "instant" ? Boolean(instantOpenedAt(x, s.userId)) : x.views.some((v) => String(v.userId) === s.userId);
     if (x.kind === "instant" && seen && !mine) continue;
+    // «Instantlarni yashirish» — boshqalarniki ko'rinmaydi (ustozning «Kuzatuv» rejimidan tashqari)
+    if (x.kind === "instant" && hideInstants && !mine && !watchMode) continue;
     const entry = byUser.get(uid) ?? { userId: uid, name: u.fullName, role: u.role === "mentor" ? "mentor" : "student", mine, unseen: false, followed: following.has(uid), guard: u.guard && !mine, items: [] } as StoryUser;
     entry.items.push({
       id: String(x._id),
@@ -138,7 +143,7 @@ export async function getStoriesAction(opts: { watch?: boolean } = {}): Promise<
   }
   const last = (u: StoryUser) => u.items[u.items.length - 1]?.at ?? "";
   const users = [...byUser.values()].sort((a, b) => Number(b.mine) - Number(a.mine) || Number(b.unseen) - Number(a.unseen) || Number(b.followed) - Number(a.followed) || last(b).localeCompare(last(a)));
-  return { success: true, data: { users, canPost: mentor || isPremium(user?.premiumUntil), isMentor: mentor, hasGroup: Boolean(s.groupId) } };
+  return { success: true, data: { users, canPost: mentor || isPremium(user?.premiumUntil), isMentor: mentor, hasGroup: Boolean(s.groupId), instantsHidden: hideInstants && !watchMode } };
 }
 
 /** Ko'rildi (bir marta yoziladi) */

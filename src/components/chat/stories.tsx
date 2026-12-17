@@ -370,6 +370,23 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [shooting, setShooting] = useState(false);
+  // Vaqtincha yashirish (kvadratchani o'ngga surish) — shu qurilmada 24 soatga
+  const [snoozeUntil, setSnoozeUntil] = useState(() => {
+    try {
+      return typeof window === "undefined" ? 0 : Number(localStorage.getItem(SNOOZE_KEY)) || 0;
+    } catch {
+      return 0;
+    }
+  });
+  const [now] = useState(() => Date.now());
+  const snoozed = snoozeUntil > now;
+  const snooze = (until: number) => {
+    setSnoozeUntil(until);
+    try {
+      if (until) localStorage.setItem(SNOOZE_KEY, String(until));
+      else localStorage.removeItem(SNOOZE_KEY);
+    } catch {}
+  };
   const gallery = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
 
@@ -474,7 +491,23 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
       )}
 
       {/* Instant — storislardan alohida: o'ng o'rtada, yarmi ekran chetidan chiqib turgan kichik kvadrat */}
-      {instants.length > 0 && !view && <InstantDock users={instants} onOpen={() => setView({ kind: "instant", start: 0 })} />}
+      {instants.length > 0 && !view && !feed.instantsHidden && !snoozed && (
+        <InstantDock
+          users={instants}
+          onOpen={() => setView({ kind: "instant", start: 0 })}
+          onSnooze={() => {
+            snooze(Date.now() + SNOOZE_MS);
+            toast.info(
+              <span className="flex items-center gap-2">
+                Instantlar 24 soatga yashirildi
+                <button type="button" onClick={() => snooze(0)} className="cursor-pointer font-bold underline">
+                  Qaytarish
+                </button>
+              </span>
+            );
+          }}
+        />
+      )}
 
       {menu && (
         <>
@@ -555,6 +588,8 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
 }
 
 const DOCK_PX = 64;
+const SNOOZE_KEY = "itxiva_instant_snooze";
+const SNOOZE_MS = 24 * 3600_000;
 
 // Tezkor reaksiyalar: 5 ta — sukut bo'yicha mashhurlari, keyin shu foydalanuvchi ko'p bosganlari birinchi (faqat brauzerda saqlanadi)
 const QUICK_DEFAULT = ["❤️", "🔥", "😂", "😍", "👏"];
@@ -585,7 +620,11 @@ const MORE_REACTIONS = [...new Set([...QUICK_REACTIONS, ...REACTION_GROUPS.flatM
 
 /** O'ng o'rtadagi instant: kichik kvadrat, yarmi ekran chetidan tashqarida; bosilsa — to'liq ochiladi (boshqalarga bir marta).
  *  Ostida — tezkor reaksiyalar (egasiga shaxsiy xabar bo'lib boradi) va «+» bilan qolganlari. */
-function InstantDock({ users, onOpen }: { users: StoryUser[]; onOpen: () => void }) {
+function InstantDock({ users, onOpen, onSnooze }: { users: StoryUser[]; onOpen: () => void; onSnooze: () => void }) {
+  // O'ngga surish — vaqtincha yashirish (Instagram'dagidek)
+  const drag = useRef<{ x: number; id: number } | null>(null);
+  const swiped = useRef(false);
+  const [dx, setDx] = useState(0);
   const { toast } = useToast();
   const first = users[0];
   const item = first.items.find((i) => !i.seen) ?? first.items[0];
@@ -607,10 +646,37 @@ function InstantDock({ users, onOpen }: { users: StoryUser[]; onOpen: () => void
   };
   const chosen = sent[item.id];
   return (
-    <div className="fixed right-0 top-1/2 z-[44] flex -translate-y-1/2 flex-col items-end gap-1.5">
+    <div
+      className="fixed right-0 top-1/2 z-[44] flex -translate-y-1/2 touch-pan-y flex-col items-end gap-1.5"
+      style={dx ? { transform: `translate(${dx}px, -50%)`, opacity: Math.max(0.2, 1 - dx / 120) } : undefined}
+      onPointerDown={(e) => {
+        drag.current = { x: e.clientX, id: e.pointerId };
+        swiped.current = false;
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (!d || d.id !== e.pointerId) return;
+        const v = Math.max(0, e.clientX - d.x);
+        if (v > 8) swiped.current = true;
+        setDx(v);
+      }}
+      onPointerUp={() => {
+        const far = dx > 50;
+        drag.current = null;
+        setDx(0);
+        if (far) onSnooze();
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+        setDx(0);
+      }}
+    >
       <button
         type="button"
-        onClick={onOpen}
+        onClick={() => {
+          if (swiped.current) return void (swiped.current = false);
+          onOpen();
+        }}
         aria-label={`Instant — ${first.mine ? "sizniki" : first.name}${total > 1 ? `, jami ${total} ta` : ""}`}
         title={first.mine ? "Sizning instantingiz" : `${first.name} — instant`}
         className="relative translate-x-1/2 cursor-pointer transition-transform duration-300 ease-out hover:translate-x-[30%] focus-visible:translate-x-[30%]"

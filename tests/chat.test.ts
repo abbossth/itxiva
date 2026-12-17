@@ -199,7 +199,7 @@ describe("chat: javob, reaksiya, stiker", () => {
     expect(await chat.setChatSettingsAction({ hideReads: true })).toMatchObject({ success: false });
     expect(await chat.getChatSettingsAction()).toEqual({
       success: true,
-      data: { premium: false, hideReads: false, hideOnline: false, hideTyping: false, noScreenshot: false, dmFrom: "all", addFrom: "all", blocked: [] },
+      data: { premium: false, hideReads: false, hideOnline: false, hideTyping: false, noScreenshot: false, hideInstants: false, dmFrom: "all", addFrom: "all", blocked: [] },
     });
     expect(await names(group.id, "group")).toEqual(["Vali Karimov"]);
 

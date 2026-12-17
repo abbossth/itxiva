@@ -610,6 +610,22 @@ function ChatSettingsPanel({ role }: { role: "mentor" | "student" }) {
         </Row>
       </Section>
 
+      <Section title="Instantlar">
+        <Row
+          title="⚡ Instantlarni yashirish"
+          hint="Boshqalarning instantlari va o'ng tomondagi kvadratcha ko'rinmaydi. O'zingiz instant yuborishingiz mumkin. Vaqtincha yashirish uchun kvadratchani o'ngga suring (24 soatga)."
+        >
+          <Switch
+            on={s.hideInstants}
+            label="Instantlarni yashirish"
+            disabled={busy}
+            onToggle={() =>
+              void save({ hideInstants: !s.hideInstants }).then(() => window.dispatchEvent(new Event(REFRESH_EVENT)))
+            }
+          />
+        </Row>
+      </Section>
+
       {student && (
         <Section title="Kim bilan">
           <div className="space-y-1.5 py-2.5">
