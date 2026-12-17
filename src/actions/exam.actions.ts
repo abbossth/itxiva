@@ -915,6 +915,10 @@ export async function getExamsForMentor(): Promise<
       exam: IExamData;
       groupNames: string[];
       submissionsCount: number;
+      /** Imtihon guruhlaridagi o'quvchilar soni */
+      studentsTotal: number;
+      /** Hozirgi holat: boshlanmagan, ochiq, tugagan */
+      phase: "upcoming" | "open" | "ended";
     }>
   >
 > {
@@ -923,7 +927,7 @@ export async function getExamsForMentor(): Promise<
     await connectDB();
 
     // Ro'yxatga savollarning faqat soni kerak: savollar va to'g'ri javoblar sahifaga yuborilmaydi
-    const [exams, questionCounts, submissionsCounts] = await Promise.all([
+    const [exams, questionCounts, submissionsCounts, groupSizes] = await Promise.all([
       Exam.find().select("-questions").sort({ createdAt: -1 }).populate("groupIds", "name").lean(),
       Exam.aggregate<{ _id: mongoose.Types.ObjectId; n: number }>([{ $project: { n: { $size: { $ifNull: ["$questions", []] } } } }]),
       ExamSubmission.aggregate([
@@ -932,7 +936,13 @@ export async function getExamsForMentor(): Promise<
         { $group: { _id: { examId: "$examId", studentId: "$studentId" } } },
         { $group: { _id: "$_id.examId", count: { $sum: 1 } } },
       ]),
+      User.aggregate<{ _id: mongoose.Types.ObjectId; n: number }>([
+        { $match: { role: "student", groupId: { $ne: null }, isActive: { $ne: false } } },
+        { $group: { _id: "$groupId", n: { $sum: 1 } } },
+      ]),
     ]);
+    const groupSize = new Map(groupSizes.map((g) => [String(g._id), g.n]));
+    const nowMs = Date.now();
     const questionCount = new Map(questionCounts.map((q) => [q._id.toString(), q.n]));
 
     const countMap = new Map<string, number>();
@@ -966,6 +976,8 @@ export async function getExamsForMentor(): Promise<
         exam: examData,
         groupNames,
         submissionsCount: countMap.get(eId) || 0,
+        studentsTotal: examData.groupIds.reduce((s, g) => s + (groupSize.get(String(g)) ?? 0), 0),
+        phase: (nowMs < new Date(exam.startTime).getTime() ? "upcoming" : nowMs < new Date(exam.endTime).getTime() ? "open" : "ended") as "upcoming" | "open" | "ended",
       };
     });
 

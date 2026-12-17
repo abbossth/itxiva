@@ -29,6 +29,54 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "exams-menu-2026-12-17",
+    date: "2026-12-17",
+    audience: "student",
+    badge: "Imtihon",
+    title: "«Imtihonlar» — endi chap menyuda 🎓",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎓",
+        title: "Imtihonlarni topish oson",
+        text: "Imtihonlar endi chap menyuda alohida bo'lim. Yonidagi raqam — hali topshirmagan ochiq imtihonlaringiz soni. Sahifa tepasida «2 / 4 topshirildi» va keyingi imtihonga olib boruvchi «Boshlash» tugmasi bor.",
+      },
+      {
+        art: "emoji",
+        emoji: "🛡️",
+        title: "Imtihon paytida hech narsa xalaqit bermaydi",
+        text: "Imtihon ishlayotganingizda sayt yangilansa ham, javoblaringiz va vaqtingiz saqlanadi. Bildirishnoma, chat va boshqa oynalar chiqmaydi. Yangilanish imtihonni topshirganingizdan keyin o'rnatiladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "⏰",
+        title: "Eslatmalar",
+        text: "Ochiq imtihonni topshirmagan bo'lsangiz, kuniga 3 marta (08:00, 13:00, 19:00) chatda va Telegram botda eslatma keladi. Hammasini topshirgach eslatmalar to'xtaydi. Telegram'dagisini Profil → Bildirishnomalar → «Imtihon eslatmasi» orqali o'chirish mumkin.",
+      },
+    ],
+  },
+  {
+    id: "exam-series-mentor-2026-12-17",
+    date: "2026-12-17",
+    audience: "mentor",
+    badge: "Imtihon",
+    title: "Har sinf uchun 4 ta tayyor imtihon 🗂",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🗂",
+        title: "16 ta imtihon bir tugmada",
+        text: "«Imtihonlar boshqaruvi»da yangi karta paydo bo'ldi: 8, 9, 10 va 11-sinflar uchun 4 tadan imtihon. Har birida 25 ta test va 5 ta yozma topshiriq bor, jami 100 ball. Savollar 1-chorak mavzularidan olingan va hech bir imtihonda takrorlanmaydi. Muddatni o'zingiz tanlaysiz, qoralama qilib saqlashingiz yoki darhol e'lon qilishingiz mumkin. Avval nima yaratilishini ko'rib chiqasiz.",
+      },
+      {
+        art: "emoji",
+        emoji: "📊",
+        title: "Kim topshirdi — bir qarashda",
+        text: "Har bir imtihon kartasida «Topshirdi: 12 / 20» va progress chizig'i, shuningdek «Hozir ochiq», «Boshlanmagan» yoki «Vaqti tugagan» belgisi chiqadi. Topshirmagan o'quvchilarga hammasini ishlab bo'lguncha kuniga 3 marta chatda (sizning nomingizdan) va Telegram'da eslatma yuboriladi.",
+      },
+    ],
+  },
+  {
     id: "instant-hide-2026-12-17",
     date: "2026-12-17",
     audience: "student",

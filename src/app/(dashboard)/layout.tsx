@@ -31,6 +31,8 @@ import { toDateKey } from "@/lib/schedule";
 import { LevelBackdrop } from "@/components/layout/level-ambience";
 import { AnnouncementModal } from "@/components/announcements/announcement-modal";
 import { ChatDock } from "@/components/chat/chat-dock";
+import { ExamQuiet } from "@/components/exams/exam-quiet";
+import { pendingExamCount } from "@/lib/exams/pending";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { BirthdayCelebration, type BirthdayInfo } from "@/components/birthday/birthday-celebration";
 import { BIRTHDAY_COINS, todaysBirthdays } from "@/lib/birthdays";
@@ -51,7 +53,7 @@ export default async function DashboardLayout({
   }
   await connectToDatabase();
 
-  const [orders, homework, quests, chat, cookieStore, settings, levelState] = await Promise.all([
+  const [orders, homework, quests, chat, cookieStore, settings, levelState, exams] = await Promise.all([
     getOrdersBadgeCount(),
     getHomeworkBadgeCount(),
     getQuestsBadgeCount(),
@@ -60,6 +62,7 @@ export default async function DashboardLayout({
     cookies(),
     getAppSettings(),
     getStudentLevelState(),
+    session.role === "student" ? pendingExamCount(session.userId, session.groupId).catch(() => 0) : 0,
   ]);
   // Balans va bezak sozlamasi daraja holati bilan birga o'qiladi; gamifikatsiya o'chiq bo'lsagina alohida so'rov
   const me =
@@ -73,7 +76,7 @@ export default async function DashboardLayout({
   const sidebarCollapsed = cookieStore.get(SIDEBAR_COOKIE)?.value === "1";
   const gamification = settings.gamification.enabled;
   const promos = session.role === "mentor" ? await Promo.countDocuments({ status: "pending" }).catch(() => 0) : 0;
-  const badges = { orders, homework, quests, chat, promos };
+  const badges = { orders, homework, quests, chat, promos, exams };
   // Tug'ilgan kun: egasining ekrani kun bo'yi bezatiladi; guruhdoshlar va ustozga — tabrik (dars bo'lsa — dars paytidan)
   const birthdays = await todaysBirthdays().catch(() => []);
   const myBirthday = session.role === "student" ? birthdays.find((p) => p.id === session.userId) : undefined;
@@ -106,7 +109,11 @@ export default async function DashboardLayout({
         </div>
       )}
 
-      {(birthday.me || birthday.mates.length > 0) && <BirthdayCelebration info={birthday} />}
+      {(birthday.me || birthday.mates.length > 0) && (
+        <ExamQuiet>
+          <BirthdayCelebration info={birthday} />
+        </ExamQuiet>
+      )}
 
       {/* Sticky Top Header */}
       <Header user={session} balance={balance} ambience={ambience ?? undefined} level={studentLevel} />
@@ -130,6 +137,8 @@ export default async function DashboardLayout({
       {/* Mobile Bottom Navigation Bar */}
       <MobileNav role={session.role} badges={badges} gamification={gamification} />
 
+      {/* Imtihon paytida: quyidagi oynalar, tabriklar, chat oynasi va takliflar chiqmaydi (imtihon tugagach — chiqadi) */}
+      <ExamQuiet>
       {/* Yangi daraja: o'quvchi keyingi kirishida bir marta tabriklanadi */}
       {levelState?.levelUp && <LevelUpModal key={levelState.levelUp.level} info={levelState.levelUp} />}
 
@@ -137,8 +146,6 @@ export default async function DashboardLayout({
       {/* Jarima (sababsiz qoldirish, topshirilmagan vazifa): qancha coin olingani va sababi — tabrikdan oldin */}
       {/* Guruhda jonli o'yin ochilganda: ekran o'rtasida "Qo'shilish" (header tugmasi ham shu holatdan) */}
       {session.role === "student" && <LiveGameNotice />}
-      {/* O'quvchi: 100 belgidan uzun matnni nusxalab ham, yozish maydonlariga qo'yib ham bo'lmaydi */}
-      {session.role === "student" && <PasteLimit />}
       <ChatDock me={session.userId} role={session.role} />
       {/* Ilova (PWA) rejimida: tepadan pastga tortib yangilash */}
       <PullToRefresh />
@@ -152,6 +159,9 @@ export default async function DashboardLayout({
       {/* O'quvchiga — o'quvchilarga tegishli, mentorga — mentorga tegishli o'zgarishlar */}
       <WhatsNewModal waitForLevelUp={Boolean(levelState?.levelUp)} />
       {practice && examDaysLeft !== null && examDaysLeft <= 14 && <ExamReminder daysLeft={examDaysLeft} examDate={practice.examDate} todayKey={toDateKey()} />}
+      </ExamQuiet>
+      {/* O'quvchi: 100 belgidan uzun matnni nusxalab ham, yozish maydonlariga qo'yib ham bo'lmaydi */}
+      {session.role === "student" && <PasteLimit />}
 
       {/* Ctrl+K: sahifalar va amallarni qidirish (kontenti birinchi ochilganda yuklanadi) */}
       <CommandPaletteTrigger role={session.role} gamification={gamification} />

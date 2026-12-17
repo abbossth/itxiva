@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "@/components/ui/link";
 import { IExamData } from "@/lib/db/models/exam.model";
-import { startExamAttemptAction } from "@/actions/exam.actions";
+import { examAct } from "@/lib/exams/exam-api";
 import { Button } from "@/components/ui/button";
 import { MAX_EXAM_VIOLATIONS } from "@/lib/exam-proctoring";
 import {
@@ -74,11 +74,14 @@ export function ExamStartCard({ exam, attemptNumber = 1 }: ExamStartCardProps) {
     }
 
     try {
-      const res = await startExamAttemptAction(exam._id.toString());
+      const res = await examAct("start", exam._id.toString());
       if (!res.success) {
         setError(res.error || "Imtihonni boshlashda xatolik yuz berdi");
         setStarting(false);
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      } else if (document.documentElement.dataset.siteStale === "1") {
+        // Sayt shu orada yangilangan — imtihon yangi versiyada ochiladi
+        window.location.reload();
       } else {
         router.refresh();
       }

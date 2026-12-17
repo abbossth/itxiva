@@ -3,10 +3,13 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { RefreshCw } from "lucide-react";
+import { useExamBusy } from "@/lib/exam-focus";
 
 // Sayt yangi versiyaga o'tsa (deploy), eski ochiq sahifa serverdagi yangi kod bilan mos kelmay qoladi.
 // Jonli o'yin sahifalari darhol o'zini yangilaydi (o'yin hamma uchun bir xil ishlashi shart),
 // boshqa sahifalarda — kichik "Yangilash" tugmasi chiqadi (yozilayotgan matn yo'qolmasin).
+// Imtihon paytida hech narsa chiqmaydi: imtihon API orqali ishlaydi (versiyaga bog'liq emas), topshirilgach sahifa
+// yangi versiyada ochiladi (<html data-site-stale="1"> belgisi bo'yicha).
 
 const BUILD = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
 const CHECK_MS = 30_000;
@@ -15,6 +18,10 @@ export function VersionWatcher() {
   const pathname = usePathname();
   const [stale, setStale] = useState(false);
   const live = /^\/(mentor\/)?live\//.test(pathname ?? "");
+  const exam = useExamBusy();
+  useEffect(() => {
+    if (stale) document.documentElement.dataset.siteStale = "1";
+  }, [stale]);
 
   useEffect(() => {
     if (BUILD === "dev") return;
@@ -52,7 +59,7 @@ export function VersionWatcher() {
     return () => clearInterval(t);
   }, [stale, live]);
 
-  if (!stale || live) return null;
+  if (!stale || live || exam) return null;
   return (
     <button
       type="button"

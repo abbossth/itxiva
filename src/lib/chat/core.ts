@@ -649,6 +649,8 @@ export async function postChatMessage(
     mentionIds?: string[];
     /** Uzatilgan xabar: asl muallif ismi */
     forwardedFrom?: string | null;
+    /** Telegram'ga «yangi xabar» bildirishnomasi yuborilmasin (masalan, eslatma Telegram'ga o'z shablonida alohida boradi) */
+    silentTelegram?: boolean;
   }
 ): Promise<PostResult> {
   await connectToDatabase();
@@ -704,7 +706,7 @@ export async function postChatMessage(
     push: [] as string[],
   }));
   const roomTitle = await roomTitleOf(room);
-  if (targets.telegram.length > 0) {
+  if (targets.telegram.length > 0 && !body.silentTelegram) {
     const { notifyMany } = await import("@/lib/notifications/notify");
     for (const why of ["dm", "mention", "reply"] as const) {
       const ids = targets.telegram.filter((t) => t.reason === why).map((t) => t.id);

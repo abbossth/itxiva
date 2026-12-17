@@ -39,6 +39,8 @@ interface ExamsManagerProps {
     exam: IExamData;
     groupNames: string[];
     submissionsCount: number;
+    studentsTotal?: number;
+    phase?: "upcoming" | "open" | "ended";
   }>;
   /** Platforma sozlamalaridagi joriy chorak — sahifa shu chorak bilan ochiladi */
   activeQuarter: number;
@@ -154,7 +156,8 @@ export function ExamsManager({ initialExams, activeQuarter }: ExamsManagerProps)
         </Card>
       ) : (
         <div className="space-y-4">
-          {filteredExams.map(({ exam, groupNames, submissionsCount }) => {
+          {filteredExams.map(({ exam, groupNames, submissionsCount, studentsTotal = 0, phase }) => {
+            const pct = studentsTotal > 0 ? Math.min(100, Math.round((submissionsCount / studentsTotal) * 100)) : 0;
             const eId = exam._id.toString();
             const isPubLoading = actionLoading[eId];
             const isResLoading = actionLoading[`results-${eId}`];
@@ -170,6 +173,17 @@ export function ExamsManager({ initialExams, activeQuarter }: ExamsManagerProps)
                       <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400">
                         {exam.quarter}-chorak
                       </span>
+                      {exam.isPublished && phase === "open" && (
+                        <span className="flex items-center gap-1 rounded-lg bg-emerald-500 px-2 py-0.5 text-xs font-bold text-white">
+                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" /> Hozir ochiq
+                        </span>
+                      )}
+                      {exam.isPublished && phase === "upcoming" && (
+                        <span className="rounded-lg bg-sky-500/10 px-2 py-0.5 text-xs font-bold text-sky-600 dark:text-sky-400">Boshlanmagan</span>
+                      )}
+                      {phase === "ended" && (
+                        <span className="rounded-lg bg-slate-500/10 px-2 py-0.5 text-xs font-bold text-slate-500">Vaqti tugagan</span>
+                      )}
 
                       {exam.isPublished ? (
                         <Badge variant="teal" className="flex items-center gap-1">
@@ -261,6 +275,23 @@ export function ExamsManager({ initialExams, activeQuarter }: ExamsManagerProps)
                     </span>
                   </div>
                 </div>
+
+                {exam.isPublished && studentsTotal > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-600 dark:text-slate-300">
+                        Topshirdi: <b className="tabular-nums">{submissionsCount}</b> / {studentsTotal}
+                      </span>
+                      <span className="font-bold tabular-nums text-teal-600 dark:text-teal-400">{pct}%</span>
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <div
+                        className={`h-full rounded-full transition-all duration-700 ${pct >= 100 ? "bg-emerald-500" : "bg-gradient-to-r from-teal-500 to-emerald-500"}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
 
                 {/* Submissions & Toggles Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">

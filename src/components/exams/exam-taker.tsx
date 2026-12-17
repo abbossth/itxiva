@@ -6,7 +6,8 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { IExamData } from "@/lib/db/models/exam.model";
 import { IExamSubmissionData, IExamAnswer } from "@/lib/db/models/exam-submission.model";
-import { saveExamDraftAction, submitExamAction } from "@/actions/exam.actions";
+import { examAct } from "@/lib/exams/exam-api";
+import { setExamBusy } from "@/lib/exam-focus";
 import { ExamTimer } from "./exam-timer";
 import { NavigatorLegend, QuestionNavigator } from "./exam-navigator";
 import { ExamShieldNotice, ExamWatermark, ProctorOverlay, useExamProctoring, useExamShield } from "./exam-proctor";
@@ -69,10 +70,27 @@ export function ExamTaker({
 
   const isSubmittingRef = useRef(false);
   const getAnswers = useCallback(() => Object.values(answersRef.current), []);
+  // Imtihon rejimi: boshqa oynalar, chat, yangiliklar va «Sayt yangilandi» chiqmaydi (tugagach — qaytadi)
+  useEffect(() => {
+    setExamBusy(true);
+    return () => setExamBusy(false);
+  }, []);
+  /** Imtihondan chiqish: shu orada sayt yangilangan bo'lsa — to'liq qayta yuklanadi (yangi versiya), aks holda — tez o'tish */
+  const leave = useCallback(
+    (href: string | null) => {
+      setExamBusy(false);
+      const stale = document.documentElement.dataset.siteStale === "1";
+      if (href === null) return stale ? window.location.reload() : router.refresh();
+      if (stale) return window.location.assign(href);
+      router.push(href);
+      router.refresh();
+    },
+    [router]
+  );
   const onLocked = useCallback(() => {
     // Server urinishni yopdi: sahifa yangilanib, yopilgan imtihon kartasi ko'rsatiladi
-    setTimeout(() => router.refresh(), 2500);
-  }, [router]);
+    setTimeout(() => leave(null), 2500);
+  }, [leave]);
   const proctor = useExamProctoring({
     examId: exam._id.toString(),
     initialViolations: initialSubmission.violations ?? 0,
@@ -122,10 +140,8 @@ export function ExamTaker({
     if (snapshot === lastSaved.current) return;
     try {
       setSavingDraft(true);
-      await saveExamDraftAction({
-        examId: exam._id,
-        answers: answersList,
-      });
+      const r = await examAct("save", { examId: exam._id, answers: answersList });
+      if (!r.success) throw new Error(r.error);
       lastSaved.current = snapshot;
       setLastSavedTime(
         `Saqlandi: ${new Date().toLocaleTimeString("uz-UZ", {
@@ -241,10 +257,7 @@ export function ExamTaker({
 
     try {
       const answersList = Object.values(answersRef.current);
-      const res = await submitExamAction({
-        examId: exam._id,
-        answers: answersList,
-      });
+      const res = await examAct("submit", { examId: exam._id, answers: answersList });
 
       if (!res.success) {
         setError(res.error || "Imtihonni topshirishda xatolik yuz berdi");
@@ -253,8 +266,7 @@ export function ExamTaker({
       } else {
         // O'quvchining o'zi topshirdi — to'liq ekrandan chiqish ogohlantirish hisoblanmaydi (isSubmittingRef)
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-        router.push("/exams");
-        router.refresh();
+        leave("/exams");
       }
     } catch {
       setError("Server bilan aloqada xatolik yuz berdi");

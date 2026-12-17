@@ -16,6 +16,7 @@ export interface NotificationPayloads {
   lesson_new: { lessonId: string; lessonTitle: string; hasHomework?: boolean; /** Darsdagi vazifa endi ochildi */ homeworkOpened?: boolean; dueLabel?: string };
   material_new: { lessonId: string; lessonTitle: string; materialTitle: string };
   exam_new: { kind: "quiz" | "exam"; title: string; href: string; startsAt?: string | null };
+  exam_reminder: { exams: { title: string; ends: string }[] };
   homework_due: { lessonId: string; lessonTitle: string; dueLabel: string; /** Mentor qo'lda yuborgan eslatma */ fromMentor?: boolean };
   coins_changed: {
     amount: number;
@@ -331,6 +332,16 @@ const templates: { [T in NotificationType]: (p: NotificationPayloads[T]) => Mess
   order_new: (p) => ({
     text: `🛒 ${b("Do'konda yangi buyurtma")}\n${escapeHtml(p.studentName)}\n${escapeHtml(p.productTitle)} — ${b(`${p.price} coin`)}`,
     button: link("Buyurtmalarni ochish", "/mentor/orders"),
+  }),
+  exam_reminder: (p) => ({
+    text: [
+      `⏰ ${b(`Sizda hali ${p.exams.length} ta imtihon topshirilmagan`)}`,
+      "",
+      ...p.exams.map((e, i) => `${i + 1}. ${escapeHtml(e.title)}\n    ⌛ ${escapeHtml(e.ends)} gacha`),
+      "",
+      "Saytdagi «Imtihonlar» bo'limiga kiring va topshiring. Hammasini topshirmaguningizcha eslatib turamiz.",
+    ].join("\n"),
+    button: link("🎓 Imtihonlarni ochish", "/exams"),
   }),
   exam_finished: (p) => ({
     text: [

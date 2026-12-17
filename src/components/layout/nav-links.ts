@@ -53,7 +53,7 @@ export interface NavLink {
   more?: true;
 }
 
-export type NavBadgeKind = "orders" | "homework" | "quests" | "chat" | "promos";
+export type NavBadgeKind = "orders" | "homework" | "quests" | "chat" | "promos" | "exams";
 export type NavBadges = Partial<Record<NavBadgeKind, number>>;
 
 export const MENTOR_LINKS: NavLink[] = [
@@ -129,7 +129,9 @@ export const MENTOR_SECTIONS: { label: string; tabs: NavTab[] }[] = [
 // ichida (sahifa tepasidagi tablar orqali). Profil yon menyuning pastidagi kartadan ochiladi.
 export const STUDENT_LINKS: NavLink[] = [
   { href: "/", label: "Bosh sahifa", shortLabel: "Bosh", icon: LayoutDashboard, primary: true },
-  { href: "/lessons", label: "Darslarim", shortLabel: "Darslar", icon: BookOpen, primary: true, badge: "homework", badgeHref: "/homework", match: ["/homework", "/exams"] },
+  { href: "/lessons", label: "Darslarim", shortLabel: "Darslar", icon: BookOpen, primary: true, badge: "homework", badgeHref: "/homework", match: ["/homework"] },
+  // Imtihonlar — alohida bo'lim (nishon: hozir ochiq, lekin hali topshirilmagan imtihonlar soni)
+  { href: "/exams", label: "Imtihonlar", shortLabel: "Imtihon", icon: GraduationCap, badge: "exams" },
   { href: "/quests", label: "Topshiriqlar", shortLabel: "Topshiriq", icon: Target, gamification: true, primaryWithGamification: true, match: ["/achievements"] },
   // Imtihon mavsumi: testlar mobil pastki panelda (Reyting "Yana" ichiga o'tdi)
   { href: "/practice", label: "Testlar", shortLabel: "Testlar", icon: ListChecks, primary: true },
@@ -148,7 +150,6 @@ export const STUDENT_SECTIONS: { label: string; tabs: NavTab[] }[] = [
     tabs: [
       { href: "/lessons", label: "Darslar", icon: BookOpen },
       { href: "/homework", label: "Vazifalar", icon: ClipboardCheck, badge: "homework" },
-      { href: "/exams", label: "Imtihonlar", icon: GraduationCap },
     ],
   },
   {

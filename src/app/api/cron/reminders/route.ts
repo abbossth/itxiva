@@ -11,6 +11,7 @@ import { celebrateBirthdays } from "@/lib/birthdays";
 import { connectToDatabase } from "@/lib/db/connect";
 import { applyLessonDateFixes } from "@/lib/lesson-plan-fixes";
 import { autoPublishTodayLessons } from "@/lib/auto-publish";
+import { remindPendingExams } from "@/lib/exams/pending";
 
 // Har 5 daqiqada GitHub Actions chaqiradi (.github/workflows/lesson-reminders.yml):
 // Vercel'ning bepul tarifida cron kuniga bir martadan ortiq ishlamaydi.
@@ -66,7 +67,12 @@ export async function GET(req: NextRequest) {
       console.error("Auto publish error:", error);
       return null;
     });
-    return NextResponse.json({ ok: true, lessons, closedSessions, homeworkPenalties, liveGames, studentLobbies, dailyGame, birthdays, gamificationFixes, lessonDateFix, autoPublished });
+    // Ochiq imtihonni topshirmaganlarga: kuniga 3 marta (08:00, 13:00, 19:00) chatda va Telegram'da eslatma
+    const examReminders = await remindPendingExams().catch((error) => {
+      console.error("Exam reminder error:", error);
+      return null;
+    });
+    return NextResponse.json({ ok: true, examReminders, lessons, closedSessions, homeworkPenalties, liveGames, studentLobbies, dailyGame, birthdays, gamificationFixes, lessonDateFix, autoPublished });
   } catch (error) {
     console.error("Reminder cron error:", error);
     return NextResponse.json({ ok: false }, { status: 500 });

@@ -9,7 +9,7 @@ export type DirectSender = { userId: string; role: "mentor" | "student"; groupId
  * Shaxsiy xabar: suhbat bo'lmasa yaratiladi (oluvchining «kim yoza oladi» sozlamasi va bloklashi hisobga olinadi).
  * Natija — suhbat id yoki sabab (yuborilmagan bo'lsa).
  */
-export async function sendDirect(me: DirectSender, toId: string, text: string): Promise<{ ok: true; roomId: string } | { ok: false; error: string }> {
+export async function sendDirect(me: DirectSender, toId: string, text: string, opts: { silentTelegram?: boolean } = {}): Promise<{ ok: true; roomId: string } | { ok: false; error: string }> {
   const v = { userId: me.userId, role: me.role, groupId: me.groupId ?? null, fullName: me.fullName };
   const key = dmKeyOf(me.userId, toId);
   if (!(await ChatRoom.exists({ dmKey: key })) && (await refusing([toId], v, "dm")).has(toId)) return { ok: false, error: "Bu foydalanuvchi shaxsiy xabarlarni cheklagan" };
@@ -19,6 +19,6 @@ export async function sendDirect(me: DirectSender, toId: string, text: string): 
     { upsert: true, returnDocument: "after" }
   ).lean();
   if (!room) return { ok: false, error: "Suhbat topilmadi" };
-  const posted = await postChatMessage(String(room._id), v, { text });
+  const posted = await postChatMessage(String(room._id), v, { text, silentTelegram: opts.silentTelegram });
   return posted.ok ? { ok: true, roomId: String(room._id) } : { ok: false, error: posted.error };
 }

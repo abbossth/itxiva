@@ -6,6 +6,7 @@ export type NotificationType =
   | "lesson_new"
   | "material_new"
   | "exam_new"
+  | "exam_reminder"
   | "homework_due"
   | "coins_changed"
   | "order_status"
@@ -46,6 +47,7 @@ export const STUDENT_NOTIFICATIONS: NotificationOption[] = [
   { type: "lesson_new", label: "Yangi dars", description: "Guruhingizga yangi dars nashr etilganda" },
   { type: "material_new", label: "Yangi material", description: "Darsga video, fayl yoki havola qo'shilganda" },
   { type: "exam_new", label: "Yangi test yoki imtihon", description: "Test yoki imtihon e'lon qilinganda" },
+  { type: "exam_reminder", label: "Imtihon eslatmasi", description: "Ochiq imtihonni hali topshirmagan bo'lsangiz — kuniga 3 marta (08:00, 13:00, 19:00), hammasini topshirguningizcha" },
   { type: "homework_due", label: "Vazifa muddati yaqin", description: "Muddat tugashiga bir kun qolganda eslatma" },
   { type: "coins_changed", label: "Coin o'zgarishi", description: "Coin berilganda yoki olinganda, sababi bilan" },
   { type: "order_status", label: "Buyurtma holati", description: "Buyurtma qabul qilindi, rad etildi yoki topshirildi" },

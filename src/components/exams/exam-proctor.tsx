@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AlertTriangle, Lock, Maximize } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { recordExamViolationAction } from "@/actions/exam.actions";
+import { examAct } from "@/lib/exams/exam-api";
 import type { IExamAnswer } from "@/lib/db/models/exam-submission.model";
 import { MAX_EXAM_VIOLATIONS } from "@/lib/exam-proctoring";
 
@@ -59,7 +59,7 @@ export function useExamProctoring({
       lastAt.current = now;
       setWarning(kind);
       try {
-        const res = await recordExamViolationAction({ examId, answers: getAnswers(), kind });
+        const res = await examAct<{ violations: number; locked: boolean }>("violation", { examId, answers: getAnswers(), kind });
         if (!res.success || !res.data) return;
         setViolations(res.data.violations);
         if (res.data.locked) {
