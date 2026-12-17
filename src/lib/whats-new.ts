@@ -54,7 +54,13 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "🎙️",
         title: "Ovozli va video xabarlar",
-        text: "Ovozli xabar va dumaloq video endi ikki barobar yuqori sifatda yoziladi. Past g'uvillash kesiladi, ovoz bir tekis va balandroq chiqadi. Gap orasidagi fon shovqini va shitirlash pasaytiriladi. Past ovozda gapirsangiz ham eshitiladi, baland gapirsangiz ham «yorilmaydi».",
+        text: "Ovozli xabar va dumaloq video endi ikki barobar yuqori sifatda yoziladi. Past g'uvillash kesiladi, ovoz bir tekis va balandroq chiqadi. Fon shovqini (shamol, mashina, ventilyator, klaviatura, odamlar g'ovuri) maxsus neyron tarmoq yordamida deyarli butunlay o'chiriladi, aks-sado ham bostiriladi. Past ovozda gapirsangiz ham eshitiladi, baland gapirsangiz ham «yorilmaydi».",
+      },
+      {
+        art: "emoji",
+        emoji: "⏩",
+        title: "Tezlashtirib eshiting: 1x · 1.25x · 1.5x · 2x",
+        text: "Ovozli xabar va dumaloq videoda «1x» tugmasini bosing: tezlik 1.25x → 1.5x → 2x → 1x bo'lib almashadi. Ovoz ohangi o'zgarmaydi. Tanlovingiz barcha xabarlar uchun eslab qolinadi.",
       },
       {
         art: "emoji",

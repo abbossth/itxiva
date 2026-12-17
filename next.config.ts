@@ -17,7 +17,8 @@ const arenaOrigin = (() => {
 // Next.js o'zining inline skriptlarini nonce'siz chiqaradi — shu sabab 'unsafe-inline' qoldirilgan.
 const contentSecurityPolicy = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  // 'wasm-unsafe-eval' — faqat WebAssembly (ovozdagi shovqinni o'chiruvchi RNNoise), JS eval emas
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",

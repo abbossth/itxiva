@@ -84,7 +84,8 @@ import { DeleteChatModal, ForwardModal, RoomMenu, RoomPeopleModal, presenceLine,
 import { Initials, PeoplePicker } from "./people-picker";
 import { VideoNotePlayer, VideoNoteRecorder } from "./video-note";
 import { haptic } from "@/lib/haptics";
-import { MIC_CONSTRAINTS, enhanceMic } from "@/lib/audio/speech-chain";
+import { MIC_CONSTRAINTS, enhanceMic, preloadNoiseSuppressor } from "@/lib/audio/speech-chain";
+import { applyRate, cycleRate, rateLabel, usePlaybackRate } from "./playback-rate";
 import { ShotGuard } from "./shot-guard";
 
 // Bitta suhbat. Tezlik uchun: birinchi ochilishda faqat oxirgi 30 ta xabar, yuqoriga aylantirganda yana 30 tadan;
@@ -865,6 +866,7 @@ export function RoomView({
   const onNotePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0 || sending) return;
     e.preventDefault();
+    preloadNoiseSuppressor();
     // Barmoq tugmadan chiqsa ham hodisalar shu yerga kelaveradi
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -1966,6 +1968,8 @@ const Bubble = memo(function Bubble({
 /** Ovozli xabar: ijro/pauza, o'tish chizig'i; fayl faqat bosilganda yuklanadi */
 function VoicePlayer({ id, duration, mine }: { id: string; duration: number; mine: boolean }) {
   const ref = useRef<HTMLAudioElement>(null);
+  const rate = usePlaybackRate();
+  useEffect(() => applyRate(ref.current, rate), [rate]);
   const [playing, setPlaying] = useState(false);
   const [pos, setPos] = useState(0);
   const toggle = () => {
@@ -1985,7 +1989,10 @@ function VoicePlayer({ id, duration, mine }: { id: string; duration: number; min
         data-chat-voice
         preload="none"
         src={`/api/chat/media?m=${id}`}
-        onPlay={() => setPlaying(true)}
+        onPlay={(e) => {
+          applyRate(e.currentTarget, rate);
+          setPlaying(true);
+        }}
         onPause={() => setPlaying(false)}
         onEnded={() => {
           setPlaying(false);
@@ -2016,7 +2023,17 @@ function VoicePlayer({ id, duration, mine }: { id: string; duration: number; min
         >
           <span className={cn("absolute inset-y-0 left-0 rounded-full", mine ? "bg-white" : "bg-teal-600")} style={{ width: `${Math.min(100, (pos / total) * 100)}%` }} />
         </div>
-        <span className="text-[11px] tabular-nums opacity-80">{mmss(playing || pos ? pos : duration)}</span>
+        <span className="flex items-center justify-between gap-2 text-[11px] tabular-nums opacity-80">
+          {mmss(playing || pos ? pos : duration)}
+          <button
+            type="button"
+            onClick={cycleRate}
+            aria-label={`Eshitish tezligi ${rateLabel(rate)} — almashtirish`}
+            className={cn("cursor-pointer rounded-full px-1.5 py-px text-[10px] font-bold", mine ? "bg-white/25 text-white" : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200")}
+          >
+            {rateLabel(rate)}
+          </button>
+        </span>
       </div>
     </div>
   );

@@ -1,6 +1,8 @@
 // Nutq ovozini tozalash va balandlatish (brauzer, Web Audio): ovozli xabar, dumaloq video va jonli o'yin suhbati uchun.
 // 80–100 Hz dan past g'uvillash va 7,5 kHz dan yuqori shitirlash kesiladi → (xabarlarda) gap orasidagi shovqin pasaytiriladi → kompressor ovozni bir tekis qiladi (past gap ham eshitiladi) →
 // qo'shimcha kuchaytirish → cheklovchi (limiter): baland qilinadi, lekin «yorilmaydi» (kliplanmaydi).
+// Xabarlarda bundan tashqari RNNoise (ochiq kodli neyron tarmoq, brauzerda — WASM, bepul): fon shovqini (shamol, mashina,
+// klaviatura, odamlar g'ovuri, ventilyator) deyarli butunlay o'chiriladi. Fayllar public/audio/ da (paketdan nusxa).
 
 /** Mikrofon uchun tavsiya etilgan sozlamalar: aks-sado va shovqin bostirish, avtomatik balandlik, mono 48 kHz */
 export const MIC_CONSTRAINTS: MediaTrackConstraints = {
@@ -9,10 +11,45 @@ export const MIC_CONSTRAINTS: MediaTrackConstraints = {
   autoGainControl: true,
   channelCount: 1,
   sampleRate: 48_000,
+  // Qo'llaydigan brauzerlarda — tizimning ovozni ajratish rejimi (qolganlari e'tiborsiz qoldiradi)
+  ...({ voiceIsolation: true } as MediaTrackConstraints),
 };
 
+const RNNOISE_WORKLET = "/audio/rnnoise-worklet.js";
+let rnnoiseBin: Promise<ArrayBuffer | null> | null = null;
+/** RNNoise WASM — bir marta yuklanadi (xato bo'lsa keyingi safar qayta urinadi) */
+function rnnoiseWasm(): Promise<ArrayBuffer | null> {
+  rnnoiseBin ??= import("@sapphi-red/web-noise-suppressor")
+    .then(({ loadRnnoise }) => loadRnnoise({ url: "/audio/rnnoise.wasm", simdUrl: "/audio/rnnoise_simd.wasm" }))
+    .catch(() => {
+      rnnoiseBin = null;
+      return null;
+    });
+  return rnnoiseBin;
+}
+/** Shovqin o'chirgichni oldindan yuklab qo'yish (yozish boshlanganda kutilmasin) */
+export function preloadNoiseSuppressor() {
+  if (typeof window !== "undefined" && typeof AudioWorkletNode !== "undefined") void rnnoiseWasm();
+}
+
+/** RNNoise tuguni (48 kHz va AudioWorklet kerak); bo'lmasa — null (oddiy zanjir ishlaydi) */
+async function rnnoiseNode(ctx: AudioContext): Promise<(AudioNode & { destroy: () => void }) | null> {
+  if (ctx.sampleRate !== 48_000 || !ctx.audioWorklet) return null;
+  try {
+    const [bin, mod] = await Promise.all([
+      Promise.race([rnnoiseWasm(), new Promise<null>((r) => setTimeout(() => r(null), 2500))]),
+      import("@sapphi-red/web-noise-suppressor"),
+      ctx.audioWorklet.addModule(RNNOISE_WORKLET),
+    ]);
+    if (!bin) return null;
+    return new mod.RnnoiseWorkletNode(ctx, { maxChannels: 1, wasmBinary: bin });
+  } catch {
+    return null;
+  }
+}
+
 /** Shovqin darvozasi: gapirilmayotganda fon shovqini shuncha marta pasaytiriladi (butunlay o'chmaydi — tabiiy eshitiladi) */
-const GATE_FLOOR = 0.2;
+const GATE_FLOOR = 0.15;
 const GATE_OPEN = 0.012;
 const GATE_CLOSE = 0.007;
 const GATE_HOLD_MS = 250;
@@ -21,7 +58,7 @@ const GATE_HOLD_MS = 250;
  * input → tozalangan va balandlatilgan chiqish (oxirgi tugun).
  * gate: true bo'lsa — gap orasidagi fon shovqini pasaytiriladi; darvozani to'xtatish — natijadagi `stopGate()`.
  */
-export function speechChain(ctx: BaseAudioContext, input: AudioNode, makeup = 1.8, gate = false): AudioNode & { stopGate?: () => void } {
+export function speechChain(ctx: BaseAudioContext, input: AudioNode, makeup = 1.8, gate = false, denoise: AudioNode | null = null): AudioNode & { stopGate?: () => void } {
   const hp = ctx.createBiquadFilter();
   hp.type = "highpass";
   hp.frequency.value = gate ? 100 : 80;
@@ -70,7 +107,7 @@ export function speechChain(ctx: BaseAudioContext, input: AudioNode, makeup = 1.
   limiter.ratio.value = 20;
   limiter.attack.value = 0.001;
   limiter.release.value = 0.08;
-  input.connect(hp).connect(lp).connect(door).connect(comp).connect(gain).connect(limiter);
+  (denoise ? input.connect(hp).connect(denoise) : input.connect(hp)).connect(lp).connect(door).connect(comp).connect(gain).connect(limiter);
   return Object.assign(limiter, { stopGate });
 }
 
@@ -98,12 +135,16 @@ export async function enhanceMic(stream: MediaStream): Promise<{ stream: MediaSt
     const dst = ctx.createMediaStreamDestination();
     dst.channelCount = 1;
     // Xabarlar uchun: shovqin darvozasi bilan, kuchaytirish biroz yumshoqroq (fon shovqini ko'tarilmasin)
-    const out = speechChain(ctx, src, 1.5, true);
+    const denoise = await rnnoiseNode(ctx);
+    const out = speechChain(ctx, src, 1.5, true, denoise);
     out.connect(dst);
     return {
       stream: dst.stream,
       close: () => {
         out.stopGate?.();
+        try {
+          denoise?.destroy();
+        } catch {}
         dst.stream.getTracks().forEach((t) => t.stop());
         void ctx.close().catch(() => {});
       },

@@ -5,7 +5,8 @@ import { Send, SwitchCamera, X } from "lucide-react";
 import type { ChatMessageItem } from "@/lib/chat/core";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { MIC_CONSTRAINTS, enhanceMic } from "@/lib/audio/speech-chain";
+import { MIC_CONSTRAINTS, enhanceMic, preloadNoiseSuppressor } from "@/lib/audio/speech-chain";
+import { applyRate, cycleRate, rateLabel, usePlaybackRate } from "./playback-rate";
 
 // Dumaloq video xabar (Telegramdagidek): oldingi kamera, 60 s gacha, kichik o'lcham (~1 Mbit/s).
 // Fayl serverdan o'tmaydi: imzolangan havola orqali to'g'ridan-to'g'ri omborga yuklanadi.
@@ -71,6 +72,7 @@ export function VideoNoteRecorder({
 
   useEffect(() => {
     let alive = true;
+    preloadNoiseSuppressor();
     const mime = pickVideoMime();
     if (!mime || !navigator.mediaDevices?.getUserMedia) {
       toast.error("Brauzeringiz video yozishni qo'llamaydi");
@@ -247,6 +249,8 @@ export function VideoNoteRecorder({
 /** Xabardagi dumaloq video: bosganda ovoz bilan ijro/pauza; fayl faqat bosilganda yuklanadi */
 export function VideoNotePlayer({ id, duration }: { id: string; duration: number }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const rate = usePlaybackRate();
+  useEffect(() => applyRate(ref.current, rate), [rate]);
   const [playing, setPlaying] = useState(false);
   const [pos, setPos] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -263,14 +267,18 @@ export function VideoNotePlayer({ id, duration }: { id: string; duration: number
   const C = 2 * Math.PI * R;
   const total = Math.max(1, duration);
   return (
-    <button type="button" onClick={toggle} aria-label={playing ? "Pauza" : "Video xabarni ko'rish"} className="relative block h-48 w-48 cursor-pointer sm:h-56 sm:w-56">
+    <div className="relative h-48 w-48 sm:h-56 sm:w-56">
+    <button type="button" onClick={toggle} aria-label={playing ? "Pauza" : "Video xabarni ko'rish"} className="relative block h-full w-full cursor-pointer">
       <video
         ref={ref}
         data-chat-note
         src={loaded ? `/api/chat/media?m=${id}` : undefined}
         preload="none"
         playsInline
-        onPlay={() => setPlaying(true)}
+        onPlay={(e) => {
+          applyRate(e.currentTarget, rate);
+          setPlaying(true);
+        }}
         onPause={() => setPlaying(false)}
         onEnded={() => {
           setPlaying(false);
@@ -294,5 +302,14 @@ export function VideoNotePlayer({ id, duration }: { id: string; duration: number
         {Math.floor((playing ? total - pos : total) / 60)}:{String(Math.floor((playing ? total - pos : total) % 60)).padStart(2, "0")}
       </span>
     </button>
+    <button
+      type="button"
+      onClick={cycleRate}
+      aria-label={`Eshitish tezligi ${rateLabel(rate)} — almashtirish`}
+      className="absolute right-1 top-1 cursor-pointer rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-bold text-white backdrop-blur hover:bg-black/70"
+    >
+      {rateLabel(rate)}
+    </button>
+    </div>
   );
 }
