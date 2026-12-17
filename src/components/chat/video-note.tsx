@@ -37,7 +37,27 @@ async function sendNote(roomId: string, blob: Blob, mime: string, duration: numb
 }
 
 /** Yozish oynasi: ochilishi bilan kamera yoqiladi, «●» — boshlash, «➤» — to'xtatib yuborish */
-export function VideoNoteRecorder({ roomId, replyTo, onSent, onClose }: { roomId: string; replyTo: string | null; onSent: (m: ChatMessageItem) => void; onClose: () => void }) {
+/** Bosib turib yozish: barmoq qo'yib yuborilganda `control(send)` chaqiriladi; `anchor` — tugma joyi (qo'yib yuborish nishoni) */
+export interface VideoNoteHold {
+  /** Recorder qo'yib yuborish funksiyasini shu orqali beradi (yopilganda — null) */
+  register: (fn: ((send: boolean) => void) | null) => void;
+  anchor: DOMRect | null;
+  over: boolean;
+}
+
+export function VideoNoteRecorder({
+  roomId,
+  replyTo,
+  onSent,
+  onClose,
+  hold,
+}: {
+  roomId: string;
+  replyTo: string | null;
+  onSent: (m: ChatMessageItem) => void;
+  onClose: () => void;
+  hold?: VideoNoteHold;
+}) {
   const { toast } = useToast();
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -107,8 +127,12 @@ export function VideoNoteRecorder({ roomId, replyTo, onSent, onClose }: { roomId
       const duration = Math.round((Date.now() - state.start) / 1000);
       rec.current = null;
       setSeconds(null);
-      if (!state.send) return;
-      if (duration < 1) return toast.info("Juda qisqa");
+      if (!state.send) return void (hold && onClose());
+      if (duration < 1) {
+        toast.info("Juda qisqa — tugmani bosib turing, gapiring, keyin qo'yib yuboring");
+        if (hold) onClose();
+        return;
+      }
       setBusy(true);
       void sendNote(roomId, new Blob(state.chunks, { type: mime.split(";")[0] }), mime, Math.min(duration, NOTE_MAX_S), replyTo).then((r) => {
         setBusy(false);
@@ -122,11 +146,34 @@ export function VideoNoteRecorder({ roomId, replyTo, onSent, onClose }: { roomId
     setSeconds(0);
   };
 
+  // Bosib turish rejimi: kamera tayyor bo'lishi bilan yozish boshlanadi; qo'yib yuborilganda — yuborish yoki bekor
+  const holding = Boolean(hold);
+  useEffect(() => {
+    if (holding && ready && !rec.current) start();
+    // start — har renderda yangi, lekin faqat tayyor bo'lganda bir marta kerak
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [holding, ready]);
+  const register = hold?.register;
+  useEffect(() => {
+    if (!register) return;
+    register((send: boolean) => {
+      if (rec.current?.mr.state === "recording") stop(send);
+      else onClose();
+    });
+    return () => register(null);
+    // stop va onClose — har renderda yangi, lekin bir xil ish qiladi
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [register]);
+
   const left = seconds === null ? 0 : seconds / NOTE_MAX_S;
   const R = 47;
   const C = 2 * Math.PI * R;
   return (
-    <div className="fixed inset-0 z-[90] flex flex-col items-center justify-center gap-6 bg-black/80 backdrop-blur-sm" role="dialog" aria-label="Video xabar yozish">
+    <div
+      className={cn("fixed inset-0 z-[90] flex flex-col items-center justify-center gap-6 bg-black/80 backdrop-blur-sm", hold && "pointer-events-none select-none bg-black/60")}
+      role="dialog"
+      aria-label="Video xabar yozish"
+    >
       <div className="relative h-[min(72vw,320px)] w-[min(72vw,320px)]">
         <video ref={video} autoPlay muted playsInline className={cn("h-full w-full rounded-full bg-slate-900 object-cover", facing === "user" && "-scale-x-100")} />
         <svg viewBox="0 0 100 100" className="pointer-events-none absolute inset-[-8px] h-[calc(100%+16px)] w-[calc(100%+16px)] -rotate-90">
@@ -136,9 +183,24 @@ export function VideoNoteRecorder({ roomId, replyTo, onSent, onClose }: { roomId
         {!ready && <p className="absolute inset-0 grid place-items-center text-sm text-white/70">Kamera yoqilmoqda…</p>}
       </div>
       <p className="h-5 text-sm font-semibold tabular-nums text-white">
-        {busy ? "Yuborilmoqda…" : seconds !== null ? `● ${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")} / 1:00` : "Bosing — yozish boshlanadi (1 daqiqagacha)"}
+        {busy ? "Yuborilmoqda…" : seconds !== null ? `● ${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")} / 1:00` : hold ? "Kamera yoqilmoqda…" : "Bosing — yozish boshlanadi (1 daqiqagacha)"}
       </p>
-      <div className="flex items-center gap-6">
+      {hold && (
+        <p className={cn("-mt-3 text-center text-xs font-semibold", hold.over ? "text-white/80" : "text-rose-300")}>
+          {hold.over ? "Tugmada qo'yib yuboring — yuboriladi · chetga surib qo'yib yuborsangiz — bekor" : "Qo'yib yuborsangiz — bekor qilinadi"}
+        </p>
+      )}
+      {/* Qo'yib yuborish nishoni — tugmaning o'z joyida */}
+      {hold?.anchor && (
+        <span
+          className={cn("fixed grid place-items-center rounded-full text-white shadow-lg transition-transform", hold.over ? "scale-125 bg-rose-500" : "scale-100 bg-slate-500")}
+          style={{ left: hold.anchor.left, top: hold.anchor.top, width: hold.anchor.width, height: hold.anchor.height }}
+        >
+          <span className="absolute inset-0 animate-ping rounded-full bg-rose-500/40" />
+          <Send className="relative h-4 w-4" />
+        </span>
+      )}
+      <div className={cn("flex items-center gap-6", hold && "hidden")}>
         <button
           type="button"
           onClick={() => (seconds !== null ? stop(false) : onClose())}

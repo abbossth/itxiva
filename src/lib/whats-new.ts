@@ -29,6 +29,28 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "chat-hold-record-2026-12-17",
+    date: "2026-12-17",
+    audience: "student",
+    badge: "Chat",
+    title: "Ovozli va video xabar — bitta tugmada, bosib turib 🎙️",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎙️",
+        title: "Bosib turing — yoziladi",
+        text: "Ovozli va dumaloq video xabar endi bitta tugmada. Bir marta bossangiz — 🎙️ va 📹 o'rtasida almashadi. Tugmani bosib turing — yozish boshlanadi. Barmoqni tugma ustida qo'yib yuborsangiz — xabar ketadi, chetga surib qo'yib yuborsangiz — bekor qilinadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "😊",
+        title: "Stiker tugmasi o'ngda",
+        text: "Stiker va GIF tugmasi endi matn yozish maydonidan keyin, o'ng tomonda turadi.",
+      },
+    ],
+    cta: { label: "Chatga o'tish", href: "/chat" },
+  },
+  {
     id: "exam-pass-reward-2026-12-17",
     date: "2026-12-17",
     audience: "student",

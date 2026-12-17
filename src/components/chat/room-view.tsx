@@ -83,6 +83,7 @@ import { CHAT_FONT_CLASS, OnlineDot, RoomAvatar, RoomTitle, chatDayLabel, readDr
 import { DeleteChatModal, ForwardModal, RoomMenu, RoomPeopleModal, presenceLine, roomMenuItems, type RoomPresenceInfo } from "./room-extras";
 import { Initials, PeoplePicker } from "./people-picker";
 import { VideoNotePlayer, VideoNoteRecorder } from "./video-note";
+import { haptic } from "@/lib/haptics";
 import { ShotGuard } from "./shot-guard";
 
 // Bitta suhbat. Tezlik uchun: birinchi ochilishda faqat oxirgi 30 ta xabar, yuqoriga aylantirganda yana 30 tadan;
@@ -92,6 +93,9 @@ import { ShotGuard } from "./shot-guard";
 const POLL_MS = 2000;
 /** Ochilgandan keyin ko'rinish shuncha vaqt «Yangi xabarlar» chizig'ida (yoki pastda) qotirilib turadi */
 const PIN_MS = 4000;
+const NOTE_MODE_KEY = "itxiva_chat_note_mode";
+/** Shuncha ushlab turilsa — yozish boshlanadi; undan qisqa bosish — ovoz/video rejimini almashtiradi */
+const HOLD_MS = 250;
 const POLL_HIDDEN_MS = 10_000;
 const TYPING_PING_MS = 3000;
 const VOICE_MAX_S = 120;
@@ -309,6 +313,19 @@ export function RoomView({
   const [lightbox, setLightbox] = useState<{ id: string; guard: boolean } | null>(null);
   const [rec, setRec] = useState<{ seconds: number } | null>(null);
   const [noting, setNoting] = useState(false);
+  /** Ovozli / dumaloq video xabar tugmasi: bosganda rejim almashadi, bosib turganda yoziladi */
+  const [noteMode, setNoteMode] = useState<"voice" | "video">(() =>
+    typeof window !== "undefined" && window.localStorage.getItem(NOTE_MODE_KEY) === "video" ? "video" : "voice"
+  );
+  /** Bosib turib yozilmoqda: barmoq tugma ustidami (qo'yib yuborilsa — yuboriladi) */
+  const [hold, setHold] = useState<{ mode: "voice" | "video"; over: boolean; anchor: DOMRect | null } | null>(null);
+  const holdBtn = useRef<HTMLButtonElement>(null);
+  /** Ovoz yozish hali boshlanmay turib qo'yib yuborilsa: true — yuborish, false — bekor */
+  const holdRelease = useRef<boolean | null>(null);
+  const videoHold = useRef<((send: boolean) => void) | null>(null);
+  const registerVideoHold = useCallback((fn: ((send: boolean) => void) | null) => {
+    videoHold.current = fn;
+  }, []);
   const [dragOver, setDragOver] = useState(false);
   const [muted, setMuted] = useState(room.muted);
   if (room.muted !== mutedProp) {
@@ -809,6 +826,11 @@ export function RoomView({
     recorder.current = state;
     mr.start(250);
     setRec({ seconds: 0 });
+    // Ruxsat so'ralayotganda barmoq allaqachon qo'yib yuborilgan bo'lsa
+    if (holdRelease.current !== null) {
+      state.cancel = !holdRelease.current;
+      mr.stop();
+    }
   };
 
   const stopRec = (cancel: boolean) => {
@@ -816,6 +838,61 @@ export function RoomView({
     if (!r || r.mr.state !== "recording") return;
     r.cancel = cancel;
     r.mr.stop();
+  };
+
+  const switchNoteMode = () =>
+    setNoteMode((m) => {
+      const next = m === "voice" ? "video" : "voice";
+      window.localStorage.setItem(NOTE_MODE_KEY, next);
+      return next;
+    });
+
+  /** Ovoz/video tugmasi: qisqa bosish — rejim almashadi; bosib turish — yoziladi; tugma ustida qo'yib yuborilsa — yuboriladi,
+   *  boshqa joyda — bekor. Harakat oynaga bog'langan: yozish paytida tugma qayta chizilsa ham kuzatuv uzilmaydi. */
+  const onNotePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 || sending) return;
+    e.preventDefault();
+    const mode = noteMode;
+    let started = false;
+    let over = true;
+    holdRelease.current = null;
+    const isOver = (x: number, y: number) => {
+      const r = holdBtn.current?.getBoundingClientRect();
+      const pad = 28;
+      return Boolean(r && x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad);
+    };
+    const timer = setTimeout(() => {
+      started = true;
+      haptic([25]);
+      setHold({ mode, over: true, anchor: holdBtn.current?.getBoundingClientRect() ?? null });
+      if (mode === "voice") void startRec();
+      else setNoting(true);
+    }, HOLD_MS);
+    const move = (ev: PointerEvent) => {
+      if (!started) return;
+      const now = isOver(ev.clientX, ev.clientY);
+      if (now !== over) {
+        over = now;
+        setHold((h) => (h ? { ...h, over: now } : h));
+      }
+    };
+    const end = (ev: PointerEvent) => {
+      clearTimeout(timer);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      if (!started) return switchNoteMode();
+      const send = ev.type === "pointerup" && isOver(ev.clientX, ev.clientY);
+      setHold(null);
+      if (mode === "voice") {
+        holdRelease.current = send;
+        stopRec(!send);
+      } else if (videoHold.current) videoHold.current(send);
+      else setNoting(false);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
   };
 
   // ---- Xabar amallari ----
@@ -1226,7 +1303,32 @@ export function RoomView({
                 onClose={() => setStickers(false)}
               />
             )}
-            {rec ? (
+            {rec && hold?.mode === "voice" ? (
+              // Bosib turib yozish: tugma o'z joyida — shu yerda qo'yib yuborilsa yuboriladi
+              <div className="flex select-none items-center gap-2">
+                <div
+                  className={cn(
+                    "flex flex-1 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold",
+                    hold.over ? "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300" : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                  )}
+                >
+                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-rose-600" />
+                  <span className="tabular-nums">{mmss(rec.seconds)}</span>
+                  <span className="truncate text-xs font-normal">
+                    {hold.over ? "Qo'yib yuboring — yuboriladi · bekor qilish uchun chetga suring" : "Qo'yib yuborsangiz — bekor qilinadi"}
+                  </span>
+                </div>
+                <span
+                  ref={(el) => {
+                    holdBtn.current = el as unknown as HTMLButtonElement | null;
+                  }}
+                  className={cn("relative grid h-11 w-11 shrink-0 place-items-center rounded-full text-white transition-transform", hold.over ? "scale-125 bg-rose-500" : "bg-slate-400")}
+                >
+                  <span className="absolute inset-0 animate-ping rounded-full bg-rose-500/30" />
+                  <Mic className="relative h-4 w-4" />
+                </span>
+              </div>
+            ) : rec ? (
               <div className="flex items-center gap-2">
                 <Button type="button" variant="ghost" size="icon" onClick={() => stopRec(true)} aria-label="Bekor qilish">
                   <Trash2 className="h-5 w-5 text-rose-600" />
@@ -1248,9 +1350,6 @@ export function RoomView({
                 }}
                 className="flex items-end gap-1"
               >
-                <ComposerIcon label="Stiker" active={stickers} onClick={() => setStickers((s) => !s)}>
-                  <Smile className="h-5 w-5" />
-                </ComposerIcon>
                 <ComposerIcon label="Rasm yuborish" onClick={() => fileRef.current?.click()}>
                   <ImagePlus className="h-5 w-5" />
                 </ComposerIcon>
@@ -1316,19 +1415,38 @@ export function RoomView({
                   aria-label="Xabar"
                   className="max-h-32 min-h-[40px] min-w-0 flex-1 resize-none placeholder:truncate rounded-[20px] border border-slate-200 bg-slate-50 px-4 py-2 text-sm leading-6 outline-none transition-colors focus:border-teal-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:focus:bg-slate-900"
                 />
+                {/* Stiker — matn maydonidan keyin, o'ngda */}
+                <ComposerIcon label="Stiker" active={stickers} onClick={() => setStickers((s) => !s)}>
+                  <Smile className="h-5 w-5" />
+                </ComposerIcon>
                 {text.trim() ? (
                   <Button type="submit" size="icon" isLoading={sending} aria-label="Yuborish" className="rounded-full">
                     <Send className="h-4 w-4" />
                   </Button>
                 ) : (
-                  <>
-                    <Button type="button" size="icon" variant="ghost" disabled={sending} onClick={() => setNoting(true)} aria-label="Dumaloq video xabar" title="Dumaloq video xabar (1 daqiqagacha)" className="rounded-full">
-                      <Video className="h-4 w-4" />
-                    </Button>
-                    <Button type="button" size="icon" isLoading={sending} onClick={() => void startRec()} aria-label="Ovozli xabar yozish" title="Ovozli xabar (2 daqiqagacha)" className="rounded-full">
-                      <Mic className="h-4 w-4" />
-                    </Button>
-                  </>
+                  <button
+                    ref={holdBtn}
+                    type="button"
+                    disabled={sending}
+                    onPointerDown={onNotePointerDown}
+                    onContextMenu={(e) => e.preventDefault()}
+                    onKeyDown={(e) => {
+                      // Klaviatura: Enter/Probel — yozishni boshlash (bekor/yuborish tugmalari bilan), «M» — rejimni almashtirish
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        holdRelease.current = null;
+                        if (noteMode === "voice") void startRec();
+                        else setNoting(true);
+                      } else if (e.key.toLowerCase() === "m") switchNoteMode();
+                    }}
+                    aria-label={noteMode === "voice" ? "Ovozli xabar: bosib turing — yoziladi, bosing — video rejimi" : "Video xabar: bosib turing — yoziladi, bosing — ovoz rejimi"}
+                    title={noteMode === "voice" ? "Bosib turing — ovozli xabar · bosing — videoga almashtirish" : "Bosib turing — dumaloq video · bosing — ovozga almashtirish"}
+                    className="grid h-11 w-11 shrink-0 cursor-pointer touch-none select-none place-items-center rounded-full bg-teal-600 text-white transition-colors hover:bg-teal-700 disabled:opacity-50 [-webkit-touch-callout:none]"
+                  >
+                    <span key={noteMode} className="chat-note-swap grid place-items-center">
+                      {noteMode === "voice" ? <Mic className="h-4 w-4" /> : <Video className="h-4 w-4" />}
+                    </span>
+                  </button>
                 )}
               </form>
             )}
@@ -1344,7 +1462,11 @@ export function RoomView({
             append(m);
             setReply(null);
           }}
-          onClose={() => setNoting(false)}
+          onClose={() => {
+            setNoting(false);
+            setHold(null);
+          }}
+          hold={hold?.mode === "video" ? { register: registerVideoHold, anchor: hold.anchor, over: hold.over } : undefined}
         />
       )}
 
