@@ -96,6 +96,8 @@ const PIN_MS = 4000;
 const NOTE_MODE_KEY = "itxiva_chat_note_mode";
 /** Shuncha ushlab turilsa — yozish boshlanadi; undan qisqa bosish — ovoz/video rejimini almashtiradi */
 const HOLD_MS = 250;
+/** Qo'yib yuborish nishoni: tugma atrofida shuncha px chetga chiqsa ham yuboriladi (barmoq tabiiy siljiydi) */
+const HOLD_PAD = 30;
 const POLL_HIDDEN_MS = 10_000;
 const TYPING_PING_MS = 3000;
 const VOICE_MAX_S = 120;
@@ -859,38 +861,52 @@ export function RoomView({
   const onNotePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0 || sending) return;
     e.preventDefault();
+    // Barmoq tugmadan chiqsa ham hodisalar shu yerga kelaveradi
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
     const mode = noteMode;
     let started = false;
     let over = true;
     holdRelease.current = null;
+    // Tugma joyi bosilgan paytda olinadi: yozish paytida tugma qayta chizilsa ham nishon siljimaydi
+    const start = e.currentTarget.getBoundingClientRect();
     const isOver = (x: number, y: number) => {
-      const r = holdBtn.current?.getBoundingClientRect();
-      const pad = 28;
-      return Boolean(r && x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad);
+      const near = (r: DOMRect | undefined) => Boolean(r && r.width && x >= r.left - HOLD_PAD && x <= r.right + HOLD_PAD && y >= r.top - HOLD_PAD && y <= r.bottom + HOLD_PAD);
+      return near(start) || near(holdBtn.current?.getBoundingClientRect());
     };
     const timer = setTimeout(() => {
       started = true;
       haptic([25]);
-      setHold({ mode, over: true, anchor: holdBtn.current?.getBoundingClientRect() ?? null });
+      setHold({ mode, over: true, anchor: start });
       if (mode === "voice") void startRec();
       else setNoting(true);
     }, HOLD_MS);
     const move = (ev: PointerEvent) => {
-      if (!started) return;
+      if (!started || ev.pointerId !== e.pointerId) return;
       const now = isOver(ev.clientX, ev.clientY);
       if (now !== over) {
         over = now;
         setHold((h) => (h ? { ...h, over: now } : h));
       }
     };
-    const end = (ev: PointerEvent) => {
+    const off = () => {
       clearTimeout(timer);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", end);
       window.removeEventListener("pointercancel", end);
-      if (!started) return switchNoteMode();
-      const send = ev.type === "pointerup" && isOver(ev.clientX, ev.clientY);
+    };
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      off();
+      if (!started) return ev.type === "pointerup" ? switchNoteMode() : undefined;
       setHold(null);
+      // Brauzer kuzatuvni uzsa (pointercancel) — yozuv yo'qolmaydi: yozish davom etadi, «Yuborish»/«Bekor» tugmalari chiqadi
+      if (ev.type === "pointercancel") {
+        holdRelease.current = null;
+        return;
+      }
+      const send = isOver(ev.clientX, ev.clientY);
       if (mode === "voice") {
         holdRelease.current = send;
         stopRec(!send);

@@ -66,7 +66,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "🎙️",
         title: "Bosib turing — yoziladi",
-        text: "Ovozli va dumaloq video xabar endi bitta tugmada. Bir marta bossangiz — 🎙️ va 📹 o'rtasida almashadi. Tugmani bosib turing — yozish boshlanadi. Barmoqni tugma ustida qo'yib yuborsangiz — xabar ketadi, chetga surib qo'yib yuborsangiz — bekor qilinadi.",
+        text: "Ovozli va dumaloq video xabar endi bitta tugmada. Bir marta bossangiz — 🎙️ va 📹 o'rtasida almashadi. Tugmani bosib turing — yozish boshlanadi. Barmoqni tugma ustida yoki uning yonida (30 px gacha) qo'yib yuborsangiz — xabar ketadi, uzoqroq chetga surib qo'yib yuborsangiz — bekor qilinadi. Yozish to'satdan uzilib qolmaydi: telefon barmoq kuzatuvini to'xtatsa ham yozuv davom etadi va «Yuborish» / «Bekor» tugmalari chiqadi.",
       },
       {
         art: "emoji",
