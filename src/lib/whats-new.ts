@@ -29,6 +29,38 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "ready-bonus-2026-12-17",
+    date: "2026-12-17",
+    audience: "student",
+    badge: "Testlar",
+    title: "Imtihonga 100% tayyormisiz? +250 coin va +100 XP 🎯",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎯",
+        title: "100% tayyorlik — mukofot",
+        text: "«Testlar» bo'limida 1-chorak imtihoniga tayyorligingiz 100% bo'lsa, bir marta +250 coin va +100 XP olasiz. Allaqachon 100% bo'lganlar ham oladi: «Testlar»ni ochishingiz kifoya. Hali yetmagan bo'lsa, barcha mavzular bo'yicha mashq qiling — har mavzuda kamida 10 ta savolga to'g'ri javob kerak.",
+      },
+    ],
+    cta: { label: "Testlarga o'tish", href: "/practice" },
+  },
+  {
+    id: "mentor-ready-bonus-2026-12-17",
+    date: "2026-12-17",
+    audience: "mentor",
+    badge: "Testlar",
+    title: "100% tayyor o'quvchilarga +250 coin va +100 XP",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎯",
+        title: "Tayyorlik bonusi",
+        text: "1-chorak imtihoniga 100% tayyor o'quvchi bir marta +250 coin va +100 XP oladi: «Testlar»ni ochganda yoki mashqni yakunlaganda o'zi beriladi. «Testlar statistikasi» sahifasidagi kartada kim 100% ekanini ko'rasiz va hammasiga hoziroq berishingiz mumkin. Dars testlarida esa endi har to'g'ri javobga coin berilmaydi: test yakunlanganda natijaga qarab coin va XP (100% uchun 10, sozlamalarda o'zgartiriladi).",
+      },
+    ],
+    cta: { label: "Testlar statistikasi", href: "/mentor/practice" },
+  },
+  {
     id: "quiz-finish-reward-2026-12-17",
     date: "2026-12-17",
     audience: "student",

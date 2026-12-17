@@ -12,6 +12,7 @@ import {
 import { Group } from "@/lib/db/models/group.model";
 import { CoinLedger } from "@/lib/db/models/coin-ledger.model";
 import { awardCoins } from "@/lib/gamification/award";
+import { maybeAwardReadyBonus } from "./ready-bonus";
 import { dateFromKey, toDateKey, addDaysToKey } from "@/lib/schedule";
 import { courseForGrade, findTopic, getPracticeCourse, LEVEL_LABELS, topicsByChapter } from "./courses";
 import {
@@ -250,14 +251,18 @@ export async function getHub(studentId: Id, course: PracticeCourse, now = new Da
     .slice(0, 3)
     .map((t) => t.id);
 
+  const ready100 = readiness(
+    course.topics.map((t) => t.id),
+    topicStatList
+  );
+  // Allaqachon 100% tayyor bo'lganlar ham bonusni oladi (bir marta) — «Testlar» ochilganda
+  if (ready100 >= 100) await maybeAwardReadyBonus(studentId, course.id).catch((error) => console.error("Ready bonus error:", error));
+
   return {
     course: { id: course.id, title: course.title, examTitle: course.examTitle },
     settings,
     chapters,
-    readiness: readiness(
-      course.topics.map((t) => t.id),
-      topicStatList
-    ),
+    readiness: ready100,
     totalQuestions: counts.total,
     seenQuestions: seen,
     accuracy: accuracyPct(correct, seen),
@@ -731,6 +736,12 @@ export async function finishAttempt(studentId: Id, attemptId: string, now = new 
     });
     if (r.ok && r.applied) coins += settings.examCoins;
   }
+
+  // 1-chorak imtihoniga 100% tayyor bo'lsa — bir martalik bonus
+  coins += await maybeAwardReadyBonus(studentId, a.course).catch((error) => {
+    console.error("Ready bonus error:", error);
+    return 0;
+  });
 
   const items = a.items.map((i) => ({ ...i }));
   await PracticeAttempt.updateOne(

@@ -1,6 +1,8 @@
 "use server";
 
 import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { applyReadyBonus, type ReadyBonusResult } from "@/lib/practice/ready-bonus";
 import { requireMentor } from "@/lib/auth/guards";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { cachedAi, aiCacheKey } from "@/lib/ai/cache";
@@ -181,6 +183,28 @@ export async function savePracticeSettingsAction(input: Partial<PracticeSettings
     const value = await savePracticeSettings(input ?? {});
     await audit(mentor.userId, "PRACTICE_SETTINGS", { ...value });
     return { success: true, data: value };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+// ---------- 1-chorak imtihoniga 100% tayyorlar bonusi ----------
+
+export async function readyBonusPreviewAction(): Promise<ActionResult<ReadyBonusResult>> {
+  const mentor = await requireMentor();
+  try {
+    return { success: true, data: await applyReadyBonus(mentor.userId, { dryRun: true }) };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function readyBonusApplyAction(): Promise<ActionResult<ReadyBonusResult>> {
+  const mentor = await requireMentor();
+  try {
+    const data = await applyReadyBonus(mentor.userId, { dryRun: false });
+    revalidatePath("/mentor/practice");
+    return { success: true, data };
   } catch (error) {
     return fail(error);
   }

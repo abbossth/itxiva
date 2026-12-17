@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { loadSampleGroupResults } from "@/actions/sample.actions";
 import { SampleGroupResults } from "@/components/practice/sample/sample-mentor";
 import { Card } from "@/components/ui/card";
+import { ReadyBonusCard } from "@/components/practice/ready-bonus-card";
 
 export const metadata = {
   title: "Testlar statistikasi — ITXiva",
@@ -22,6 +23,7 @@ export default async function MentorPracticePage({ searchParams }: { searchParam
   return (
     <div className="space-y-4 pb-16">
       <PageHeader icon={BarChart3} title="Testlar statistikasi" subtitle="Har bir o'quvchi qancha ishladi, qaysi mavzuda qiynalyapti va imtihonga qanchalik tayyor" actions={<MentorGroupPicker groups={groups} current={current?.id ?? null} />} />
+      <ReadyBonusCard />
       {!current ? (
         <Card className="p-8 text-center text-slate-500">8, 9, 10 yoki 11-sinf guruhlari yo&apos;q</Card>
       ) : stats?.success && stats.data ? (
