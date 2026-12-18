@@ -1286,12 +1286,21 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
   /** Media to'liq yuklangan element (shu paytgacha vaqt sanalmaydi, rasm yarim-yorti chizilmaydi) */
   const [readyId, setReadyId] = useState<string | null>(null);
   const press = useRef<{ timer: ReturnType<typeof setTimeout> | undefined; long: boolean }>({ timer: undefined, long: false });
+  /** Pastga surish — ko'rishdan chiqish */
+  const swipe = useRef<{ x: number; y: number; id: number; moved: boolean } | null>(null);
+  const [dy, setDy] = useState(0);
+  /** Instant reaksiyasi: tanlanayotganda vaqt to'xtaydi; yuborilgani va ustida «sakraydigan» emoji */
+  const [picking, setPicking] = useState(false);
+  const [reacted, setReacted] = useState<Record<string, string>>({});
+  const [burst, setBurst] = useState<{ e: string; k: number } | null>(null);
+  const burstKey = useRef(0);
+  const [quick] = useState(() => (typeof window === "undefined" ? QUICK_DEFAULT : quickFive()));
   const u = users[ui];
   const base = u?.items[ii];
   const item = base ? { ...base, ...local[base.id] } : null;
   const ready = Boolean(item && readyId === item.id);
   const broken = item ? failed[item.id] : undefined;
-  const paused = held || typing || sheet !== null || !ready;
+  const paused = held || typing || picking || dy > 0 || sheet !== null || !ready;
   const owner = Boolean(u?.mine) || isMentor;
   // Oldindan yuklash: shu odamning qolganlari va keyingi odamning birinchisi — o'tish darhol bo'ladi (brauzer keshidan)
   const ahead = [...(u?.items.slice(ii + 1, ii + 3) ?? []), ...(users[ui + 1]?.items.slice(0, 1) ?? [])];
@@ -1313,6 +1322,7 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
   const next = useCallback(() => {
     setProgress(0);
     setSheet(null);
+    setPicking(false);
     if (ii + 1 < u.items.length) setIi(ii + 1);
     else if (ui + 1 < users.length) {
       setUi(ui + 1);
@@ -1324,6 +1334,7 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
     if (base?.kind === "instant" && !u.mine) return;
     setProgress(0);
     setSheet(null);
+    setPicking(false);
     if (ii > 0) setIi(ii - 1);
     else if (ui > 0) {
       setUi(ui - 1);
@@ -1408,6 +1419,20 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
     if (r.success) setDetails(r.data);
     else toast.error(r.error);
   };
+  const react = async (e: string) => {
+    const id = item.id;
+    setReacted((x) => ({ ...x, [id]: e }));
+    burstKey.current += 1;
+    setBurst({ e, k: burstKey.current });
+    setTimeout(() => setBurst((b) => (b && b.e === e ? null : b)), 900);
+    setPicking(false);
+    countUse(e);
+    const r = await reactStoryAction(id, e);
+    if (!r.success) {
+      setReacted((x) => ({ ...x, [id]: "" }));
+      return toast.error(r.error);
+    }
+  };
   const like = async () => {
     const r = await toggleStoryLikeAction(item.id);
     if (!r.success) return toast.error(r.error);
@@ -1444,9 +1469,24 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
     next();
   };
   const src = item.src;
+  const instant = item.kind === "instant";
+  /** Boshqaning instanti: tepada kvadrat, pastki yarmida reaksiyalar */
+  const reactPanel = instant && !u.mine && !item.watch;
+  const endSwipe = () => {
+    swipe.current = null;
+    setDy(0);
+  };
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/95" role="dialog" aria-label={`${u.name} ${item.kind === "instant" ? "instanti" : "storisi"}`}>
-      <div className="relative flex h-full max-h-[100dvh] w-full max-w-md flex-col">
+    <div
+      className="fixed inset-0 z-[80] flex items-center justify-center"
+      style={{ backgroundColor: `rgba(0,0,0,${(0.95 * (1 - Math.min(dy, 320) / 420)).toFixed(3)})` }}
+      role="dialog"
+      aria-label={`${u.name} ${instant ? "instanti" : "storisi"}`}
+    >
+      <div
+        className={cn("relative flex h-full max-h-[100dvh] w-full max-w-md flex-col", dy === 0 && "transition-transform duration-200")}
+        style={dy ? { transform: `translateY(${dy}px) scale(${Math.max(0.85, 1 - dy / 1600)})`, borderRadius: 24, overflow: "hidden" } : undefined}
+      >
         <div className={cn("absolute inset-x-0 top-0 z-10 space-y-2 bg-gradient-to-b from-black/60 to-transparent p-3 transition-opacity", held && "opacity-0")}>
           <div className="flex gap-1">
             {u.items.map((it, i) => (
@@ -1492,11 +1532,20 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
           )}
         </div>
 
-        {/* Bosib turish — pauza (qo'yib yuborilsa davom etadi); qisqa bosish: chap chet — oldingi, o'ng tomon — keyingi */}
+        {/* Bosib turish — pauza (qo'yib yuborilsa davom etadi); qisqa bosish: chap chet — oldingi, o'ng tomon — keyingi;
+            pastga surish — ko'rishdan chiqish */}
         <div
-          className="relative flex min-h-0 flex-1 touch-none select-none items-center justify-center overflow-hidden [-webkit-touch-callout:none]"
+          className={cn(
+            "relative flex touch-none select-none items-center justify-center overflow-hidden [-webkit-touch-callout:none]",
+            reactPanel ? "mx-3 mt-[4.5rem] aspect-square flex-none rounded-3xl bg-slate-900 ring-1 ring-white/10" : "min-h-0 flex-1"
+          )}
           onContextMenu={(e) => e.preventDefault()}
-          onPointerDown={() => {
+          onPointerDown={(e) => {
+            setPicking(false);
+            swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false };
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {}
             clearTimeout(press.current.timer);
             press.current.long = false;
             press.current.timer = setTimeout(() => {
@@ -1504,9 +1553,29 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
               setHeld(true);
             }, 220);
           }}
+          onPointerMove={(e) => {
+            const sw = swipe.current;
+            if (!sw || sw.id !== e.pointerId) return;
+            const ddx = e.clientX - sw.x;
+            const ddy = e.clientY - sw.y;
+            if (!sw.moved && ddy > 10 && ddy > Math.abs(ddx)) {
+              sw.moved = true;
+              clearTimeout(press.current.timer);
+              setHeld(false);
+            }
+            if (sw.moved) setDy(Math.max(0, ddy));
+          }}
           onPointerUp={(e) => {
             clearTimeout(press.current.timer);
             setHeld(false);
+            const sw = swipe.current;
+            if (sw?.moved) {
+              const far = e.clientY - sw.y > 110;
+              endSwipe();
+              if (far) onClose();
+              return;
+            }
+            endSwipe();
             if (press.current.long) return;
             const r = e.currentTarget.getBoundingClientRect();
             if (e.clientX - r.left < r.width * 0.3) prev();
@@ -1515,10 +1584,7 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
           onPointerCancel={() => {
             clearTimeout(press.current.timer);
             setHeld(false);
-          }}
-          onPointerLeave={() => {
-            clearTimeout(press.current.timer);
-            setHeld(false);
+            endSwipe();
           }}
         >
           {/* Yuklanguncha: xira kichik nusxa va aylanuvchi belgi (o'rniga yarim chizilgan rasm emas) */}
@@ -1542,7 +1608,7 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
               </button>
             </div>
           ) : !src ? null : (
-            <ShotGuard on={u.guard || (item.kind === "instant" && !u.mine)} className="relative max-h-full max-w-full">
+            <ShotGuard on={u.guard || (instant && !u.mine)} className={reactPanel ? "relative h-full w-full" : "relative max-h-full max-w-full"}>
             {item.media === "video" ? (
             <video
               key={`${item.id}:${attempt}`}
@@ -1552,7 +1618,7 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
               playsInline
               muted={muted}
               preload="auto"
-              className={cn("max-h-full max-w-full object-contain transition-opacity duration-200", ready ? "opacity-100" : "opacity-0")}
+              className={cn(reactPanel ? "h-full w-full object-cover" : "max-h-full max-w-full object-contain", "transition-opacity duration-200", ready ? "opacity-100" : "opacity-0")}
               onPlaying={() => setReadyId(item.id)}
               onLoadedData={() => setReadyId(item.id)}
               onError={() => setFailed((f) => ({ ...f, [item.id]: "Video ochilmadi — bu qurilma formatni o'qiy olmasligi mumkin" }))}
@@ -1577,14 +1643,102 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
               decoding="async"
               fetchPriority="high"
               onLoad={() => setReadyId(item.id)}
-              className={cn("max-h-full max-w-full object-contain transition-opacity duration-200", ready ? "opacity-100" : "opacity-0")}
+              className={cn(reactPanel ? "h-full w-full object-cover" : "max-h-full max-w-full object-contain", "transition-opacity duration-200", ready ? "opacity-100" : "opacity-0")}
             />
             )}
             </ShotGuard>
           )}
+          {burst && reactPanel && (
+            <span key={burst.k} aria-hidden className="pointer-events-none absolute inset-0 z-20 grid place-items-center text-8xl drop-shadow-2xl animate-in zoom-in-50 fade-in duration-300">
+              {burst.e}
+            </span>
+          )}
         </div>
 
-        <div className={cn("z-10 space-y-2 bg-gradient-to-t from-black/80 to-transparent p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-opacity", held && "opacity-0")}>
+        {reactPanel && (
+          <div
+            className={cn("z-10 flex min-h-0 flex-1 flex-col gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 transition-opacity", held && "opacity-0")}
+            onPointerDown={() => setPicking(true)}
+          >
+            {item.caption && <p className="text-center text-sm text-white">{item.caption}</p>}
+            <div role="group" aria-label="Tezkor reaksiya" className="grid grid-cols-5 gap-2">
+              {quick.map((e) => (
+                <button
+                  key={e}
+                  type="button"
+                  onClick={() => void react(e)}
+                  aria-label={`Reaksiya ${e}`}
+                  aria-pressed={reacted[item.id] === e}
+                  className={cn(
+                    "grid aspect-square cursor-pointer place-items-center rounded-2xl bg-white/10 text-4xl leading-none transition-transform hover:bg-white/15 active:scale-90",
+                    reacted[item.id] === e && "scale-105 bg-fuchsia-500/40 ring-2 ring-fuchsia-300"
+                  )}
+                >
+                  {e}
+                </button>
+              ))}
+            </div>
+            <div role="group" aria-label="Barcha reaksiyalar" className="grid min-h-0 flex-1 auto-rows-min grid-cols-8 gap-1 overflow-y-auto overscroll-contain rounded-2xl bg-white/5 p-1.5 [scrollbar-width:none]">
+              {MORE_REACTIONS.filter((e) => !quick.includes(e) && !isPremiumReaction(e)).map((e) => (
+                <button
+                  key={e}
+                  type="button"
+                  onClick={() => void react(e)}
+                  aria-label={`Reaksiya ${e}`}
+                  aria-pressed={reacted[item.id] === e}
+                  className={cn("grid aspect-square cursor-pointer place-items-center rounded-xl text-2xl transition-transform hover:bg-white/10 active:scale-90", reacted[item.id] === e && "bg-fuchsia-500/40")}
+                >
+                  {e}
+                </button>
+              ))}
+            </div>
+            <form
+              className="flex items-center rounded-full border border-white/30 pl-4 text-white"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void sendReply();
+              }}
+            >
+              <input
+                value={reply}
+                onChange={(e) => setReply(e.target.value)}
+                onFocus={() => setTyping(true)}
+                onBlur={() => setTyping(false)}
+                maxLength={1000}
+                placeholder={`${u.name.split(" ")[0]}ga javob yozish…`}
+                aria-label="Javob yozish"
+                className="min-h-[44px] min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/50"
+              />
+              {reply.trim() ? (
+                <button type="submit" aria-label="Yuborish" className="cursor-pointer rounded-full p-2.5 hover:bg-white/10">
+                  <Send className="h-4 w-4" />
+                </button>
+              ) : (
+                <>
+                  <button type="button" onClick={() => void like()} aria-pressed={item.liked} aria-label="Yoqdi" className="flex cursor-pointer items-center gap-1 rounded-full p-2.5 text-xs hover:bg-white/10">
+                    <Heart className={cn("h-5 w-5", item.liked && "fill-rose-500 text-rose-500")} />
+                  </button>
+                  <button type="button" onClick={() => void openSheet("comments")} aria-label="Izohlar" className="flex cursor-pointer items-center gap-1 rounded-full p-2.5 text-xs hover:bg-white/10">
+                    <MessageCircle className="h-5 w-5" />
+                    {item.comments > 0 && <span className="tabular-nums">{item.comments}</span>}
+                  </button>
+                  {isMentor && (
+                    <>
+                      <button type="button" onClick={() => void openSheet("viewers")} aria-label="Kim ko'rdi" className="flex cursor-pointer items-center gap-1 rounded-full p-2.5 text-xs hover:bg-white/10">
+                        <Eye className="h-4 w-4" /> {item.views ?? 0}
+                      </button>
+                      <button type="button" onClick={() => void remove()} aria-label="O'chirish" className="cursor-pointer rounded-full p-2.5 text-rose-300 hover:bg-white/10">
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
+            </form>
+          </div>
+        )}
+
+        <div className={cn("z-10 space-y-2 bg-gradient-to-t from-black/80 to-transparent p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-opacity", held && "opacity-0", reactPanel && "hidden")}>
           {item.caption && <p className="text-center text-sm text-white">{item.caption}</p>}
           <div className="flex items-center gap-2 text-white">
             {!u.mine && (

@@ -29,6 +29,27 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "instant-react-panel-2026-12-18",
+    date: "2026-12-18",
+    audience: "student",
+    badge: "Instant",
+    title: "Instantga reaksiya — bir bosishda ⚡",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "😍",
+        title: "Reaksiyalar rasm ostida",
+        text: "Instant ochilganda rasm tepada kvadrat bo'lib turadi, pastki yarmida esa katta reaksiya tugmalari. Bittasini bossangiz, reaksiya darhol egasiga boradi va emoji rasm ustida «sakraydi». Pastroqda boshqa barcha reaksiyalar va javob yozish maydoni bor. Reaksiya tanlayotganingizda instant to'xtab turadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "👇",
+        title: "Pastga suring — chiqing",
+        text: "Storis yoki instantni ko'rayotganda ekranni pastga sursangiz, ko'rish oynasi yopiladi. Oz sursangiz, oyna joyiga qaytadi.",
+      },
+    ],
+  },
+  {
     id: "mentor-exam-results-filter-2026-12-18",
     date: "2026-12-18",
     audience: "mentor",
