@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "news-per-device-2026-12-18",
+    date: "2026-12-18",
+    audience: "student",
+    badge: "Yangilik",
+    title: "Yangiliklar telefonda ham chiqadi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📱",
+        title: "Har bir qurilmada",
+        text: "Kompyuterda ko'rgan yangiliklaringiz endi telefonda ham bir marta chiqadi (oxirgi bir haftadagilari). Har bir qurilma o'zida ko'rsatganini eslab qoladi — bir joyda ikki marta chiqmaydi.",
+      },
+    ],
+  },
+  {
     id: "chat-empty-dm-hidden-2026-12-18",
     date: "2026-12-18",
     audience: "student",

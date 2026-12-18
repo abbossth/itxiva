@@ -62,4 +62,24 @@ describe("Yangilik e'lonlari", () => {
     await news.markNewsSeenAction([mentorItem.id]);
     expect((await User.findById(ali._id).lean())?.seenNews).not.toContain(mentorItem.id);
   });
+
+  it("qurilma bo'yicha: kompyuterda ko'rilgani telefonda ham chiqadi; yangi qurilma akkauntdagi ro'yxatdan boshlaydi", async () => {
+    const ali = await User.create({ login: "ali", fullName: "Ali", role: "student", passwordHash: "x" });
+    actAs(sessionFor(ali));
+    // Kompyuter: ro'yxat yuritilmagan — akkauntdagidek, seed bo'sh
+    const pc = await news.getDeviceNewsAction(null);
+    expect(pc.items.length).toBeGreaterThan(0);
+    expect(pc.seed).toEqual([]);
+    await news.markNewsSeenAction(pc.items.map((x) => x.id));
+    // Telefon (o'z ro'yxati bo'sh): kompyuterda ko'rilgan yangi e'lonlar shu yerda ham chiqadi
+    const phone = await news.getDeviceNewsAction([]);
+    expect(phone.items.map((x) => x.id)).toContain(pc.items[0].id);
+    expect(phone.look).not.toBeNull();
+    // Telefonda ham ko'rildi — endi chiqmaydi
+    expect((await news.getDeviceNewsAction(phone.items.map((x) => x.id))).items.filter((x) => phone.items.some((y) => y.id === x.id))).toEqual([]);
+    // Ro'yxat yuritmagan eski qurilma: akkauntda ko'rilganlar seed bo'lib qaytadi va qayta chiqmaydi
+    const old = await news.getDeviceNewsAction(null);
+    expect(old.seed).toEqual(expect.arrayContaining(pc.items.map((x) => x.id)));
+    expect(old.items.some((x) => pc.items.some((y) => y.id === x.id))).toBe(false);
+  });
 });

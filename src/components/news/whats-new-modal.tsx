@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type TouchEve
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Sparkles, X } from "lucide-react";
-import { getPendingNewsAction, markNewsSeenAction } from "@/actions/news.actions";
+import { getDeviceNewsAction, markNewsSeenAction } from "@/actions/news.actions";
 import type { NewsArt, NewsItem } from "@/lib/whats-new";
 import type { GameLook } from "@/lib/character/catalog";
 import { LEVEL_UP_CLOSED_EVENT, OVERLAY_FREE_EVENT, claimOverlay, overlayBusy, releaseOverlay } from "@/lib/rewards-client";
@@ -20,6 +20,24 @@ import { GoldCoin } from "@/components/ui/gold-coin";
  * "Yangilik" e'loni: platformaga yangi imkoniyat qo'shilganda o'quvchiga kirishda bir marta slaydlar bilan
  * tushuntiriladi (ro'yxati — lib/whats-new.ts). Daraja, mukofot va mentor e'loni oynalari bilan navbat bilan chiqadi.
  */
+const DEVICE_KEY = "itxiva_news_seen";
+/** Shu qurilmada ko'rsatilgan e'lonlar; null — hali yuritilmagan */
+function readDeviceSeen(): string[] | null {
+  try {
+    const raw = localStorage.getItem(DEVICE_KEY);
+    if (raw === null) return null;
+    const v = JSON.parse(raw) as unknown;
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return null;
+  }
+}
+function writeDeviceSeen(ids: string[]) {
+  try {
+    localStorage.setItem(DEVICE_KEY, JSON.stringify([...new Set(ids)].slice(-300)));
+  } catch {}
+}
+
 export function WhatsNewModal({ waitForLevelUp }: { waitForLevelUp: boolean }) {
   const router = useRouter();
   const [data, setData] = useState<{ items: NewsItem[]; look: GameLook } | null>(null);
@@ -32,14 +50,17 @@ export function WhatsNewModal({ waitForLevelUp }: { waitForLevelUp: boolean }) {
   const touch = useRef<{ x: number; y: number } | null>(null);
 
   const load = useCallback(async () => {
+    // «Ko'rildi» — shu qurilmada alohida (kompyuterda ko'rilgani telefonda ham chiqadi)
     if (done.current || loading.current || blocked.current || overlayBusy("news")) return;
     loading.current = true;
     try {
-      const next = await getPendingNewsAction();
-      if (next && !overlayBusy("news")) {
+      const device = readDeviceSeen();
+      const next = await getDeviceNewsAction(device);
+      if (device === null && next.seed) writeDeviceSeen(next.seed);
+      if (next.items.length > 0 && next.look && !overlayBusy("news")) {
         done.current = true;
         claimOverlay("news");
-        setData({ items: next.items?.length ? next.items : [next.item], look: next.look });
+        setData({ items: next.items, look: next.look });
         setN(0);
         setI(0);
         if (!prefersReducedMotion()) void fireConfetti({ particleCount: 80, spread: 75, origin: { y: 0.3 }, zIndex: 80 });
@@ -85,6 +106,7 @@ export function WhatsNewModal({ waitForLevelUp }: { waitForLevelUp: boolean }) {
       if (!data) return;
       const ids = data.items.map((x) => x.id);
       setData(null);
+      writeDeviceSeen([...(readDeviceSeen() ?? []), ...ids]);
       void markNewsSeenAction(ids)
         .catch(() => {})
         .finally(() => releaseOverlay("news"));
