@@ -408,7 +408,9 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
   const { toast } = useToast();
   const [feed, reload] = useFeed(watch);
   const [uploading, setUploading] = useState(0);
-  const [view, setView] = useState<{ users: StoryUser[]; start: number } | null>(null);
+  /** Ko'rish: storislar, boshqalarning instantlari yoki o'zimning instantlarim (galereya); n — har ochilishda yangi */
+  const [view, setView] = useState<{ users: StoryUser[]; start: number; mode: "story" | "instant" | "mine"; n: number } | null>(null);
+  const openView = (users: StoryUser[], start: number, mode: "story" | "instant" | "mine") => setView((v) => ({ users, start, mode, n: (v?.n ?? 0) + 1 }));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [shooting, setShooting] = useState(false);
   // Vaqtincha yashirish (kvadratchani o'ngga surish) — shu qurilmada 24 soatga
@@ -486,7 +488,7 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
             <button
               type="button"
               onClick={() => {
-                if (mine) setView({ users: stories, start: 0 });
+                if (mine) openView(stories, 0, "story");
                 else gallery.current?.click();
               }}
               aria-label={mine ? "Mening storisim" : "Storis qo'shish"}
@@ -508,7 +510,7 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
           </div>
         )}
         {others.map((u) => (
-          <button key={u.userId} type="button" onClick={() => setView({ users: stories, start: stories.indexOf(u) })} className="flex w-14 shrink-0 cursor-pointer flex-col items-center gap-1" aria-label={`${u.name} storisi`}>
+          <button key={u.userId} type="button" onClick={() => openView(stories, stories.indexOf(u), "story")} className="flex w-14 shrink-0 cursor-pointer flex-col items-center gap-1" aria-label={`${u.name} storisi`}>
             <span className={cn("relative grid h-14 w-14 place-items-center rounded-full p-[2px]", ring(u))}>
               <span className="grid h-full w-full place-items-center rounded-full bg-white dark:bg-slate-900">
                 <Initials name={u.name} mentor={u.role === "mentor"} size="sm" />
@@ -524,15 +526,13 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
       )}
 
       {/* Instant — storislardan alohida, faqat o'ng o'rtada: ko'rish va qo'yish shu yerda */}
-      {!view && !shooting && !snoozed && (canPost || myInstants || (toWatch.length > 0 && !feed.instantsHidden)) && (
+      {!view && !shooting && !snoozed && (canPost || (toWatch.length > 0 && !feed.instantsHidden)) && (
         <InstantDock
           users={feed.instantsHidden ? [] : toWatch}
-          mineCount={myInstants?.items.length ?? 0}
           canPost={canPost}
           busy={uploading > 0}
-          onOpen={() => setView({ users: toWatch, start: 0 })}
+          onOpen={() => openView(toWatch, 0, "instant")}
           onShoot={() => setShooting(true)}
-          onMine={() => myInstants && setView({ users: [myInstants], start: 0 })}
           onSnooze={() => {
             snooze(Date.now() + SNOOZE_MS);
             toast.info(
@@ -573,6 +573,7 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
 
       {view && (
         <StoryViewer
+          key={view.n}
           users={view.users}
           start={view.start}
           isMentor={feed.isMentor}
@@ -580,6 +581,27 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
             setView(null);
             reload();
           }}
+          // Boshqalarning instantlari tugadi (ko'rilmagani qolmadi) — darhol instant qo'yish joyi (kamera) ochiladi
+          onEnd={
+            view.mode === "instant" && canPost
+              ? () => {
+                  setView(null);
+                  setShooting(true);
+                  reload();
+                }
+              : undefined
+          }
+          onShoot={
+            view.mode !== "story" && canPost
+              ? () => {
+                  setView(null);
+                  setShooting(true);
+                  reload();
+                }
+              : undefined
+          }
+          onMine={view.mode === "instant" && myInstants ? () => openView([myInstants], 0, "mine") : undefined}
+          mineCount={myInstants?.items.length ?? 0}
         />
       )}
       {draft && (
@@ -600,6 +622,12 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
       {shooting && (
         <InstantCamera
           hasGroup={feed.hasGroup}
+          mineCount={myInstants?.items.length ?? 0}
+          onMine={() => {
+            if (!myInstants) return;
+            setShooting(false);
+            openView([myInstants], 0, "mine");
+          }}
           onClose={() => setShooting(false)}
           onPickFile={() => {
             setShooting(false);
@@ -648,26 +676,22 @@ const INSTANT_BOX = "relative mx-auto mt-[4.5rem] aspect-square w-[min(calc(100%
 
 /**
  * Instant — faqat shu yerda (o'ng o'rtada): ko'riladigan boshqalarning instanti bo'lsa — kichik kvadrat (yarmi ekran chetidan
- * tashqarida, bosilsa ochiladi, bir marta), bo'lmasa — xuddi shunday «+» (instant qo'yish). Ustida: 📷 — kamera (qo'yish),
- * 🖼 — o'zimning instantlarim (kim ko'rdi, reaksiyalar). O'zimniki bu kvadratda chiqmaydi. O'ngga surish — 24 soatga yashirish.
+ * tashqarida, bosilsa ochiladi, bir marta), bo'lmasa — xuddi shunday «+» (instant qo'yish). O'zimniki bu kvadratda chiqmaydi —
+ * u ko'rish oynasi va kameraning tepasidagi 🖼 (galereya) orqali. O'ngga surish — 24 soatga yashirish.
  */
 function InstantDock({
   users,
-  mineCount,
   canPost,
   busy,
   onOpen,
   onShoot,
-  onMine,
   onSnooze,
 }: {
   users: StoryUser[];
-  mineCount: number;
   canPost: boolean;
   busy: boolean;
   onOpen: () => void;
   onShoot: () => void;
-  onMine: () => void;
   onSnooze: () => void;
 }) {
   const drag = useRef<{ x: number; id: number } | null>(null);
@@ -681,7 +705,6 @@ function InstantDock({
     if (swiped.current) return void (swiped.current = false);
     fn();
   };
-  const small = "grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white/95 text-slate-700 shadow-lg shadow-black/20 ring-1 ring-black/5 backdrop-blur transition-transform active:scale-90 dark:bg-slate-800/95 dark:text-slate-100 dark:ring-white/10";
   return (
     <div
       className="fixed right-0 top-1/2 z-[44] flex -translate-y-1/2 touch-pan-y flex-col items-end gap-2"
@@ -708,17 +731,6 @@ function InstantDock({
         setDx(0);
       }}
     >
-      {mineCount > 0 && (
-        <button type="button" onClick={tap(onMine)} aria-label={`Mening instantlarim (${mineCount} ta)`} title="Mening instantlarim" className={cn(small, "relative mr-1.5")}>
-          <Images className="h-4 w-4" />
-          <span className="absolute -left-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-fuchsia-600 px-1 text-[9px] font-bold text-white ring-2 ring-white dark:ring-slate-900">{mineCount}</span>
-        </button>
-      )}
-      {canPost && (
-        <button type="button" onClick={tap(onShoot)} aria-label="Instant qo'yish — kamerani ochish" title="Instant qo'yish" className={cn(small, "mr-1.5", busy && "animate-pulse")}>
-          <Camera className="h-4 w-4" />
-        </button>
-      )}
       {first && item ? (
         <button
           type="button"
@@ -760,7 +772,7 @@ function InstantDock({
           onClick={tap(onShoot)}
           aria-label="Instant qo'shish"
           title="Instant qo'shish"
-          className="relative translate-x-1/2 cursor-pointer transition-transform duration-300 ease-out hover:translate-x-[30%] focus-visible:translate-x-[30%]"
+          className={cn("relative translate-x-1/2 cursor-pointer transition-transform duration-300 ease-out hover:translate-x-[30%] focus-visible:translate-x-[30%]", busy && "animate-pulse")}
           style={{ width: DOCK_PX, height: DOCK_PX }}
         >
           <span className="relative block h-full w-full rounded-2xl bg-gradient-to-br from-amber-400 via-fuchsia-500 to-violet-600 p-[2px] shadow-lg shadow-black/25">
@@ -784,7 +796,22 @@ const UNDO_S = 5;
 const SHOT_VIDEO_TYPES = [...MP4_TYPES, "video/webm;codecs=vp8,opus", "video/webm"];
 type Sent = { key: number; video: boolean; state: "busy" | "done" | "undone" | "error"; id?: string; error?: string };
 
-function InstantCamera({ hasGroup, onClose, onPickFile, onSent }: { hasGroup: boolean; onClose: () => void; onPickFile: () => void; onSent: () => void }) {
+function InstantCamera({
+  hasGroup,
+  mineCount,
+  onClose,
+  onMine,
+  onPickFile,
+  onSent,
+}: {
+  hasGroup: boolean;
+  /** O'zimning instantlarim soni — tepada galereya tugmasi */
+  mineCount: number;
+  onClose: () => void;
+  onMine: () => void;
+  onPickFile: () => void;
+  onSent: () => void;
+}) {
   const { toast } = useToast();
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -1006,6 +1033,12 @@ function InstantCamera({ hasGroup, onClose, onPickFile, onSent }: { hasGroup: bo
             <span className="ml-auto flex items-center gap-1.5 rounded-full bg-rose-600 px-2.5 py-1 text-xs font-bold tabular-nums text-white">
               <span className="h-2 w-2 animate-pulse rounded-full bg-white" /> {Math.floor(recording)} / {VIDEO_MAX_S.instant} s
             </span>
+          )}
+          {mineCount > 0 && recording === null && (
+            <button type="button" onClick={onMine} aria-label={`Mening instantlarim (${mineCount} ta)`} title="Mening instantlarim" className="relative ml-auto grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-black/40 text-white backdrop-blur hover:bg-black/60">
+              <Images className="h-5 w-5" />
+              <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-fuchsia-600 px-1 text-[9px] font-bold text-white">{mineCount}</span>
+            </button>
           )}
         </div>
 
@@ -1281,7 +1314,28 @@ function warmUp(x: StoryItem, videos: Map<string, HTMLVideoElement>) {
   videos.set(x.id, v);
 }
 
-function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryUser[]; start: number; isMentor: boolean; onClose: () => void }) {
+function StoryViewer({
+  users: given,
+  start,
+  isMentor,
+  onClose,
+  onEnd,
+  onShoot,
+  onMine,
+  mineCount = 0,
+}: {
+  users: StoryUser[];
+  start: number;
+  isMentor: boolean;
+  onClose: () => void;
+  /** Oxirgisi ham ko'rib bo'lindi (bo'lmasa — onClose) */
+  onEnd?: () => void;
+  /** Instant: tepada kamera (qo'yish) */
+  onShoot?: () => void;
+  /** Instant: tepada galereya (o'zimning instantlarim); galereyaning o'zida berilmaydi */
+  onMine?: () => void;
+  mineCount?: number;
+}) {
   const { toast } = useToast();
   // Ochilgan paytdagi ro'yxat: tasma fonda yangilansa (ko'rilgan instant yo'qolsa) ko'rish sakramaydi
   const [users] = useState(given);
@@ -1350,8 +1404,8 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
     else if (ui + 1 < users.length) {
       setUi(ui + 1);
       setIi(0);
-    } else onClose();
-  }, [ii, ui, u, users.length, onClose]);
+    } else (onEnd ?? onClose)();
+  }, [ii, ui, u, users.length, onClose, onEnd]);
   const prev = () => {
     // Instant — Instagram'dagidek: o'tib ketgandan keyin orqaga qaytilmaydi (bir martalik)
     if (base?.kind === "instant" && !u.mine) return;
@@ -1540,7 +1594,30 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
                 {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
               </button>
             )}
-            <button type="button" onClick={onClose} aria-label="Yopish" className={cn("cursor-pointer rounded-full p-1.5 hover:bg-white/10", item.media !== "video" && "ml-auto")}>
+            {onMine && mineCount > 0 && (
+              <button
+                type="button"
+                onClick={onMine}
+                aria-label={`Mening instantlarim (${mineCount} ta)`}
+                title="Mening instantlarim"
+                className={cn("relative cursor-pointer rounded-full p-1.5 hover:bg-white/10", item.media !== "video" && "ml-auto")}
+              >
+                <Images className="h-5 w-5" />
+                <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-fuchsia-600 px-1 text-[9px] font-bold">{mineCount}</span>
+              </button>
+            )}
+            {onShoot && (
+              <button
+                type="button"
+                onClick={onShoot}
+                aria-label="Instant qo'yish — kamerani ochish"
+                title="Instant qo'yish"
+                className={cn("cursor-pointer rounded-full p-1.5 hover:bg-white/10", item.media !== "video" && !(onMine && mineCount > 0) && "ml-auto")}
+              >
+                <Camera className="h-5 w-5" />
+              </button>
+            )}
+            <button type="button" onClick={onClose} aria-label="Yopish" className={cn("cursor-pointer rounded-full p-1.5 hover:bg-white/10", item.media !== "video" && !(onMine && mineCount > 0) && !onShoot && "ml-auto")}>
               <X className="h-5 w-5" />
             </button>
           </div>
