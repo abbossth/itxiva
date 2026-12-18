@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { AtSign, Eye, Heart, ImagePlus, Loader2, MessageCircle, Plus, RotateCcw, Send, SmilePlus, SwitchCamera, Trash2, Volume2, VolumeX, X, Zap } from "lucide-react";
+import { AtSign, Camera, Eye, Heart, Images, Loader2, MessageCircle, Plus, RotateCcw, Send, SwitchCamera, Trash2, Volume2, VolumeX, X, Zap } from "lucide-react";
 import {
   commentStoryAction,
   deleteStoryAction,
@@ -408,8 +408,7 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
   const { toast } = useToast();
   const [feed, reload] = useFeed(watch);
   const [uploading, setUploading] = useState(0);
-  const [view, setView] = useState<{ kind: Kind; start: number } | null>(null);
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [view, setView] = useState<{ users: StoryUser[]; start: number } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [shooting, setShooting] = useState(false);
   // Vaqtincha yashirish (kvadratchani o'ngga surish) — shu qurilmada 24 soatga
@@ -435,6 +434,12 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
   if (!feed) return null;
   const stories = only(feed.users, "story");
   const instants = only(feed.users, "instant");
+  // Kvadratda — faqat boshqalarniki va hali ko'rilmaganlari (instant bir marta ko'riladi; kuzatuvda — hammasi)
+  const toWatch = instants
+    .filter((u) => !u.mine)
+    .map((u) => (watch ? u : { ...u, items: u.items.filter((i) => !i.seen) }))
+    .filter((u) => u.items.length > 0);
+  const myInstants = instants.find((u) => u.mine) ?? null;
   const mine = stories.find((u) => u.mine) ?? null;
   const others = stories.filter((u) => !u.mine);
   if (!feed.canPost && others.length === 0 && instants.length === 0) return null;
@@ -480,12 +485,9 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
           <div className="relative flex w-14 shrink-0 flex-col items-center gap-1">
             <button
               type="button"
-              onClick={(e) => {
-                if (mine) setView({ kind: "story", start: 0 });
-                else {
-                  const r = e.currentTarget.getBoundingClientRect();
-                  setMenu({ x: r.left, y: r.bottom + 6 });
-                }
+              onClick={() => {
+                if (mine) setView({ users: stories, start: 0 });
+                else gallery.current?.click();
               }}
               aria-label={mine ? "Mening storisim" : "Storis qo'shish"}
               className={cn("relative grid h-14 w-14 cursor-pointer place-items-center rounded-full p-[2px]", mine ? ring(mine) : "bg-slate-200 dark:bg-slate-700", uploading > 0 && "animate-pulse")}
@@ -496,11 +498,8 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
             </button>
             <button
               type="button"
-              onClick={(e) => {
-                const r = e.currentTarget.getBoundingClientRect();
-                setMenu({ x: r.left - 40, y: r.bottom + 6 });
-              }}
-              aria-label="Storis yoki instant qo'shish"
+              onClick={() => gallery.current?.click()}
+              aria-label="Storis qo'shish"
               className="absolute right-0 top-9 grid h-5 w-5 cursor-pointer place-items-center rounded-full bg-teal-600 text-white ring-2 ring-white dark:ring-slate-900"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -508,16 +507,8 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
             <span className="w-full truncate text-center text-[10px] leading-tight text-slate-500">{uploading > 0 ? "Yuklanmoqda…" : "Siz"}</span>
           </div>
         )}
-        {canPost && (
-          <button type="button" onClick={() => setShooting(true)} className="flex w-14 shrink-0 cursor-pointer flex-col items-center gap-1" aria-label="Instant — kamerani ochish">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-amber-400 via-fuchsia-500 to-violet-600 text-white shadow-sm transition-transform active:scale-90">
-              <Zap className="h-6 w-6 fill-white" />
-            </span>
-            <span className="w-full truncate text-center text-[10px] leading-tight text-slate-500">Instant</span>
-          </button>
-        )}
         {others.map((u) => (
-          <button key={u.userId} type="button" onClick={() => setView({ kind: "story", start: stories.indexOf(u) })} className="flex w-14 shrink-0 cursor-pointer flex-col items-center gap-1" aria-label={`${u.name} storisi`}>
+          <button key={u.userId} type="button" onClick={() => setView({ users: stories, start: stories.indexOf(u) })} className="flex w-14 shrink-0 cursor-pointer flex-col items-center gap-1" aria-label={`${u.name} storisi`}>
             <span className={cn("relative grid h-14 w-14 place-items-center rounded-full p-[2px]", ring(u))}>
               <span className="grid h-full w-full place-items-center rounded-full bg-white dark:bg-slate-900">
                 <Initials name={u.name} mentor={u.role === "mentor"} size="sm" />
@@ -532,11 +523,16 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
       </div>
       )}
 
-      {/* Instant — storislardan alohida: o'ng o'rtada, yarmi ekran chetidan chiqib turgan kichik kvadrat */}
-      {instants.length > 0 && !view && !feed.instantsHidden && !snoozed && (
+      {/* Instant — storislardan alohida, faqat o'ng o'rtada: ko'rish va qo'yish shu yerda */}
+      {!view && !shooting && !snoozed && (canPost || myInstants || (toWatch.length > 0 && !feed.instantsHidden)) && (
         <InstantDock
-          users={instants}
-          onOpen={() => setView({ kind: "instant", start: 0 })}
+          users={feed.instantsHidden ? [] : toWatch}
+          mineCount={myInstants?.items.length ?? 0}
+          canPost={canPost}
+          busy={uploading > 0}
+          onOpen={() => setView({ users: toWatch, start: 0 })}
+          onShoot={() => setShooting(true)}
+          onMine={() => myInstants && setView({ users: [myInstants], start: 0 })}
           onSnooze={() => {
             snooze(Date.now() + SNOOZE_MS);
             toast.info(
@@ -551,19 +547,6 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
         />
       )}
 
-      {menu && (
-        <>
-          <div className="fixed inset-0 z-[70]" onClick={() => setMenu(null)} />
-          <div role="menu" className="fixed z-[71] w-52 overflow-hidden rounded-2xl bg-white p-1 text-sm shadow-2xl ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700" style={{ left: Math.max(8, menu.x), top: menu.y }}>
-            <button role="menuitem" type="button" onClick={() => (setMenu(null), gallery.current?.click())} className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-700">
-              <ImagePlus className="h-4 w-4 text-fuchsia-600" /> Storis <span className="ml-auto text-[10px] text-slate-400">rasm / 20 s video</span>
-            </button>
-            <button role="menuitem" type="button" onClick={() => (setMenu(null), setShooting(true))} className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-700">
-              <Zap className="h-4 w-4 text-amber-500" /> Instant <span className="ml-auto text-[10px] text-slate-400">bir bosishda</span>
-            </button>
-          </div>
-        </>
-      )}
       <input
         ref={gallery}
         type="file"
@@ -590,7 +573,7 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
 
       {view && (
         <StoryViewer
-          users={view.kind === "story" ? stories : instants}
+          users={view.users}
           start={view.start}
           isMentor={feed.isMentor}
           onClose={() => {
@@ -663,36 +646,45 @@ const MORE_REACTIONS = [...new Set([...QUICK_REACTIONS, ...REACTION_GROUPS.flatM
 /** Instant kvadrati — kamerada ham, ko'rishda ham bir xil o'lcham va joy (tepadan 4.5rem) */
 const INSTANT_BOX = "relative mx-auto mt-[4.5rem] aspect-square w-[min(calc(100%-2rem),21rem,46dvh)] flex-none overflow-hidden rounded-[28px] bg-slate-900 ring-1 ring-white/10";
 
-/** O'ng o'rtadagi instant: kichik kvadrat, yarmi ekran chetidan tashqarida; bosilsa — to'liq ochiladi (boshqalarga bir marta).
- *  Ostida — tezkor reaksiyalar (egasiga shaxsiy xabar bo'lib boradi) va «+» bilan qolganlari. */
-function InstantDock({ users, onOpen, onSnooze }: { users: StoryUser[]; onOpen: () => void; onSnooze: () => void }) {
-  // O'ngga surish — vaqtincha yashirish (Instagram'dagidek)
+/**
+ * Instant — faqat shu yerda (o'ng o'rtada): ko'riladigan boshqalarning instanti bo'lsa — kichik kvadrat (yarmi ekran chetidan
+ * tashqarida, bosilsa ochiladi, bir marta), bo'lmasa — xuddi shunday «+» (instant qo'yish). Ustida: 📷 — kamera (qo'yish),
+ * 🖼 — o'zimning instantlarim (kim ko'rdi, reaksiyalar). O'zimniki bu kvadratda chiqmaydi. O'ngga surish — 24 soatga yashirish.
+ */
+function InstantDock({
+  users,
+  mineCount,
+  canPost,
+  busy,
+  onOpen,
+  onShoot,
+  onMine,
+  onSnooze,
+}: {
+  users: StoryUser[];
+  mineCount: number;
+  canPost: boolean;
+  busy: boolean;
+  onOpen: () => void;
+  onShoot: () => void;
+  onMine: () => void;
+  onSnooze: () => void;
+}) {
   const drag = useRef<{ x: number; id: number } | null>(null);
   const swiped = useRef(false);
   const [dx, setDx] = useState(0);
-  const { toast } = useToast();
-  const first = users[0];
-  const item = first.items.find((i) => !i.seen) ?? first.items[0];
+  const first = users[0] ?? null;
+  const item = first ? first.items.find((i) => !i.seen) ?? first.items[0] : null;
   const total = users.reduce((n, u) => n + u.items.length, 0);
   const fresh = users.some((u) => u.unseen);
-  const [quick] = useState(() => (typeof window === "undefined" ? QUICK_DEFAULT.slice(0, 5) : quickPick(5)));
-  const [more, setMore] = useState(false);
-  const [sent, setSent] = useState<Record<string, string>>({});
-  const react = async (e: string) => {
-    setMore(false);
-    setSent((x) => ({ ...x, [item.id]: e }));
-    countUse(e);
-    const r = await reactStoryAction(item.id, e);
-    if (!r.success) {
-      setSent((x) => ({ ...x, [item.id]: "" }));
-      return toast.error(r.error);
-    }
-    toast.success(`${e} yuborildi`);
+  const tap = (fn: () => void) => () => {
+    if (swiped.current) return void (swiped.current = false);
+    fn();
   };
-  const chosen = sent[item.id];
+  const small = "grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white/95 text-slate-700 shadow-lg shadow-black/20 ring-1 ring-black/5 backdrop-blur transition-transform active:scale-90 dark:bg-slate-800/95 dark:text-slate-100 dark:ring-white/10";
   return (
     <div
-      className="fixed right-0 top-1/2 z-[44] flex -translate-y-1/2 touch-pan-y flex-col items-end gap-1.5"
+      className="fixed right-0 top-1/2 z-[44] flex -translate-y-1/2 touch-pan-y flex-col items-end gap-2"
       style={dx ? { transform: `translate(${dx}px, -50%)`, opacity: Math.max(0.2, 1 - dx / 120) } : undefined}
       onPointerDown={(e) => {
         drag.current = { x: e.clientX, id: e.pointerId };
@@ -716,75 +708,68 @@ function InstantDock({ users, onOpen, onSnooze }: { users: StoryUser[]; onOpen: 
         setDx(0);
       }}
     >
-      <button
-        type="button"
-        onClick={() => {
-          if (swiped.current) return void (swiped.current = false);
-          onOpen();
-        }}
-        aria-label={`Instant — ${first.mine ? "sizniki" : first.name}${total > 1 ? `, jami ${total} ta` : ""}`}
-        title={first.mine ? "Sizning instantingiz" : `${first.name} — instant`}
-        className="relative translate-x-1/2 cursor-pointer transition-transform duration-300 ease-out hover:translate-x-[30%] focus-visible:translate-x-[30%]"
-        style={{ width: DOCK_PX, height: DOCK_PX }}
-      >
-        {total > 1 && <span aria-hidden className="absolute inset-0 -rotate-[10deg] rounded-2xl bg-fuchsia-400/70 shadow-md" />}
-        {total > 2 && <span aria-hidden className="absolute inset-0 rotate-[8deg] rounded-2xl bg-amber-300/80 shadow-md" />}
-        <span className={cn("relative block h-full w-full rounded-2xl p-[2px] shadow-lg shadow-black/25", fresh ? "bg-gradient-to-br from-amber-400 via-fuchsia-500 to-violet-600" : "bg-white/90 dark:bg-slate-700")}>
-          <span className="relative block h-full w-full overflow-hidden rounded-[14px] bg-gradient-to-br from-slate-700 to-slate-900">
-            {item.thumb && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={item.thumb} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-125 object-cover blur-md" />
-            )}
-            {!item.src ? (
-              // Boshqaning instanti: ochilmaguncha faqat xira — bir marta ko'riladi
-              <span className="absolute inset-0 grid place-items-center bg-black/20">
-                <Zap className="h-6 w-6 fill-white text-white drop-shadow" />
-              </span>
-            ) : item.media === "video" ? (
-              <Boomerang key={item.id} src={item.src} size={DOCK_PX} />
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={item.src} alt="" draggable={false} decoding="async" className="relative h-full w-full object-cover" />
-            )}
-          </span>
-        </span>
-        {total > 1 && (
-          <span className="absolute -left-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-fuchsia-600 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-slate-900">{total}</span>
-        )}
-      </button>
-      {!first.mine && (
-        <div className="relative mr-1.5">
-          <div role="group" aria-label="Tezkor reaksiya" className="flex items-center rounded-full bg-white/90 p-0.5 shadow-lg ring-1 ring-black/5 backdrop-blur dark:bg-slate-800/90 dark:ring-white/10">
-            {quick.map((e) => (
-              <button
-                key={e}
-                type="button"
-                onClick={() => void react(e)}
-                aria-label={`Reaksiya ${e}`}
-                aria-pressed={chosen === e}
-                className={cn("grid h-7 w-7 cursor-pointer place-items-center rounded-full text-[17px] leading-none transition-transform hover:scale-125 active:scale-90", chosen === e && "scale-110 bg-fuchsia-100 dark:bg-fuchsia-900/60")}
-              >
-                {e}
-              </button>
-            ))}
-            <button type="button" onClick={() => setMore((v) => !v)} aria-label="Boshqa reaksiyalar" aria-expanded={more} className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700">
-              <SmilePlus className="h-4 w-4" />
-            </button>
-          </div>
-          {more && (
-            <>
-              <div className="fixed inset-0 z-[1]" onClick={() => setMore(false)} />
-              <div role="menu" aria-label="Barcha reaksiyalar" className="absolute right-0 top-full z-[2] mt-1.5 grid max-h-[40vh] w-64 grid-cols-7 overflow-y-auto gap-0.5 rounded-2xl bg-white p-2 shadow-2xl ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700">
-                {MORE_REACTIONS.map((e) => (
-                  <button key={e} type="button" role="menuitem" onClick={() => void react(e)} aria-label={`Reaksiya ${e}`} className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-xl hover:bg-slate-100 dark:hover:bg-slate-700">
-                    {e}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
+      {mineCount > 0 && (
+        <button type="button" onClick={tap(onMine)} aria-label={`Mening instantlarim (${mineCount} ta)`} title="Mening instantlarim" className={cn(small, "relative mr-1.5")}>
+          <Images className="h-4 w-4" />
+          <span className="absolute -left-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-fuchsia-600 px-1 text-[9px] font-bold text-white ring-2 ring-white dark:ring-slate-900">{mineCount}</span>
+        </button>
       )}
+      {canPost && (
+        <button type="button" onClick={tap(onShoot)} aria-label="Instant qo'yish — kamerani ochish" title="Instant qo'yish" className={cn(small, "mr-1.5", busy && "animate-pulse")}>
+          <Camera className="h-4 w-4" />
+        </button>
+      )}
+      {first && item ? (
+        <button
+          type="button"
+          onClick={tap(onOpen)}
+          aria-label={`Instant — ${first.name}${total > 1 ? `, jami ${total} ta` : ""}`}
+          title={`${first.name} — instant`}
+          className="relative translate-x-1/2 cursor-pointer transition-transform duration-300 ease-out hover:translate-x-[30%] focus-visible:translate-x-[30%]"
+          style={{ width: DOCK_PX, height: DOCK_PX }}
+        >
+          {total > 1 && <span aria-hidden className="absolute inset-0 -rotate-[10deg] rounded-2xl bg-fuchsia-400/70 shadow-md" />}
+          {total > 2 && <span aria-hidden className="absolute inset-0 rotate-[8deg] rounded-2xl bg-amber-300/80 shadow-md" />}
+          <span className={cn("relative block h-full w-full rounded-2xl p-[2px] shadow-lg shadow-black/25", fresh ? "bg-gradient-to-br from-amber-400 via-fuchsia-500 to-violet-600" : "bg-white/90 dark:bg-slate-700")}>
+            <span className="relative block h-full w-full overflow-hidden rounded-[14px] bg-gradient-to-br from-slate-700 to-slate-900">
+              {item.thumb && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={item.thumb} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-125 object-cover blur-md" />
+              )}
+              {!item.src ? (
+                // Boshqaning instanti: ochilmaguncha faqat xira — bir marta ko'riladi
+                <span className="absolute inset-0 grid place-items-center bg-black/20">
+                  <Zap className="h-6 w-6 fill-white text-white drop-shadow" />
+                </span>
+              ) : item.media === "video" ? (
+                <Boomerang key={item.id} src={item.src} size={DOCK_PX} />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={item.src} alt="" draggable={false} decoding="async" className="relative h-full w-full object-cover" />
+              )}
+            </span>
+          </span>
+          {total > 1 && (
+            <span className="absolute -left-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-fuchsia-600 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-slate-900">{total}</span>
+          )}
+        </button>
+      ) : canPost ? (
+        // Ko'riladigan instant yo'q — xuddi shu kvadrat o'rnida «+» (instant qo'yish)
+        <button
+          type="button"
+          onClick={tap(onShoot)}
+          aria-label="Instant qo'shish"
+          title="Instant qo'shish"
+          className="relative translate-x-1/2 cursor-pointer transition-transform duration-300 ease-out hover:translate-x-[30%] focus-visible:translate-x-[30%]"
+          style={{ width: DOCK_PX, height: DOCK_PX }}
+        >
+          <span className="relative block h-full w-full rounded-2xl bg-gradient-to-br from-amber-400 via-fuchsia-500 to-violet-600 p-[2px] shadow-lg shadow-black/25">
+            <span className="grid h-full w-full place-items-center rounded-[14px] bg-white/95 pr-8 dark:bg-slate-900/95">
+              <Plus className="h-6 w-6 text-fuchsia-600 dark:text-fuchsia-400" strokeWidth={2.5} />
+            </span>
+          </span>
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -1692,6 +1677,17 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
             </span>
           )}
         </div>
+
+        {/* Instant egasi: login — bosilsa profiliga */}
+        {instant && (
+          <a
+            href={`/u/${u.userId}`}
+            className={cn("z-10 mx-auto mt-2.5 inline-flex max-w-[80%] items-center gap-1.5 truncate rounded-full px-3 py-1 text-sm font-semibold text-white/90 transition-opacity hover:bg-white/10 hover:text-white", held && "opacity-0")}
+            title={`${u.name} — profilni ko'rish`}
+          >
+            <span className="truncate">@{u.login || u.name}</span>
+          </a>
+        )}
 
         {reactPanel && (
           <div className={cn("z-10 flex min-h-0 flex-1 flex-col px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-4 transition-opacity", held && "opacity-0")}>

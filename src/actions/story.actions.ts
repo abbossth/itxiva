@@ -47,6 +47,8 @@ export interface StoryItem {
 export interface StoryUser {
   userId: string;
   name: string;
+  /** Login (ommaviy profildagidek) — instant ostida ko'rinadi */
+  login: string;
   role: "mentor" | "student";
   mine: boolean;
   unseen: boolean;
@@ -119,7 +121,7 @@ export async function getStoriesAction(opts: { watch?: boolean } = {}): Promise<
     if (x.kind === "instant" && seen && !mine) continue;
     // «Instantlarni yashirish» — boshqalarniki ko'rinmaydi (ustozning «Kuzatuv» rejimidan tashqari)
     if (x.kind === "instant" && hideInstants && !mine && !watchMode) continue;
-    const entry = byUser.get(uid) ?? { userId: uid, name: u.fullName, role: u.role === "mentor" ? "mentor" : "student", mine, unseen: false, followed: following.has(uid), guard: u.guard && !mine, items: [] } as StoryUser;
+    const entry = byUser.get(uid) ?? { userId: uid, name: u.fullName, login: u.login, role: u.role === "mentor" ? "mentor" : "student", mine, unseen: false, followed: following.has(uid), guard: u.guard && !mine, items: [] } as StoryUser;
     entry.items.push({
       id: String(x._id),
       kind: x.kind,

@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "instant-dock-only-2026-12-18",
+    date: "2026-12-18",
+    audience: "student",
+    badge: "Instant",
+    title: "Instant — endi faqat o'ng chetda",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚡",
+        title: "Hammasi bitta joyda",
+        text: "Instant ostida uni qo'ygan odamning logini turadi — bossangiz, profiliga o'tasiz. Instantlar storislar qatorida emas, ekranning o'ng o'rtasida. Do'stingizning yangi instanti bo'lsa, o'sha yerda kichik kvadrat turadi; bo'lmasa — «+», bossangiz kamera ochiladi. Ustidagi 📷 tugmasi bilan istalgan payt instant qo'yasiz, 🖼 belgisida esa o'zingizning instantlaringiz (kim ko'rdi, reaksiyalar). Reaksiyalar instant ochilganda chiqadi.",
+      },
+    ],
+  },
+  {
     id: "itxiva-system-chat-2026-12-18",
     date: "2026-12-18",
     audience: "student",

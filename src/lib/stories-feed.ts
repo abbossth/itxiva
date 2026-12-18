@@ -7,7 +7,7 @@ import { getDownloadPresignedUrl } from "@/lib/storage/r2";
 // Ko'rish, ❤️ va izoh keshni tashlamaydi — shu yerda joyida tuzatiladi (aks holda har ko'rishda baza qayta so'ralardi);
 // yangi storis yoki o'chirishda kesh tashlanadi.
 export type FeedRow = Pick<IStory, "_id" | "userId" | "kind" | "key" | "media" | "duration" | "caption" | "views" | "opened" | "likes" | "audience" | "groupId" | "allowIds" | "hideIds" | "createdAt" | "thumb" | "mentions"> & { commentCount: number };
-let feedCache: { at: number; rows: FeedRow[]; people: Map<string, { fullName: string; role: string; guard: boolean }> } | null = null;
+let feedCache: { at: number; rows: FeedRow[]; people: Map<string, { fullName: string; login: string; role: string; guard: boolean }> } | null = null;
 const FEED_TTL_MS = 30_000;
 export function dropFeed() {
   feedCache = null;
@@ -24,8 +24,8 @@ export async function feedRows() {
     .sort({ createdAt: 1 })
     .limit(500)
     .lean()) as unknown as FeedRow[];
-  const users = await User.find({ _id: { $in: [...new Set(rows.map((x) => String(x.userId)))] } }).select("fullName role chatNoScreenshot").lean();
-  feedCache = { at: Date.now(), rows, people: new Map(users.map((u) => [String(u._id), { fullName: u.fullName, role: u.role, guard: Boolean(u.chatNoScreenshot) }])) };
+  const users = await User.find({ _id: { $in: [...new Set(rows.map((x) => String(x.userId)))] } }).select("fullName login role chatNoScreenshot").lean();
+  feedCache = { at: Date.now(), rows, people: new Map(users.map((u) => [String(u._id), { fullName: u.fullName, login: u.login ?? "", role: u.role, guard: Boolean(u.chatNoScreenshot) }])) };
   return feedCache;
 }
 
