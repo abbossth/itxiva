@@ -54,7 +54,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "⚡",
         title: "Hammasi bitta joyda",
-        text: "Instant ostida uni qo'ygan odamning logini turadi — bossangiz, profiliga o'tasiz. Instantlar storislar qatorida emas, ekranning o'ng o'rtasida. Do'stingizning yangi instanti bo'lsa, o'sha yerda kichik kvadrat turadi; bo'lmasa — «+», bossangiz kamera ochiladi. Hamma instantni ko'rib bo'lsangiz, kamera o'zi ochiladi. Instant oynasining tepasida 📷 (instant qo'yish) va 🖼 (o'zingizning instantlaringiz: kim ko'rdi, reaksiyalar) tugmalari bor. Reaksiyalar instant ochilganda chiqadi.",
+        text: "Instant ostida uni qo'ygan odamning logini turadi — bossangiz, profiliga o'tasiz. Instantlar storislar qatorida emas, ekranning o'ng o'rtasida. Do'stingizning yangi instanti bo'lsa, o'sha yerda kichik kvadrat turadi; bo'lmasa — «+», bossangiz kamera ochiladi. Hamma instantni ko'rib bo'lsangiz, kamera o'zi ochiladi; uni ham pastga surib yopasiz. Instant oynasining tepasida 📷 (instant qo'yish) va 🖼 tugmalari bor. 🖼 — o'zingizning instantlaringiz galereyasi: qatoriga 2 tadan kvadrat, har birida necha kishi ko'rgani; bossangiz ochiladi. Reaksiyalar instant ochilganda chiqadi.",
       },
     ],
   },

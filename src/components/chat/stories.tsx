@@ -409,8 +409,10 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
   const [feed, reload] = useFeed(watch);
   const [uploading, setUploading] = useState(0);
   /** Ko'rish: storislar, boshqalarning instantlari yoki o'zimning instantlarim (galereya); n — har ochilishda yangi */
-  const [view, setView] = useState<{ users: StoryUser[]; start: number; mode: "story" | "instant" | "mine"; n: number } | null>(null);
-  const openView = (users: StoryUser[], start: number, mode: "story" | "instant" | "mine") => setView((v) => ({ users, start, mode, n: (v?.n ?? 0) + 1 }));
+  const [view, setView] = useState<{ users: StoryUser[]; start: number; item?: number; mode: "story" | "instant" | "mine"; n: number } | null>(null);
+  /** O'zimning instantlarim (galereya) ochiq */
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const openView = (users: StoryUser[], start: number, mode: "story" | "instant" | "mine", item?: number) => setView((v) => ({ users, start, item, mode, n: (v?.n ?? 0) + 1 }));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [shooting, setShooting] = useState(false);
   // Vaqtincha yashirish (kvadratchani o'ngga surish) — shu qurilmada 24 soatga
@@ -526,7 +528,7 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
       )}
 
       {/* Instant — storislardan alohida, faqat o'ng o'rtada: ko'rish va qo'yish shu yerda */}
-      {!view && !shooting && !snoozed && (canPost || (toWatch.length > 0 && !feed.instantsHidden)) && (
+      {!view && !shooting && !galleryOpen && !snoozed && (canPost || (toWatch.length > 0 && !feed.instantsHidden)) && (
         <InstantDock
           users={feed.instantsHidden ? [] : toWatch}
           canPost={canPost}
@@ -576,8 +578,11 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
           key={view.n}
           users={view.users}
           start={view.start}
+          startItem={view.item}
           isMentor={feed.isMentor}
           onClose={() => {
+            // Galereyadan ochilgan bo'lsa — galereyaga qaytadi
+            if (view.mode === "mine") setGalleryOpen(true);
             setView(null);
             reload();
           }}
@@ -600,8 +605,31 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
                 }
               : undefined
           }
-          onMine={view.mode === "instant" && myInstants ? () => openView([myInstants], 0, "mine") : undefined}
+          onMine={
+            view.mode === "instant" && myInstants
+              ? () => {
+                  setView(null);
+                  setGalleryOpen(true);
+                }
+              : undefined
+          }
           mineCount={myInstants?.items.length ?? 0}
+        />
+      )}
+      {galleryOpen && !view && (
+        <MyInstants
+          items={myInstants?.items ?? []}
+          canPost={canPost}
+          onOpen={(i) => {
+            if (!myInstants) return;
+            setGalleryOpen(false);
+            openView([myInstants], 0, "mine", i);
+          }}
+          onShoot={() => {
+            setGalleryOpen(false);
+            setShooting(true);
+          }}
+          onClose={() => setGalleryOpen(false)}
         />
       )}
       {draft && (
@@ -624,9 +652,8 @@ export function StoriesBar({ watch = false }: { watch?: boolean }) {
           hasGroup={feed.hasGroup}
           mineCount={myInstants?.items.length ?? 0}
           onMine={() => {
-            if (!myInstants) return;
             setShooting(false);
-            openView([myInstants], 0, "mine");
+            setGalleryOpen(true);
           }}
           onClose={() => setShooting(false)}
           onPickFile={() => {
@@ -830,6 +857,8 @@ function InstantCamera({
   const [undoLeft, setUndoLeft] = useState(0);
   const undoneKeys = useRef(new Set<number>());
   const rec = useRef<{ mr: MediaRecorder; chunks: Blob[]; start: number; thumb: string; close: () => void; timer: ReturnType<typeof setInterval> } | null>(null);
+  const swipe = useRef<{ x: number; y: number; id: number; moved: boolean } | null>(null);
+  const [dy, setDy] = useState(0);
 
   useEffect(() => {
     if (typeof navigator.mediaDevices?.getUserMedia !== "function") return;
@@ -1007,10 +1036,44 @@ function InstantCamera({
   };
   const R = 44;
   const C = 2 * Math.PI * R;
+  // Pastga surish — kamerani yopish (tugmalar ustida emas; video yozilayotganda emas)
+  const endSwipe = () => {
+    swipe.current = null;
+    setDy(0);
+  };
 
   return (
-    <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black" role="dialog" aria-label="Instant kamerasi">
-      <div className="relative flex h-full max-h-[100dvh] w-full max-w-md flex-col overflow-hidden">
+    <div
+      className="fixed inset-0 z-[85] flex items-center justify-center"
+      style={{ backgroundColor: `rgba(0,0,0,${(1 - Math.min(dy, 320) / 420).toFixed(3)})` }}
+      role="dialog"
+      aria-label="Instant kamerasi"
+    >
+      <div
+        className={cn("relative flex h-full max-h-[100dvh] w-full max-w-md touch-none select-none flex-col overflow-hidden", dy === 0 && "transition-transform duration-200")}
+        style={dy ? { transform: `translateY(${dy}px) scale(${Math.max(0.85, 1 - dy / 1600)})`, borderRadius: 24 } : undefined}
+        onPointerDown={(e) => {
+          if (rec.current || (e.target as HTMLElement).closest("button, [role='radiogroup'], a")) return;
+          swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false };
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {}
+        }}
+        onPointerMove={(e) => {
+          const sw = swipe.current;
+          if (!sw || sw.id !== e.pointerId) return;
+          const ddy = e.clientY - sw.y;
+          if (!sw.moved && ddy > 10 && ddy > Math.abs(e.clientX - sw.x)) sw.moved = true;
+          if (sw.moved) setDy(Math.max(0, ddy));
+        }}
+        onPointerUp={(e) => {
+          const sw = swipe.current;
+          const far = Boolean(sw?.moved) && e.clientY - (sw?.y ?? 0) > 110;
+          endSwipe();
+          if (far) onClose();
+        }}
+        onPointerCancel={endSwipe}
+      >
         <div className={INSTANT_BOX}>
           <video ref={video} muted playsInline autoPlay className={cn("absolute inset-0 h-full w-full object-cover", facing === "user" && "-scale-x-100", live !== "on" && "opacity-0")} />
           {live === "wait" && <Loader2 className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 animate-spin text-white/70" aria-label="Kamera ochilmoqda" />}
@@ -1314,9 +1377,75 @@ function warmUp(x: StoryItem, videos: Map<string, HTMLVideoElement>) {
   videos.set(x.id, v);
 }
 
+/** O'zimning instantlarim: qatoriga 2 ta kvadratcha (yangisi birinchi); bosilsa — o'sha instant ochiladi */
+function MyInstants({ items, canPost, onOpen, onShoot, onClose }: { items: StoryItem[]; canPost: boolean; onOpen: (index: number) => void; onShoot: () => void; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const list = items.map((it, i) => ({ it, i })).reverse();
+  return (
+    <div className="fixed inset-0 z-[80] flex justify-center bg-black/95" role="dialog" aria-label="Mening instantlarim">
+      <div className="flex h-full max-h-[100dvh] w-full max-w-md flex-col">
+        <div className="flex items-center gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
+          <button type="button" onClick={onClose} aria-label="Yopish" className="grid h-10 w-10 cursor-pointer place-items-center rounded-full hover:bg-white/10">
+            <X className="h-5 w-5" />
+          </button>
+          <p className="text-base font-bold">Mening instantlarim</p>
+          <span className="text-sm text-white/50 tabular-nums">{items.length}</span>
+          {canPost && (
+            <button type="button" onClick={onShoot} aria-label="Instant qo'yish — kamerani ochish" title="Instant qo'yish" className="ml-auto grid h-10 w-10 cursor-pointer place-items-center rounded-full hover:bg-white/10">
+              <Camera className="h-5 w-5" />
+            </button>
+          )}
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {list.length === 0 ? (
+            <p className="pt-16 text-center text-sm text-white/60">Hozircha instant yo&apos;q</p>
+          ) : (
+            <ul className="grid grid-cols-2 gap-2.5">
+              {list.map(({ it, i }) => (
+                <li key={it.id}>
+                  <button type="button" onClick={() => onOpen(i)} aria-label={`Instant, ${ago(it.at)}`} className="relative block aspect-square w-full cursor-pointer overflow-hidden rounded-2xl bg-slate-800 ring-1 ring-white/10 transition-transform active:scale-95">
+                    {it.thumb && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={it.thumb} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover blur-md" />
+                    )}
+                    {it.src &&
+                      (it.media === "video" ? (
+                        <video src={`${it.src}#t=0.1`} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
+                      ) : (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={it.src} alt="" loading="lazy" decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
+                      ))}
+                    <span className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/70 to-transparent px-2.5 pb-2 pt-6 text-[11px] font-semibold text-white">
+                      <span className="inline-flex items-center gap-1">
+                        <Eye className="h-3.5 w-3.5" /> {it.views ?? 0}
+                      </span>
+                      {it.likes > 0 && (
+                        <span className="inline-flex items-center gap-1">
+                          <Heart className="h-3.5 w-3.5 fill-white" /> {it.likes}
+                        </span>
+                      )}
+                      <span className="ml-auto font-normal text-white/80">{ago(it.at)}</span>
+                    </span>
+                    {it.media === "video" && <span className="absolute right-2 top-2 rounded-full bg-black/50 px-1.5 py-0.5 text-[10px] font-bold text-white">▶ {Math.round(it.duration ?? 0)} s</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function StoryViewer({
   users: given,
   start,
+  startItem,
   isMentor,
   onClose,
   onEnd,
@@ -1326,6 +1455,8 @@ function StoryViewer({
 }: {
   users: StoryUser[];
   start: number;
+  /** Shu odamning nechanchi elementidan boshlash (bo'lmasa — birinchi ko'rilmagani) */
+  startItem?: number;
   isMentor: boolean;
   onClose: () => void;
   /** Oxirgisi ham ko'rib bo'lindi (bo'lmasa — onClose) */
@@ -1341,6 +1472,7 @@ function StoryViewer({
   const [users] = useState(given);
   const [ui, setUi] = useState(start);
   const [ii, setIi] = useState(() => {
+    if (startItem !== undefined) return Math.max(0, Math.min(startItem, (users[start]?.items.length ?? 1) - 1));
     const first = users[start]?.items.findIndex((i) => !i.seen) ?? 0;
     return first < 0 ? 0 : first;
   });
