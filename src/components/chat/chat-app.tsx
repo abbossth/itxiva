@@ -373,7 +373,7 @@ export function ChatApp({
                 <span className="flex items-baseline justify-between gap-2">
                   <span className={cn("flex min-w-0 items-center gap-1 text-[15px] text-slate-900 dark:text-slate-100", r.unread ? "font-bold" : "font-semibold")}>
                     <RoomTitle room={r} className="min-w-0" />
-                    {r.kind === "dm" && r.peer?.role === "mentor" && <span className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Ustoz</span>}
+                    {r.kind === "dm" && r.peer?.role === "mentor" && !r.peer.system && <span className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Ustoz</span>}
                     {r.muted && <BellOff className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-label="Ovozsiz" />}
                     {r.pinnedAt && <Pin className="h-3.5 w-3.5 shrink-0 rotate-45 text-slate-400" aria-label="Mahkamlangan" />}
                   </span>

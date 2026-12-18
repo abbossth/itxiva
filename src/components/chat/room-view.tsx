@@ -1,5 +1,6 @@
 "use client";
 
+import { isSystemId } from "@/lib/chat/system";
 import { REFRESH_EVENT } from "@/lib/refresh-event";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -270,6 +271,9 @@ export function RoomView({
   const { toast } = useToast();
   const [messages, setMessages] = useState<ChatMessageItem[] | null>(null);
   const [meta, setMeta] = useState<Pick<MsgRes, "canWrite" | "mutedUntil" | "kind" | "ownerId"> | null>(null);
+  /** Chapdan o'ngga surish — suhbatlar ro'yxatiga qaytish (telefonda, «Orqaga» tugmasi ko'rinadigan holatda) */
+  const rootRef = useRef<HTMLDivElement>(null);
+  const swipe = useRef<{ x: number; y: number; t: number; dx: number; on: boolean; dead: boolean } | null>(null);
   const [readers, setReaders] = useState<ChatReader[]>([]);
   const [typing, setTypingList] = useState<string[]>([]);
   // Yozilgan, lekin yuborilmagan matn (qoralama) suhbatga qaytganda tiklanadi
@@ -1037,9 +1041,76 @@ export function RoomView({
     return items;
   };
 
+  const resetSwipe = (animate: boolean) => {
+    const el = rootRef.current;
+    if (!el) return;
+    el.style.transition = animate ? "transform 180ms ease-out, opacity 180ms ease-out" : "";
+    el.style.transform = "";
+    el.style.opacity = "";
+  };
+  const swipeBack = {
+    onTouchStart: (e: React.TouchEvent) => {
+      swipe.current = null;
+      if (e.touches.length !== 1) return;
+      if (!compact && window.matchMedia("(min-width: 768px)").matches) return;
+      const target = e.target as HTMLElement;
+      // Yozish maydoni, menyu/oynalar va gorizontal aylanadigan qatorlar (stikerlar, reaksiyalar) ichida — surish yo'q
+      if (target.closest("input, textarea, select, [contenteditable='true'], [role='dialog'], [role='menu'], [data-noswipe]")) return;
+      for (let n: HTMLElement | null = target; n && n !== e.currentTarget; n = n.parentElement) {
+        const ox = getComputedStyle(n).overflowX;
+        if ((ox === "auto" || ox === "scroll") && n.scrollWidth > n.clientWidth + 2) return;
+      }
+      const t = e.touches[0];
+      swipe.current = { x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, on: false, dead: false };
+    },
+    onTouchMove: (e: React.TouchEvent) => {
+      const sw = swipe.current;
+      if (!sw || sw.dead) return;
+      const t = e.touches[0];
+      const dx = t.clientX - sw.x;
+      const dy = t.clientY - sw.y;
+      if (!sw.on) {
+        if ((Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) || dx < -10) {
+          sw.dead = true;
+          return;
+        }
+        if (dx > 14 && dx > Math.abs(dy) * 1.5) sw.on = true;
+        else return;
+      }
+      sw.dx = Math.max(0, dx - 14);
+      const el = rootRef.current;
+      if (!el) return;
+      el.style.transition = "none";
+      el.style.transform = `translateX(${sw.dx}px)`;
+      el.style.opacity = String(1 - Math.min(0.3, sw.dx / 1000));
+    },
+    onTouchEnd: () => {
+      const sw = swipe.current;
+      swipe.current = null;
+      const el = rootRef.current;
+      if (!sw?.on || !el) return;
+      const fast = sw.dx > 40 && sw.dx / Math.max(1, Date.now() - sw.t) > 0.6;
+      if (sw.dx > Math.min(110, el.offsetWidth * 0.3) || fast) {
+        el.style.transition = "transform 170ms ease-out, opacity 170ms ease-out";
+        el.style.transform = `translateX(${el.offsetWidth}px)`;
+        el.style.opacity = "0.5";
+        navigator.vibrate?.(8);
+        setTimeout(() => {
+          onBack();
+          resetSwipe(false);
+        }, 160);
+      } else resetSwipe(true);
+    },
+    onTouchCancel: () => {
+      if (swipe.current?.on) resetSwipe(true);
+      swipe.current = null;
+    },
+  };
   return (
     <div
+      ref={rootRef}
       className="relative flex min-h-0 flex-1 flex-col"
+      {...swipeBack}
       onDragOver={(e) => {
         if (!canEdit || !e.dataTransfer.types.includes("Files")) return;
         e.preventDefault();
@@ -1093,7 +1164,7 @@ export function RoomView({
         <div className="min-w-0 flex-1">
           <p className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-slate-800 dark:text-slate-100">
             <RoomTitle room={room} className="min-w-0" />
-            {room.kind === "dm" && room.peer?.role === "mentor" && <span className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Ustoz</span>}
+            {room.kind === "dm" && room.peer?.role === "mentor" && !room.peer.system && <span className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Ustoz</span>}
           </p>
           {(() => {
             const line = presenceLine(room, presence, now);
@@ -1855,10 +1926,14 @@ const Bubble = memo(function Bubble({
         >
           {showName && (
             <p className={cn("mb-0.5 text-xs font-bold", m.image && "px-2 pt-1", m.senderRole === "mentor" ? "text-amber-600" : "text-teal-700 dark:text-teal-300")}>
-              <a href={`/u/${m.senderId}`} onClick={(e) => e.stopPropagation()} className="hover:underline" title="Profilni ko'rish">
-                <PremiumName name={m.senderName} style={pstyle} className={bubble ? "[&_.premium-name]:!text-white [&_.premium-name]:![background-image:none]" : undefined} />
-              </a>
-              {m.senderRole === "mentor" && " · Ustoz"}
+              {isSystemId(m.senderId) ? (
+                <PremiumName name={m.senderName} style={pstyle} />
+              ) : (
+                <a href={`/u/${m.senderId}`} onClick={(e) => e.stopPropagation()} className="hover:underline" title="Profilni ko'rish">
+                  <PremiumName name={m.senderName} style={pstyle} className={bubble ? "[&_.premium-name]:!text-white [&_.premium-name]:![background-image:none]" : undefined} />
+                </a>
+              )}
+              {m.senderRole === "mentor" && !isSystemId(m.senderId) && " · Ustoz"}
               <TitleTags title={m.senderTitle} className="ml-1.5 -translate-y-px" />
             </p>
           )}

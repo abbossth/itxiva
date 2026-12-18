@@ -18,6 +18,7 @@ const { answerLengthBias } = await import("@/lib/quiz-quality");
 const { examQuestionSchema } = await import("@/lib/validations/exam.schema");
 const { pendingExamCount, pendingExamsByStudent, remindPendingExams, examReminderText } = await import("@/lib/exams/pending");
 const actions = await import("@/actions/exam-prep.actions");
+const { SYSTEM_SENDER_ID } = await import("@/lib/chat/system");
 
 beforeAll(startDb);
 afterAll(stopDb);
@@ -122,6 +123,14 @@ describe("topshirilmagan imtihonlar: nishon va eslatma", () => {
     expect(msgs).toHaveLength(1);
     expect(String(msgs[0].text)).toMatch(/2 ta imtihon topshirilmagan/);
     expect(await MaintenanceRun.countDocuments({ key: /exam-remind/ })).toBe(1);
-    void ali;
+    // Ustozning shaxsiy chatidan emas — «ITXiva» tizim suhbatidan, ko'k galochka bilan; javob yozib bo'lmaydi
+    expect(msgs[0]).toMatchObject({ senderName: "ITXiva" });
+    expect(String(msgs[0].senderId)).toBe(SYSTEM_SENDER_ID);
+    const { listRooms, canWrite } = await import("@/lib/chat/core");
+    const { ChatRoom } = await import("@/lib/db/models/chat.model");
+    const viewer = { userId: String(ali._id), role: "student" as const, groupId: String(g._id), fullName: "Ali" };
+    const dm = (await listRooms(viewer)).find((x) => x.kind === "dm");
+    expect(dm).toMatchObject({ title: "ITXiva", subtitle: "Tizim xabarlari", peer: { system: true, style: { badge: "v:blue" } } });
+    expect(canWrite((await ChatRoom.findById(dm!.id).lean())!, viewer)).toBe(false);
   });
 });

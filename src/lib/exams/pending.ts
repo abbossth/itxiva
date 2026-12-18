@@ -5,7 +5,7 @@ import { ExamSubmission } from "@/lib/db/models/exam-submission.model";
 import { User } from "@/lib/db/models/user.model";
 import { MaintenanceRun } from "@/lib/db/models/maintenance-run.model";
 import { getTashkentParts } from "@/lib/schedule";
-import { sendDirect } from "@/lib/chat/direct";
+import { sendSystemDirect } from "@/lib/chat/direct";
 import { sendNotifications } from "@/lib/notifications/notify";
 
 // Hozir ochiq, lekin o'quvchi hali topshirmagan imtihonlar: menyudagi nishon va eslatmalar (chat + Telegram) uchun.
@@ -84,7 +84,7 @@ export function examReminderText(list: PendingExam[]): string {
 }
 
 /**
- * Cron (har 5 daqiqa): eslatma vaqti bo'lsa — topshirilmagan imtihoni bor har bir o'quvchiga shaxsiy chatda (ustozdan)
+ * Cron (har 5 daqiqa): eslatma vaqti bo'lsa — topshirilmagan imtihoni bor har bir o'quvchiga «ITXiva» tizim suhbatida
  * va Telegram botda xabar. Har vaqt oralig'ida faqat bir marta (ikki server bir vaqtda ishlasa ham — MaintenanceRun kaliti).
  */
 export async function remindPendingExams(now = new Date()): Promise<{ slot: string; students: number; chat: number; telegram: number } | null> {
@@ -100,15 +100,9 @@ export async function remindPendingExams(now = new Date()): Promise<{ slot: stri
   } catch {
     return null; // bu oraliqda allaqachon yuborilgan
   }
-  const mentor = await User.findOne({ role: "mentor" }).sort({ createdAt: 1 }).select("fullName").lean();
+  // Chatda — «ITXiva» tizim suhbatidan (ustozning shaxsiy chatidan emas)
   let chat = 0;
-  if (mentor) {
-    const me = { userId: String(mentor._id), role: "mentor" as const, groupId: null, fullName: mentor.fullName };
-    for (const [sid, list] of pending) {
-      const r = await sendDirect(me, sid, examReminderText(list), { silentTelegram: true }).catch(() => null);
-      if (r?.ok) chat++;
-    }
-  }
+  for (const [sid, list] of pending) chat += await sendSystemDirect([sid], examReminderText(list)).catch(() => 0);
   // Telegram: bir xil ro'yxatli o'quvchilar bitta guruhda (bot cheklovlari sendNotifications ichida)
   const byList = new Map<string, { ids: string[]; list: PendingExam[] }>();
   for (const [sid, list] of pending) {

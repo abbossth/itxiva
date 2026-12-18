@@ -44,7 +44,7 @@ describe("yangiliklar chatga post qilinadi", () => {
     expect(posts.map((m) => m.news!.id)).toEqual(due.slice(-posts.length).map((n) => n.id));
     expect(await ChatMessage.countDocuments({ news: { $ne: null } })).toBe(due.length);
     const first = due[due.length - posts.length];
-    expect(posts[0]).toMatchObject({ senderName: "IT Xiva", news: { title: first.title, slides: first.slides } });
+    expect(posts[0]).toMatchObject({ senderName: "ITXiva", news: { title: first.title, slides: first.slides } });
 
     // Yangi jarayon (deploy) — qayta post qilinmaydi; xabarlar o'chib ketgan bo'lsa ham
     await ChatMessage.deleteMany({});

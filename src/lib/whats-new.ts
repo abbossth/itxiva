@@ -29,6 +29,27 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "itxiva-system-chat-2026-12-18",
+    date: "2026-12-18",
+    audience: "student",
+    badge: "Chat",
+    title: "«ITXiva» suhbati va orqaga surish",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "✅",
+        title: "Tizim xabarlari — «ITXiva»dan",
+        text: "Imtihon eslatmalari va boshqa tizim xabarlari endi chatda ko'k galochkali «ITXiva» suhbatiga keladi. Bu suhbat faqat o'qish uchun — savolingiz bo'lsa, ustozga alohida yozing.",
+      },
+      {
+        art: "emoji",
+        emoji: "👉",
+        title: "Chatdan surib chiqing",
+        text: "Telefonda suhbat ichida ekranni chapdan o'ngga sursangiz, suhbatlar ro'yxatiga qaytasiz. «Orqaga» tugmasini qidirish shart emas.",
+      },
+    ],
+  },
+  {
     id: "instant-square-sharp-2026-12-18",
     date: "2026-12-18",
     audience: "student",

@@ -30,8 +30,8 @@ async function claim(newsId: string): Promise<boolean> {
 /** Announcements from this date on go to the chat (older ones were shown before the feature existed) */
 export const NEWS_CHAT_SINCE = "2026-11-28";
 /** Sender id of system posts (no such user; the name is shown as "IT Xiva") */
-export const SYSTEM_SENDER_ID = "000000000000000000000a11";
-export const SYSTEM_SENDER_NAME = "IT Xiva";
+export { SYSTEM_SENDER_ID, SYSTEM_SENDER_NAME } from "./system";
+import { SYSTEM_SENDER_ID, SYSTEM_SENDER_NAME } from "./system";
 
 export type NewsCard = Pick<NewsItem, "id" | "badge" | "title" | "slides" | "cta">;
 

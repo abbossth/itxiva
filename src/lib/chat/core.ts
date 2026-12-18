@@ -1,4 +1,5 @@
 import { isSticker } from "./stickers";
+import { SYSTEM_AVATAR, SYSTEM_FULL_STYLE, SYSTEM_SENDER_ID, SYSTEM_SENDER_NAME, SYSTEM_STYLE, isSystemId } from "./system";
 import { gifOf, isGif, isPremiumSticker, premiumSticker } from "./media-catalog";
 import { cleanStyle, isPremium, nameStyleOf, type NameStyle, type PremiumStyle } from "@/lib/premium";
 import { cleanLook, gameLook, type GameLook } from "@/lib/character/catalog";
@@ -99,6 +100,8 @@ export function canMarkRead(room: Pick<IChatRoom, "kind" | "groupId" | "members"
 export function canWrite(room: Pick<IChatRoom, "kind" | "groupId" | "members" | "onlyAdmins" | "ownerId" | "admins">, v: ChatViewer): boolean {
   if (room.kind === "general" || room.kind === "group") return canRead(room, v);
   if (!isMember(room, v.userId)) return false;
+  // «ITXiva» tizim suhbati — faqat o'qish uchun
+  if (room.kind === "dm" && room.members.some(isSystemId)) return false;
   // "Faqat adminlar yozadi" rejimidagi guruh
   if (room.kind === "custom" && room.onlyAdmins) return isGroupAdmin(room, v.userId);
   return true;
@@ -132,7 +135,7 @@ export interface ChatRoomItem {
   /** Rasmini o'zgartira oladimi (guruh egasi/admini; o'quv guruhi va umumiy chat — ustoz) */
   canEditAvatar: boolean;
   /** Shaxsiy xabarda suhbatdosh: Premium ism uslubi va personaji (ro'yxat va sarlavhada) */
-  peer: { id: string; role: "mentor" | "student"; style: NameStyle | null; look: GameLook | null; lastActiveAt: string | null; title?: UserTitle | null } | null;
+  peer: { id: string; role: "mentor" | "student"; style: NameStyle | null; look: GameLook | null; lastActiveAt: string | null; title?: UserTitle | null; system?: boolean } | null;
 }
 
 /** O'zgartirish huquqi: custom — egasi/admini yoki ustoz; o'quv guruhi va umumiy — faqat ustoz */
@@ -212,10 +215,12 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
   const peopleIds = [...new Set(rooms.filter((r) => r.kind === "dm").flatMap((r) => r.members.map(String)))];
   const people = await User.find({ _id: { $in: peopleIds } }).select("fullName role groupId premiumUntil premiumStyle character level lastActiveAt chatHideOnline").lean();
   const personName = new Map(people.map((p) => [String(p._id), p.fullName]));
+  personName.set(SYSTEM_SENDER_ID, SYSTEM_SENDER_NAME);
   const personOf = new Map(people.map((p) => [String(p._id), p]));
   const nowMs = Date.now();
   const titles = await topTitles();
   const peerOf = (id: string | undefined): ChatRoomItem["peer"] => {
+    if (isSystemId(id)) return { id: SYSTEM_SENDER_ID, role: "mentor", style: SYSTEM_STYLE, look: null, lastActiveAt: null, title: null, system: true };
     const p = id ? personOf.get(id) : undefined;
     if (!p) return null;
     const lvl = Math.max(1, p.level ?? 1);
@@ -267,7 +272,7 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
     } else {
       const others = r.members.map(String).filter((m) => m !== v.userId);
       title = opts.watch ? r.members.map((m) => personName.get(String(m)) ?? "?").join(" ↔ ") : personName.get(others[0] ?? "") ?? "Suhbat";
-      subtitle = "Shaxsiy xabar";
+      subtitle = isSystemId(others[0]) ? "Tizim xabarlari" : "Shaxsiy xabar";
     }
     return {
       id: String(r._id),
@@ -283,7 +288,7 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
       muted: muted.has(String(r._id)),
       pinnedAt: pinned.get(String(r._id))?.toISOString() ?? null,
       typing: typingOf.get(String(r._id)) ?? [],
-      avatar: r.avatar?.key ? `/api/chat/media?room=${r._id}&v=${r.avatar.v}` : null,
+      avatar: r.avatar?.key ? `/api/chat/media?room=${r._id}&v=${r.avatar.v}` : r.kind === "dm" && !opts.watch && r.members.some(isSystemId) ? SYSTEM_AVATAR : null,
       canEditAvatar: !opts.watch && canEditRoomAvatar(r, v),
       peer: r.kind === "dm" && !opts.watch ? peerOf(r.members.map(String).find((m) => m !== v.userId)) : null,
     };
@@ -557,6 +562,7 @@ export async function withSenders(items: ChatMessageItem[]): Promise<ChatMessage
   const titles = await topTitles();
   const now = Date.now();
   return items.map((m) => {
+    if (isSystemId(m.senderId)) return { ...m, senderStyle: SYSTEM_FULL_STYLE };
     const u = byId.get(m.senderId);
     if (!u) return m;
     const style = isPremium(u.premiumUntil, now) ? cleanStyle(u.premiumStyle) : null;
