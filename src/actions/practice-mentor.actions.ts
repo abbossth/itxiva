@@ -188,7 +188,7 @@ export async function savePracticeSettingsAction(input: Partial<PracticeSettings
   }
 }
 
-// ---------- 1-chorak imtihoniga 100% tayyorlar bonusi ----------
+// ---------- 1-chorak imtihoniga tayyorlik bonusi (30/50/70/100%) ----------
 
 export async function readyBonusPreviewAction(): Promise<ActionResult<ReadyBonusResult>> {
   const mentor = await requireMentor();

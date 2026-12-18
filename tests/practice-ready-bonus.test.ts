@@ -12,7 +12,8 @@ const { CoinLedger } = await import("@/lib/db/models/coin-ledger.model");
 const { AppSettings } = await import("@/lib/db/models/app-settings.model");
 const { PracticeProgress } = await import("@/lib/db/models/practice.model");
 const { getPracticeCourse } = await import("@/lib/practice/courses");
-const { maybeAwardReadyBonus, READY_BONUS } = await import("@/lib/practice/ready-bonus");
+const { maybeAwardReadyBonus, READY_TIERS, READY_TOTAL, readyBonusKey } = await import("@/lib/practice/ready-bonus");
+const { awardCoins } = await import("@/lib/gamification/award");
 const actions = await import("@/actions/practice-mentor.actions");
 const { getHub } = await import("@/lib/practice/service");
 
@@ -20,9 +21,10 @@ beforeAll(startDb);
 afterAll(stopDb);
 beforeEach(clearDb);
 
-/** Har mavzudan 10 ta savol: `wrongIn` mavzusida bittasi noto'g'ri */
-async function progress(studentId: mongoose.Types.ObjectId, wrongIn?: string) {
-  const docs = getPracticeCourse("cs8").topics.flatMap((t) =>
+/** Har mavzudan 10 ta savol: `wrongIn` mavzusida bittasi noto'g'ri; `share` — mavzularning shu ulushi ishlangan */
+async function progress(studentId: mongoose.Types.ObjectId, wrongIn?: string, share = 1) {
+  const topics = getPracticeCourse("cs8").topics;
+  const docs = topics.slice(0, Math.ceil(topics.length * share)).flatMap((t) =>
     Array.from({ length: 10 }, (_, i) => ({
       studentId,
       questionId: new mongoose.Types.ObjectId(),
@@ -34,47 +36,71 @@ async function progress(studentId: mongoose.Types.ObjectId, wrongIn?: string) {
   await PracticeProgress.insertMany(docs);
 }
 
-describe("1-chorak imtihoniga 100% tayyorlar bonusi", () => {
-  it("mentor ro'yxati va tugmasi: faqat 100% tayyorlarga, bir marta; keyin avtomatik; chorak 2 bo'lsa berilmaydi", async () => {
+const owedOf = (rows: { name: string; owed: number; given: number; readiness: number }[], name: string) => rows.find((r) => r.name === name);
+
+describe("1-chorak imtihoniga tayyorlik bonusi: 30% +100, 50% +200, 70% +300, 100% +500", () => {
+  it("bosqichlar va jami 1100; oldin 250 olganga farqi va o'tgan bosqichlar; bir marta; avtomatik; chorak 2 da yo'q", async () => {
+    expect(READY_TIERS.map((t) => [t.pct, t.coin])).toEqual([[30, 100], [50, 200], [70, 300], [100, 500]]);
+    expect(READY_TOTAL).toBe(1100);
     const g = await Group.create({ name: "8-A", grade: 8 });
     const mentor = await User.create({ login: "ustoz", fullName: "Ustoz", role: "mentor", passwordHash: "x" });
     const ali = await User.create({ login: "ali", fullName: "Ali", role: "student", passwordHash: "x", groupId: g._id });
     const vali = await User.create({ login: "vali", fullName: "Vali", role: "student", passwordHash: "x", groupId: g._id });
     const soli = await User.create({ login: "soli", fullName: "Soli", role: "student", passwordHash: "x", groupId: g._id });
+    const zero = await User.create({ login: "zero", fullName: "Zero", role: "student", passwordHash: "x", groupId: g._id });
     await progress(ali._id);
-    await progress(vali._id, getPracticeCourse("cs8").topics[0].id); // 99%
+    // Vali: avval 100% uchun eski bonusni olgan (+250 coin, +100 XP)
+    await progress(vali._id);
+    await awardCoins({ studentId: vali._id, coin: 250, xp: 100, type: "bonus", description: "eski", idempotencyKey: readyBonusKey(vali._id) });
+    await progress(soli._id, undefined, 0.55); // ~55%
+    await progress(zero._id, undefined, 0.1); // 30% dan kam
 
     actAs(sessionFor(mentor));
     const pre = await actions.readyBonusPreviewAction();
-    expect(pre.data).toMatchObject({ bonus: 250, xp: 100, pending: 1, quarterOk: true });
-    expect(pre.data!.rows.map((r) => r.name)).toEqual(["Ali"]);
-    expect(await CoinLedger.countDocuments()).toBe(0); // ko'rib chiqish hech narsa yozmaydi
+    expect(pre.data).toMatchObject({ pending: 3, quarterOk: true });
+    expect(owedOf(pre.data!.rows, "Ali")).toMatchObject({ owed: 1100, given: 0 });
+    expect(owedOf(pre.data!.rows, "Vali")).toMatchObject({ owed: 850, given: 250 });
+    const soliRow = owedOf(pre.data!.rows, "Soli")!;
+    expect(soliRow.readiness).toBeGreaterThanOrEqual(50);
+    expect(soliRow.readiness).toBeLessThan(70);
+    expect(soliRow.owed).toBe(300);
+    expect(owedOf(pre.data!.rows, "Zero")).toBeUndefined();
+    expect(pre.data!.pendingCoins).toBe(1100 + 850 + 300);
+    expect(await CoinLedger.countDocuments({ studentId: { $ne: vali._id } })).toBe(0); // ko'rib chiqish hech narsa yozmaydi
 
-    expect((await actions.readyBonusApplyAction()).data!.pending).toBe(1);
-    expect(await User.findById(ali._id).lean()).toMatchObject({ spendableBalance: READY_BONUS, xp: 100 });
+    const res = await actions.readyBonusApplyAction();
+    expect(res.data).toMatchObject({ pending: 3, pendingCoins: 2250 });
+    expect(await User.findById(ali._id).lean()).toMatchObject({ spendableBalance: 1100, xp: 100 });
+    expect(await User.findById(vali._id).lean()).toMatchObject({ spendableBalance: 1100, xp: 100 }); // XP qayta berilmadi
+    expect(await User.findById(soli._id).lean()).toMatchObject({ spendableBalance: 300 });
     expect((await actions.readyBonusApplyAction()).data!.pending).toBe(0);
-    expect(await CoinLedger.countDocuments({ studentId: ali._id })).toBe(1);
-
-    // Vali: hali 99% — avtomatik ham bermaydi; 100% bo'lgach — mashq yakunida bir marta
     expect(await maybeAwardReadyBonus(vali._id, "cs8")).toBe(0);
-    await PracticeProgress.updateMany({ studentId: vali._id }, { $set: { lastCorrect: true } });
-    expect(await maybeAwardReadyBonus(vali._id, "cs8")).toBe(250);
-    expect(await maybeAwardReadyBonus(vali._id, "cs8")).toBe(0);
+    const after = await actions.readyBonusPreviewAction();
+    expect(owedOf(after.data!.rows, "Vali")).toMatchObject({ owed: 0, given: 1100 });
 
-    // «Testlar» ochilganda ham beriladi (allaqachon 100% bo'lganlar)
+    // Soli 100% ga yetdi — mashq yakunida qolgan bosqichlar (300 + 500), bir marta
+    await PracticeProgress.deleteMany({ studentId: soli._id });
+    await progress(soli._id);
+    expect(await maybeAwardReadyBonus(soli._id, "cs8")).toBe(800);
+    expect(await maybeAwardReadyBonus(soli._id, "cs8")).toBe(0);
+    expect(await User.findById(soli._id).lean()).toMatchObject({ spendableBalance: 1100, xp: 100 });
+
+    // «Testlar» ochilganda ham beriladi va bosqichlar holati ko'rinadi
     const hasan = await User.create({ login: "hasan", fullName: "Hasan", role: "student", passwordHash: "x", groupId: g._id });
     await progress(hasan._id);
+    const hub = await getHub(hasan._id, getPracticeCourse("cs8"));
+    expect(await CoinLedger.countDocuments({ studentId: hasan._id, idempotencyKey: /^exam-ready:q1:/ })).toBe(4);
+    expect(hub.readyTiers!.map((t) => t.got)).toEqual([true, true, true, true]);
     await getHub(hasan._id, getPracticeCourse("cs8"));
-    expect(await CoinLedger.countDocuments({ studentId: hasan._id, idempotencyKey: /^exam-ready:q1:/ })).toBe(1);
-    await getHub(hasan._id, getPracticeCourse("cs8"));
-    expect(await CoinLedger.countDocuments({ studentId: hasan._id })).toBe(1);
+    expect(await CoinLedger.countDocuments({ studentId: hasan._id })).toBe(4);
 
     // Faol chorak 2: bonus berilmaydi, karta ko'rinmaydi
-    await progress(soli._id);
+    const olim = await User.create({ login: "olim", fullName: "Olim", role: "student", passwordHash: "x", groupId: g._id });
+    await progress(olim._id);
     await AppSettings.updateOne({ key: "global" }, { $set: { quarter: 2 } }, { upsert: true });
-    expect(await maybeAwardReadyBonus(soli._id, "cs8")).toBe(0);
+    expect(await maybeAwardReadyBonus(olim._id, "cs8")).toBe(0);
     expect((await actions.readyBonusPreviewAction()).data!.quarterOk).toBe(false);
-    expect((await actions.readyBonusApplyAction()).data!.pending).toBe(1);
-    expect(await CoinLedger.countDocuments({ studentId: soli._id })).toBe(0);
+    await actions.readyBonusApplyAction();
+    expect(await CoinLedger.countDocuments({ studentId: olim._id })).toBe(0);
   });
 });

@@ -262,7 +262,11 @@ describe("o'quvchi: imtihon sinovi", () => {
     const s2 = await actions.startPracticeAction({ kind: "exam" });
     await solve(s2.data!.id, 30);
     const f2 = await actions.finishPracticeAction(s2.data!.id);
-    expect(f2.data!.result!.coins).toBe(0);
+    // Imtihon sinovi coini kuniga bir marta; qolgani — tayyorlik bosqichi bonusi (30% — +100)
+    const ledger = await CoinLedger.find({ studentId: ali._id }).lean();
+    expect(ledger.filter((l) => String(l.idempotencyKey).startsWith("practice-exam:"))).toHaveLength(1);
+    const ready = ledger.filter((l) => String(l.idempotencyKey).startsWith("exam-ready:")).reduce((n, l) => n + l.amount, 0);
+    expect(f.data!.result!.coins + f2.data!.result!.coins).toBe(10 + ready);
   });
 
   it("vaqti tugagan imtihon avtomatik yakunlanadi va javob qabul qilinmaydi", async () => {

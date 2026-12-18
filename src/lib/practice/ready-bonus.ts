@@ -5,23 +5,45 @@ import { Group } from "@/lib/db/models/group.model";
 import { User } from "@/lib/db/models/user.model";
 import { AuditLog } from "@/lib/db/models/audit-log.model";
 import { awardCoins } from "@/lib/gamification/award";
+import { notify } from "@/lib/notifications/notify";
 import { getAppSettings } from "@/lib/settings";
 import { compareUz } from "@/lib/sort-uz";
 import { courseForGrade, getPracticeCourse } from "./courses";
 import { readiness, type TopicStat } from "./engine";
 import type { PracticeCourseId } from "./types";
 
-// «Testlar» bo'limi: 1-chorak imtihoniga 100% tayyor bo'lgan o'quvchiga bir marta +250 coin va +100 XP.
-// Avtomatik — mashq yakunlanganda yoki «Testlar» ochilganda tayyorlik 100% bo'lsa; mentor tugmasi — hammasiga darhol.
+// «Testlar» bo'limi: 1-chorak imtihoniga tayyorlik bosqichlari uchun bir martalik coin:
+// 30% — +100, 50% — +200, 70% — +300, 100% — +500 (va +100 XP). Har bosqich alohida beriladi (jami 1100 coin).
+// Oldin 100% uchun kamroq (+250) olganlarga farqi (+250) beriladi, XP qayta berilmaydi.
+// Avtomatik — mashq yakunlanganda yoki «Testlar» ochilganda; mentor tugmasi — hammasiga darhol.
 // Savollar banki 1-chorakniki: bonus faqat faol chorak 1 bo'lganda beriladi.
 
-export const READY_BONUS = 250;
-export const READY_BONUS_XP = 100;
 export const READY_QUARTER = 1;
+export const READY_TIERS = [
+  { pct: 30, coin: 100, xp: 0 },
+  { pct: 50, coin: 200, xp: 0 },
+  { pct: 70, coin: 300, xp: 0 },
+  { pct: 100, coin: 500, xp: 100 },
+] as const;
+export const READY_TOTAL = READY_TIERS.reduce((s, t) => s + t.coin, 0);
+
+/** 100% bosqichi kaliti — avvalgi (250 coinlik) bonus bilan bir xil, shuning uchun u qayta berilmaydi */
 export const readyBonusKey = (studentId: unknown) => `exam-ready:q${READY_QUARTER}:${studentId}`;
-const REASON = `${READY_QUARTER}-chorak imtihoniga 100% tayyor`;
+export const readyTierKey = (pct: number, studentId: unknown) => (pct === 100 ? readyBonusKey(studentId) : `exam-ready:q${READY_QUARTER}:p${pct}:${studentId}`);
+/** Avval 100% uchun kamroq olganlarga farqi */
+export const readyTopupKey = (studentId: unknown) => `exam-ready:q${READY_QUARTER}:p100-topup:${studentId}`;
+
+const REASON = `${READY_QUARTER}-chorak imtihoniga tayyorlik`;
 
 type Oid = mongoose.Types.ObjectId;
+
+export interface ReadyGrant {
+  key: string;
+  pct: number;
+  coin: number;
+  xp: number;
+  topup: boolean;
+}
 
 /** O'quvchilar tayyorligi (0–100) — bitta so'rov bilan */
 async function readinessOf(ids: Oid[], course: PracticeCourseId): Promise<Map<string, number>> {
@@ -38,50 +60,113 @@ async function readinessOf(ids: Oid[], course: PracticeCourseId): Promise<Map<st
   return new Map(ids.map((id) => [String(id), readiness(topics, by.get(String(id)) ?? [])]));
 }
 
-async function grant(studentId: Oid | string): Promise<boolean> {
-  const r = await awardCoins({
-    studentId,
-    coin: READY_BONUS,
-    xp: READY_BONUS_XP,
-    type: "bonus",
-    description: `${REASON} — mukofot`,
-    idempotencyKey: readyBonusKey(studentId),
-    notifyReason: `${REASON} 🎯`,
-  });
-  return r.ok && r.applied;
+/** Kimga nima berilishi kerak (tayyorlik va allaqachon berilganlarga qarab) va shu paytgacha berilgan coin */
+async function owedGrants(ready: Map<string, number>): Promise<{ owed: Map<string, ReadyGrant[]>; given: Map<string, number> }> {
+  const ids = [...ready.keys()].filter((id) => (ready.get(id) ?? 0) >= READY_TIERS[0].pct);
+  const keys = ids.flatMap((id) => [...READY_TIERS.map((t) => readyTierKey(t.pct, id)), readyTopupKey(id)]);
+  const ledger = new Map(
+    (await CoinLedger.find({ idempotencyKey: { $in: keys } }).select("idempotencyKey amount").lean()).map((l) => [String(l.idempotencyKey), l.amount ?? 0])
+  );
+  const owed = new Map<string, ReadyGrant[]>();
+  const given = new Map<string, number>();
+  for (const id of ids) {
+    const pct = ready.get(id) ?? 0;
+    const list: ReadyGrant[] = [];
+    let got = 0;
+    for (const t of READY_TIERS) {
+      const key = readyTierKey(t.pct, id);
+      const had = ledger.get(key);
+      if (had !== undefined) {
+        got += had;
+        if (t.pct === 100) {
+          const topKey = readyTopupKey(id);
+          if (ledger.has(topKey)) got += ledger.get(topKey) ?? 0;
+          // Oldin kamroq berilgan (100% uchun 250) — farqi
+          else if (had < t.coin) list.push({ key: topKey, pct: t.pct, coin: t.coin - had, xp: 0, topup: true });
+        }
+      } else if (pct >= t.pct) {
+        list.push({ key, pct: t.pct, coin: t.coin, xp: t.xp, topup: false });
+      }
+    }
+    given.set(id, got);
+    if (list.length) owed.set(id, list);
+  }
+  return { owed, given };
 }
 
-/** Mashq yakunlangach: tayyorlik 100% bo'lsa bonus (bir marta). Berilgan coin qaytadi. */
+/** Bosqichlarni beradi; Telegram'ga bitta umumiy xabar. Berilgan coin qaytadi. */
+async function grant(studentId: string, grants: ReadyGrant[]): Promise<number> {
+  let coins = 0;
+  let balance: number | undefined;
+  const done: number[] = [];
+  for (const g of grants) {
+    const r = await awardCoins({
+      studentId,
+      coin: g.coin,
+      xp: g.xp,
+      type: "bonus",
+      description: g.topup ? `${REASON} ${g.pct}% — qo'shimcha (oldingi bonus farqi)` : `${REASON} ${g.pct}% — mukofot`,
+      idempotencyKey: g.key,
+    });
+    if (r.ok && r.applied) {
+      coins += g.coin;
+      balance = r.balance;
+      done.push(g.pct);
+    }
+  }
+  if (coins > 0) notify(studentId, "coins_changed", { amount: coins, reason: `${REASON}: ${[...new Set(done)].map((p) => `${p}%`).join(", ")} 🎯`, balance });
+  return coins;
+}
+
+/** Mashq yakunlangach yoki «Testlar» ochilganda: yetgan bosqichlar uchun bonus (har biri bir marta). Berilgan coin qaytadi. */
 export async function maybeAwardReadyBonus(studentId: Oid | string, course: PracticeCourseId): Promise<number> {
   if ((await getAppSettings()).quarter !== READY_QUARTER) return 0;
   const id = new mongoose.Types.ObjectId(String(studentId));
-  if (await CoinLedger.exists({ idempotencyKey: readyBonusKey(id) })) return 0;
-  if (((await readinessOf([id], course)).get(String(id)) ?? 0) < 100) return 0;
-  return (await grant(id)) ? READY_BONUS : 0;
+  const ready = await readinessOf([id], course);
+  if ((ready.get(String(id)) ?? 0) < READY_TIERS[0].pct) return 0;
+  const list = (await owedGrants(ready)).owed.get(String(id));
+  return list ? grant(String(id), list) : 0;
+}
+
+/** O'quvchi uchun bosqichlar: qaysi biri olingan («Testlar» sahifasida ko'rsatish uchun) */
+export async function readyTiersFor(studentId: Oid | string): Promise<{ pct: number; coin: number; got: boolean }[]> {
+  const id = String(studentId);
+  const have = new Set(
+    (await CoinLedger.find({ idempotencyKey: { $in: READY_TIERS.map((t) => readyTierKey(t.pct, id)) } }).select("idempotencyKey").lean()).map((l) =>
+      String(l.idempotencyKey)
+    )
+  );
+  return READY_TIERS.map((t) => ({ pct: t.pct, coin: t.coin, got: have.has(readyTierKey(t.pct, id)) }));
 }
 
 export interface ReadyBonusRow {
   studentId: string;
   name: string;
   group: string;
-  given: boolean;
+  readiness: number;
+  /** Shu paytgacha berilgan coin */
+  given: number;
+  /** Hali berilishi kerak bo'lgan coin */
+  owed: number;
 }
 
 export interface ReadyBonusResult {
-  bonus: number;
-  xp: number;
-  /** 100% tayyor o'quvchilar (berilgan va berilmagan) */
+  tiers: { pct: number; coin: number; xp: number }[];
+  /** Kamida 30% tayyor o'quvchilar */
   rows: ReadyBonusRow[];
-  /** Hali berilmaganlar (dryRun) yoki shu safar berilganlar */
+  /** Hali berilmagan o'quvchilar soni (dryRun) yoki shu safar berilganlar */
   pending: number;
+  /** Hali berilmagan (dryRun) yoki shu safar berilgan jami coin */
+  pendingCoins: number;
   quarterOk: boolean;
 }
 
-/** Mentor: 100% tayyor o'quvchilar va bonus (dryRun — faqat ro'yxat) */
+/** Mentor: kamida 30% tayyor o'quvchilar va ularga qolgan bonuslar (dryRun — faqat ro'yxat) */
 export async function applyReadyBonus(actorId: string, { dryRun }: { dryRun: boolean }): Promise<ReadyBonusResult> {
   const quarterOk = (await getAppSettings()).quarter === READY_QUARTER;
   const groups = await Group.find({ isActive: { $ne: false } }).select("name grade").lean<{ _id: Oid; name: string; grade: number }[]>();
   const rows: ReadyBonusRow[] = [];
+  const owedAll = new Map<string, ReadyGrant[]>();
   for (const course of new Set(groups.map((g) => courseForGrade(g.grade)?.id).filter((c): c is PracticeCourseId => Boolean(c)))) {
     const gs = groups.filter((g) => courseForGrade(g.grade)?.id === course);
     const students = await User.find({ role: "student", groupId: { $in: gs.map((g) => g._id) } })
@@ -89,21 +174,34 @@ export async function applyReadyBonus(actorId: string, { dryRun }: { dryRun: boo
       .lean<{ _id: Oid; fullName: string; groupId: Oid }[]>();
     if (students.length === 0) continue;
     const ready = await readinessOf(students.map((s) => s._id), course);
-    const full = students.filter((s) => (ready.get(String(s._id)) ?? 0) >= 100);
-    const have = new Set(
-      (await CoinLedger.find({ idempotencyKey: { $in: full.map((s) => readyBonusKey(s._id)) } }).select("idempotencyKey").lean()).map((l) => l.idempotencyKey)
-    );
+    const { owed, given } = await owedGrants(ready);
     const groupName = new Map(gs.map((g) => [String(g._id), g.name]));
-    for (const s of full) rows.push({ studentId: String(s._id), name: s.fullName, group: groupName.get(String(s.groupId)) ?? "", given: have.has(readyBonusKey(s._id)) });
+    for (const s of students) {
+      const id = String(s._id);
+      const pct = ready.get(id) ?? 0;
+      if (pct < READY_TIERS[0].pct) continue;
+      const list = owed.get(id) ?? [];
+      if (list.length) owedAll.set(id, list);
+      rows.push({ studentId: id, name: s.fullName, group: groupName.get(String(s.groupId)) ?? "", readiness: pct, given: given.get(id) ?? 0, owed: list.reduce((n, g) => n + g.coin, 0) });
+    }
   }
-  rows.sort((a, b) => Number(a.given) - Number(b.given) || compareUz(a.group, b.group) || compareUz(a.name, b.name));
+  rows.sort((a, b) => Number(b.owed > 0) - Number(a.owed > 0) || b.readiness - a.readiness || compareUz(a.group, b.group) || compareUz(a.name, b.name));
 
-  let pending = rows.filter((r) => !r.given).length;
+  let pending = rows.filter((r) => r.owed > 0).length;
+  let pendingCoins = rows.reduce((n, r) => n + r.owed, 0);
   if (!dryRun && quarterOk && pending > 0) {
     let n = 0;
-    for (const r of rows) if (!r.given && (await grant(r.studentId))) n++;
+    let coins = 0;
+    for (const [id, list] of owedAll) {
+      const c = await grant(id, list);
+      if (c > 0) {
+        n++;
+        coins += c;
+      }
+    }
     pending = n;
-    await AuditLog.create({ actorId, action: "PRACTICE_READY_BONUS", details: { quarter: READY_QUARTER, bonus: READY_BONUS, xp: READY_BONUS_XP, students: n } });
+    pendingCoins = coins;
+    await AuditLog.create({ actorId, action: "PRACTICE_READY_BONUS", details: { quarter: READY_QUARTER, tiers: READY_TIERS.map((t) => `${t.pct}%:${t.coin}`), students: n, coins } });
   }
-  return { bonus: READY_BONUS, xp: READY_BONUS_XP, rows, pending, quarterOk };
+  return { tiers: READY_TIERS.map((t) => ({ pct: t.pct, coin: t.coin, xp: t.xp })), rows, pending, pendingCoins, quarterOk };
 }

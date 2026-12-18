@@ -12,7 +12,7 @@ import {
 import { Group } from "@/lib/db/models/group.model";
 import { CoinLedger } from "@/lib/db/models/coin-ledger.model";
 import { awardCoins } from "@/lib/gamification/award";
-import { maybeAwardReadyBonus } from "./ready-bonus";
+import { maybeAwardReadyBonus, READY_TIERS, readyTiersFor } from "./ready-bonus";
 import { dateFromKey, toDateKey, addDaysToKey } from "@/lib/schedule";
 import { courseForGrade, findTopic, getPracticeCourse, LEVEL_LABELS, topicsByChapter } from "./courses";
 import {
@@ -255,14 +255,16 @@ export async function getHub(studentId: Id, course: PracticeCourse, now = new Da
     course.topics.map((t) => t.id),
     topicStatList
   );
-  // Allaqachon 100% tayyor bo'lganlar ham bonusni oladi (bir marta) — «Testlar» ochilganda
-  if (ready100 >= 100) await maybeAwardReadyBonus(studentId, course.id).catch((error) => console.error("Ready bonus error:", error));
+  // Tayyorlik bosqichlari (30/50/70/100%): allaqachon yetganlar ham oladi (har biri bir marta) — «Testlar» ochilganda
+  if (ready100 >= READY_TIERS[0].pct) await maybeAwardReadyBonus(studentId, course.id).catch((error) => console.error("Ready bonus error:", error));
+  const readyTiers = await readyTiersFor(studentId).catch(() => READY_TIERS.map((t) => ({ pct: t.pct, coin: t.coin, got: false })));
 
   return {
     course: { id: course.id, title: course.title, examTitle: course.examTitle },
     settings,
     chapters,
     readiness: ready100,
+    readyTiers,
     totalQuestions: counts.total,
     seenQuestions: seen,
     accuracy: accuracyPct(correct, seen),
@@ -737,7 +739,7 @@ export async function finishAttempt(studentId: Id, attemptId: string, now = new 
     if (r.ok && r.applied) coins += settings.examCoins;
   }
 
-  // 1-chorak imtihoniga 100% tayyor bo'lsa — bir martalik bonus
+  // 1-chorak imtihoniga tayyorlik bosqichlari (30/50/70/100%) — har biri bir martalik bonus
   coins += await maybeAwardReadyBonus(studentId, a.course).catch((error) => {
     console.error("Ready bonus error:", error);
     return 0;

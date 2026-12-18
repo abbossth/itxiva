@@ -222,6 +222,29 @@ export function PracticeHub({ hub }: { hub: Hub }) {
           <HeroButton onClick={() => start("mix")} loading={isBusy("mix")} icon={Shuffle} title="Aralash mashq" sub={hub.weakTopics.length > 0 ? "Zaif mavzulardan 12 ta" : "Barcha mavzulardan 12 ta"} />
           <HeroButton onClick={() => setExamOpen(true)} icon={GraduationCap} title="Imtihon sinovi" sub={`${EXAM_CHOICE + EXAM_TEXT} savol · ${EXAM_MINUTES} daqiqa`} />
         </div>
+        {hub.readyTiers && hub.readyTiers.length > 0 && (
+          <div className="border-t border-white/10 px-5 pb-5 pt-4 sm:px-6">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-teal-100/80">Tayyorlik mukofotlari</p>
+            <div className="grid grid-cols-4 gap-2">
+              {hub.readyTiers.map((t) => {
+                const reached = t.got || hub.readiness >= t.pct;
+                return (
+                  <div
+                    key={t.pct}
+                    className={cn(
+                      "rounded-xl px-2 py-2 text-center ring-1 transition-colors",
+                      t.got ? "bg-amber-300 text-amber-950 ring-amber-200" : reached ? "bg-white/20 ring-white/40" : "bg-white/5 ring-white/10 text-teal-50/70"
+                    )}
+                    title={t.got ? "Olingan" : `${t.pct}% tayyorlikka yetganda`}
+                  >
+                    <p className="text-sm font-black tabular-nums">{t.pct}%</p>
+                    <p className="text-[11px] font-bold tabular-nums">{t.got ? `✓ +${t.coin}` : `+${t.coin} coin`}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </Card>
 
       <TodayPlan hub={hub} start={start} isBusy={isBusy} onExam={() => setExamOpen(true)} />

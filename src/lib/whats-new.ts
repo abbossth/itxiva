@@ -29,6 +29,44 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "ready-tiers-2026-12-18",
+    date: "2026-12-18",
+    audience: "student",
+    badge: "Testlar",
+    title: "Tayyorlik uchun 1100 coingacha 🎯",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎯",
+        title: "Har bosqich — mukofot",
+        text: "«Testlar» bo'limida 1-chorak imtihoniga tayyorligingiz oshgani sari coin olasiz: 30% — +100, 50% — +200, 70% — +300, 100% — +500 coin va +100 XP. Har bosqich bir marta, jami 1100 coin. Qaysilarini olganingiz «Testlar» sahifasida, tayyorlik doirasining tagida ko'rinadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🎁",
+        title: "Oldin ishlaganlar ham oladi",
+        text: "Bu bosqichlarga oldin yetgan bo'lsangiz ham coinlaringizni olasiz, «Testlar»ni ochishingiz kifoya. Oldin 100% uchun +250 olganlarga yana +250 coin va 30, 50, 70% bosqichlari uchun +600 coin beriladi. XP qayta berilmaydi.",
+      },
+    ],
+    cta: { label: "Testlarga o'tish", href: "/practice" },
+  },
+  {
+    id: "mentor-ready-tiers-2026-12-18",
+    date: "2026-12-18",
+    audience: "mentor",
+    badge: "Testlar",
+    title: "Tayyorlik bonusi endi bosqichli: 30/50/70/100%",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎯",
+        title: "100 / 200 / 300 / 500 coin",
+        text: "1-chorak imtihoniga tayyorlik uchun endi har bosqichda coin beriladi: 30% — +100, 50% — +200, 70% — +300, 100% — +500 va +100 XP (jami 1100). Oldin +250 olganlarga farqi va o'tgan bosqichlar beriladi. O'quvchi «Testlar»ni ochganda o'zi oladi. «Testlar statistikasi»dagi kartada kimga qancha berilgani va qancha qolgani ko'rinadi, «Ko'rib chiqish» orqali qolganini hammasiga hoziroq berasiz.",
+      },
+    ],
+    cta: { label: "Testlar statistikasi", href: "/mentor/practice" },
+  },
+  {
     id: "exams-menu-2026-12-17",
     date: "2026-12-17",
     audience: "student",

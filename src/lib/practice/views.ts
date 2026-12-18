@@ -55,6 +55,8 @@ export interface PracticeHub {
   settings: PracticeSettings;
   chapters: { chapter: string; topics: HubTopic[] }[];
   readiness: number;
+  /** Tayyorlik bosqichlari mukofoti (30/50/70/100%): olinganmi */
+  readyTiers?: { pct: number; coin: number; got: boolean }[];
   totalQuestions: number;
   /** Kamida bir marta ishlangan turli savollar */
   seenQuestions: number;
