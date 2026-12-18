@@ -6,7 +6,11 @@ import {
   getExamSubmissionsForMentor,
 } from "@/actions/exam.actions";
 import { Card } from "@/components/ui/card";
-import { SortableTable } from "@/components/ui/table-controls";
+import { ExamSubmissionsTable } from "@/components/mentor/exam-submissions-table";
+import { connectDB } from "@/lib/db/connect";
+import { Group } from "@/lib/db/models/group.model";
+import { User } from "@/lib/db/models/user.model";
+import mongoose from "mongoose";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AiGradeButton } from "@/components/mentor/ai-grade-button";
@@ -14,7 +18,6 @@ import { ExamUnlockButton } from "@/components/mentor/exam-unlock-button";
 import { MAX_EXAM_VIOLATIONS } from "@/lib/exam-proctoring";
 import {
   ArrowLeft,
-  Users,
   Clock,
   FileCheck,
   Edit,
@@ -25,15 +28,16 @@ import { formatDateTimeUz } from "@/lib/utils";
 
 interface ExamSubmissionsPageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ sinf?: string; guruh?: string }>;
 }
 
 export const metadata = {
   title: "Topshiriqlar va Baholash — ITXiva",
 };
 
-export default async function ExamSubmissionsPage({ params }: ExamSubmissionsPageProps) {
+export default async function ExamSubmissionsPage({ params, searchParams }: ExamSubmissionsPageProps) {
   await requireMentorPage();
-  const resolvedParams = await params;
+  const [resolvedParams, query] = await Promise.all([params, searchParams]);
 
   const [examRes, submissionsRes] = await Promise.all([
     getExamByIdForMentor(resolvedParams.id),
@@ -46,8 +50,26 @@ export default async function ExamSubmissionsPage({ params }: ExamSubmissionsPag
 
   const exam = examRes.data;
   const submissions = submissionsRes.data || [];
-  const studentCount = new Set(submissions.map((s) => s.studentLogin)).size;
   const needsReview = submissions.filter((s) => s.status === "submitted").length;
+
+  // Imtihon guruhlari va ulardagi o'quvchilar soni — sinf/guruh filtri uchun
+  await connectDB();
+  const examGroupIds = exam.groupIds.map(String).filter((id) => mongoose.isValidObjectId(id)).map((id) => new mongoose.Types.ObjectId(id));
+  const [groupDocs, sizes] = await Promise.all([
+    Group.find({ _id: { $in: examGroupIds } }).select("name grade").lean<{ _id: mongoose.Types.ObjectId; name: string; grade: number }[]>(),
+    User.aggregate<{ _id: mongoose.Types.ObjectId; n: number }>([
+      { $match: { role: "student", groupId: { $in: examGroupIds }, isActive: { $ne: false } } },
+      { $group: { _id: "$groupId", n: { $sum: 1 } } },
+    ]),
+  ]);
+  const sizeOf = new Map(sizes.map((x) => [String(x._id), x.n]));
+  const examGroups = groupDocs.map((g) => ({ id: String(g._id), name: g.name, grade: g.grade, students: sizeOf.get(String(g._id)) ?? 0 }));
+  const initialGroup = query.guruh && examGroups.some((g) => g.id === query.guruh) ? query.guruh : null;
+  const initialGrade = initialGroup
+    ? examGroups.find((g) => g.id === initialGroup)!.grade
+    : examGroups.some((g) => g.grade === Number(query.sinf))
+      ? Number(query.sinf)
+      : null;
   const hasAutoOpen = exam.questions.some((q) => q.type === "open_ended" && q.grading !== "manual");
 
   return (
@@ -95,34 +117,19 @@ export default async function ExamSubmissionsPage({ params }: ExamSubmissionsPag
         </div>
       </Card>
 
-      {/* Submissions Section */}
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Users className="w-4 h-4 text-teal-600" />
-            <span>Topshirgan o&apos;quvchilar ({studentCount})</span>
-          </h2>
-          {hasAutoOpen && needsReview > 0 && <AiGradeButton kind="exam" id={String(exam._id)} pending={needsReview} />}
-        </div>
-
-        {submissions.length === 0 ? (
+      {/* Topshiriqlar: sinf/guruh filtri bilan */}
+      <ExamSubmissionsTable
+        groups={examGroups}
+        initial={{ grade: initialGrade, group: initialGroup }}
+        actions={hasAutoOpen && needsReview > 0 ? <AiGradeButton kind="exam" id={String(exam._id)} pending={needsReview} /> : null}
+        empty={
           <Card className="p-12 text-center rounded-3xl border-dashed border-slate-200 dark:border-slate-800 space-y-2">
             <FileCheck className="w-8 h-8 text-slate-500 dark:text-slate-400 mx-auto" />
-            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-200">
-              Hozircha hech kim topshirmagan
-            </h2>
-            <p className="text-xs text-slate-500">
-              O&apos;quvchilar imtihonni topshirishi bilan ularning javoblari shu yerda ko&apos;rinadi.
-            </p>
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-200">Hozircha hech kim topshirmagan</h2>
+            <p className="text-xs text-slate-500">O&apos;quvchilar imtihonni topshirishi bilan ularning javoblari shu yerda ko&apos;rinadi.</p>
           </Card>
-        ) : (
-          <div className="overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-surface">
-            <SortableTable
-              tableClassName="w-full text-left text-sm"
-              theadClassName="bg-slate-50 dark:bg-slate-900/50 text-xs font-semibold text-slate-500 border-b border-slate-200 dark:border-slate-800"
-              tbodyClassName="divide-y divide-slate-100 dark:divide-slate-800"
-              filterBarClassName="px-4 pt-3"
-              columns={[
+        }
+        columns={[
                 { key: "student", label: "O'quvchi", thClassName: "px-4 py-3", tdClassName: "px-4 py-3.5", filter: "text" },
                 { key: "group", label: "Guruh", thClassName: "px-4 py-3", tdClassName: "px-4 py-3.5 text-xs text-slate-600 dark:text-slate-300" },
                 { key: "submittedAt", label: "Topshirilgan vaqt", thClassName: "px-4 py-3", tdClassName: "px-4 py-3.5 text-xs text-slate-500", filter: false },
@@ -144,6 +151,11 @@ export default async function ExamSubmissionsPage({ params }: ExamSubmissionsPag
                       : "Yechmoqda";
                 return {
                   key: sub._id,
+                  groupId: sub.groupId,
+                  grade: sub.grade,
+                  studentKey: sub.studentLogin,
+                  done: sub.status !== "in_progress",
+                  needsReview: isNeedsReview,
                   className: `hover:bg-slate-50/50 dark:hover:bg-slate-900/30 transition-colors ${sub.isMain || sub.status === "in_progress" ? "" : "opacity-60"}`,
                   values: {
                     student: sub.studentName,
@@ -207,10 +219,7 @@ export default async function ExamSubmissionsPage({ params }: ExamSubmissionsPag
                   ],
                 };
               })}
-            />
-          </div>
-        )}
-      </div>
+      />
     </div>
   );
 }

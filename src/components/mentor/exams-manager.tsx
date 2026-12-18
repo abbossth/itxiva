@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/toast";
 import { Plus, Calendar, Clock, Award, Users, Eye, EyeOff, Edit, Trash2, FileCheck, CheckCircle2, AlertCircle, Search, X, ChevronRight } from "lucide-react";
 import { cn, formatDateTimeUz } from "@/lib/utils";
 import { compareUz } from "@/lib/sort-uz";
+import { FilterSelect, GradeGroupOptions } from "./filter-select";
 
 // Mentor: imtihonlar ro'yxati — chorak, sinf, guruh, holat bo'yicha filtr, qidiruv va saralash.
 // Filtrlar manzil satrida saqlanadi: sahifa yangilansa yoki havola ulashilsa ham o'sha ko'rinish ochiladi.
@@ -82,11 +83,6 @@ export function ExamsManager({ initialExams, activeQuarter, groups, initialFilte
   const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({});
 
   const groupById = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
-  const grades = useMemo(() => [...new Set(groups.map((g) => g.grade))].sort((a, b) => a - b), [groups]);
-  const gradeGroups = useMemo(
-    () => groups.filter((g) => grade === null || g.grade === grade).sort((a, b) => a.grade - b.grade || compareUz(a.name, b.name)),
-    [groups, grade]
-  );
   const gradesOf = (item: ExamItem) =>
     [...new Set(item.exam.groupIds.map((id) => groupById.get(String(id))?.grade).filter((g): g is number => typeof g === "number"))].sort((a, b) => a - b);
 
@@ -114,10 +110,6 @@ export function ExamsManager({ initialExams, activeQuarter, groups, initialFilte
     const keep = group && g !== null && groupById.get(group)?.grade !== g ? null : group;
     setGroup(keep);
     syncUrl({ grade: g, group: keep });
-  };
-  const pickGroup = (id: string | null) => {
-    setGroup(id);
-    syncUrl({ group: id });
   };
   const pickStatus = (s: Status) => {
     setStatus(s);
@@ -238,114 +230,116 @@ export function ExamsManager({ initialExams, activeQuarter, groups, initialFilte
     }
   };
 
-  const chip = (active: boolean) =>
-    cn(
-      "shrink-0 whitespace-nowrap rounded-xl px-3 min-h-[36px] text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5",
-      active
-        ? "bg-teal-600 text-white shadow-sm shadow-teal-600/20"
-        : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700"
-    );
-
   return (
     <div className="space-y-5">
-      {/* Chorak va yangi imtihon */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex max-w-full flex-wrap items-center gap-1 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800/80">
+      {/* Asboblar qatori: chorak, qidiruv, yangi imtihon */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center rounded-xl bg-slate-100 p-0.5 dark:bg-slate-800/80" role="tablist" aria-label="Chorak">
           {([1, 2, 3, 4] as const).map((q) => (
             <button
               key={q}
               type="button"
+              role="tab"
+              aria-selected={quarter === q}
               onClick={() => pickQuarter(q)}
               className={cn(
-                "shrink-0 whitespace-nowrap px-3 min-h-[40px] rounded-xl text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5",
-                quarter === q ? "bg-white dark:bg-slate-700 text-teal-600 dark:text-teal-400 shadow-xs" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                "h-8 rounded-[10px] px-3 text-xs font-semibold tabular-nums transition-colors cursor-pointer",
+                quarter === q ? "bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
               )}
+              title={`${q}-chorak: ${quarterCounts.get(q) ?? 0} ta imtihon`}
             >
               {q}-chorak
-              {(quarterCounts.get(q) ?? 0) > 0 && <span className="rounded-md bg-slate-200/80 px-1.5 text-[10px] tabular-nums dark:bg-slate-600">{quarterCounts.get(q)}</span>}
+              {(quarterCounts.get(q) ?? 0) > 0 && <span className="ml-1 text-[10px] font-medium opacity-60">{quarterCounts.get(q)}</span>}
             </button>
           ))}
         </div>
 
-        <Link href="/mentor/exams/new" className={buttonVariants({ variant: "primary", className: "gap-2 font-semibold" })}>
-          <Plus className="w-4 h-4" />
+        <label className="relative order-last w-full sm:order-none sm:w-auto sm:flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => typeQuery(e.target.value)}
+            placeholder="Qidirish: nomi yoki guruh"
+            aria-label="Imtihonlarni qidirish"
+            className="h-9 w-full rounded-xl border border-slate-200 bg-transparent pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-slate-400 focus:border-teal-500 dark:border-slate-700/80"
+          />
+        </label>
+
+        <Link href="/mentor/exams/new" className={buttonVariants({ variant: "primary", size: "sm", className: "ml-auto h-9 gap-1.5 font-semibold sm:ml-0" })}>
+          <Plus className="h-4 w-4" />
           <span>Yangi imtihon</span>
         </Link>
       </div>
 
-      {/* Filtrlar */}
-      <Card className="space-y-3 rounded-2xl border-slate-200/80 p-3 sm:p-4 dark:border-slate-800/80">
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <label className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => typeQuery(e.target.value)}
-              placeholder="Imtihon nomi yoki guruh bo'yicha qidirish…"
-              aria-label="Imtihonlarni qidirish"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-slate-700 dark:bg-slate-900"
-            />
-          </label>
-          <div className="flex gap-2">
-            <select
-              value={group ?? ""}
-              onChange={(e) => pickGroup(e.target.value || null)}
-              aria-label="Guruh"
-              className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900 sm:w-44 sm:flex-none"
-            >
-              <option value="">Barcha guruhlar</option>
-              {gradeGroups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-            <select
-              value={sort}
-              onChange={(e) => pickSort(e.target.value as Sort)}
-              aria-label="Saralash"
-              className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900 sm:w-44 sm:flex-none"
-            >
-              {(Object.keys(SORT_LABEL) as Sort[]).map((s) => (
-                <option key={s} value={s}>
-                  {SORT_LABEL[s]}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {grades.length > 0 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
-            <span className="mr-1 shrink-0 text-[11px] font-bold uppercase tracking-wider text-slate-400">Sinf</span>
-            <button type="button" className={chip(grade === null)} onClick={() => pickGrade(null)}>
-              Barchasi
-            </button>
-            {grades.map((g) => (
-              <button key={g} type="button" className={chip(grade === g)} onClick={() => pickGrade(g)}>
-                {g}-sinf
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
-          <span className="mr-1 shrink-0 text-[11px] font-bold uppercase tracking-wider text-slate-400">Holat</span>
+      {/* Holat yorliqlari va filtrlar */}
+      <div className="flex flex-col gap-2 border-b border-slate-200 dark:border-slate-800 md:flex-row md:items-end md:justify-between">
+        <div className="-mb-px flex items-center gap-4 overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label="Holat">
           {(Object.keys(STATUS_LABEL) as Status[]).map((s) => (
-            <button key={s} type="button" className={chip(status === s)} onClick={() => pickStatus(s)}>
-              {s === "open" && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />}
+            <button
+              key={s}
+              type="button"
+              role="tab"
+              aria-selected={status === s}
+              onClick={() => pickStatus(s)}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 pb-2.5 pt-1 text-sm transition-colors cursor-pointer",
+                status === s
+                  ? "border-teal-500 font-semibold text-slate-900 dark:text-white"
+                  : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200",
+                counts[s] === 0 && status !== s && "opacity-50"
+              )}
+            >
+              {s === "open" && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
               {STATUS_LABEL[s]}
-              <span className={cn("rounded-md px-1.5 text-[10px] tabular-nums", status === s ? "bg-white/20" : "bg-slate-100 dark:bg-slate-800")}>{counts[s]}</span>
+              <span className="text-xs tabular-nums text-slate-400">{counts[s]}</span>
             </button>
           ))}
+        </div>
+
+        <div className="flex items-center gap-2 pb-2">
+          <FilterSelect
+            label="Sinf yoki guruh"
+            value={group ? group : grade !== null ? `g:${grade}` : ""}
+            active={grade !== null || group !== null}
+            onChange={(v) => {
+              if (!v) {
+                setGroup(null);
+                pickGrade(null);
+              } else if (v.startsWith("g:")) {
+                setGroup(null);
+                setGrade(Number(v.slice(2)));
+                syncUrl({ grade: Number(v.slice(2)), group: null });
+              } else {
+                const g = groupById.get(v);
+                setGrade(g ? g.grade : null);
+                setGroup(v);
+                syncUrl({ grade: g ? g.grade : null, group: v });
+              }
+            }}
+          >
+            <GradeGroupOptions groups={groups} />
+          </FilterSelect>
+          <FilterSelect label="Saralash" value={sort} active={sort !== "new"} onChange={(v) => pickSort(v as Sort)}>
+            {(Object.keys(SORT_LABEL) as Sort[]).map((s) => (
+              <option key={s} value={s}>
+                {SORT_LABEL[s]}
+              </option>
+            ))}
+          </FilterSelect>
           {filtered && (
-            <button type="button" onClick={clearFilters} className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-xl px-2 min-h-[36px] text-xs font-semibold text-rose-600 hover:bg-rose-500/10">
-              <X className="h-3.5 w-3.5" /> Tozalash
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-500/10 hover:text-rose-600 cursor-pointer"
+              aria-label="Filtrlarni tozalash"
+              title="Filtrlarni tozalash"
+            >
+              <X className="h-4 w-4" />
             </button>
           )}
         </div>
-      </Card>
+      </div>
 
       {/* Ro'yxat */}
       {visible.length === 0 ? (

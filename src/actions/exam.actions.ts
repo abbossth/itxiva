@@ -1232,6 +1232,9 @@ export async function getExamSubmissionsForMentor(examId: string): Promise<
       studentName: string;
       studentLogin: string;
       groupName: string;
+      groupId: string;
+      /** Guruh sinfi (filtr uchun) */
+      grade: number | null;
       attemptNumber: number;
       /** O'quvchining asosiy (oxirgi topshirilgan) urinishi */
       isMain: boolean;
@@ -1254,14 +1257,14 @@ export async function getExamSubmissionsForMentor(examId: string): Promise<
 
     const submissions = await ExamSubmission.find({ examId })
       .populate("studentId", "fullName login")
-      .populate("groupId", "name")
+      .populate("groupId", "name grade")
       .sort({ submittedAt: -1 })
       .lean();
 
     interface PopulatedSubmissionItem {
       _id: unknown;
       studentId?: { _id?: unknown; fullName?: string; login?: string };
-      groupId?: { name?: string };
+      groupId?: { _id?: unknown; name?: string; grade?: number };
       attemptNumber: number;
       startedAt: Date;
       submittedAt?: Date;
@@ -1293,6 +1296,8 @@ export async function getExamSubmissionsForMentor(examId: string): Promise<
       studentName: s.studentId?.fullName || "Noma'lum",
       studentLogin: s.studentId?.login || "-",
       groupName: s.groupId?.name || "Guruh",
+      groupId: s.groupId?._id ? String(s.groupId._id) : "",
+      grade: typeof s.groupId?.grade === "number" ? s.groupId.grade : null,
       attemptNumber: s.attemptNumber,
       startedAt: new Date(s.startedAt).toISOString(),
       submittedAt: s.submittedAt ? new Date(s.submittedAt).toISOString() : undefined,

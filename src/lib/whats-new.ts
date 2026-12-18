@@ -29,6 +29,22 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-exam-results-filter-2026-12-18",
+    date: "2026-12-18",
+    audience: "mentor",
+    badge: "Imtihon",
+    title: "Natijalarni sinf va guruh bo'yicha ko'rish",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🧭",
+        title: "Imtihon ichida filtr",
+        text: "Imtihon natijalari sahifasida endi sinf yoki guruhni tanlash mumkin («8-sinf — hammasi» yoki «8-A»). Tepada tanlangan sinf yoki guruhdan nechta o'quvchi topshirgani («12 / 20») va nechta javob tekshirilishi kerakligi ko'rinadi. Imtihonlar ro'yxatidagi filtrlar ham bitta ixcham qatorga yig'ildi.",
+      },
+    ],
+    cta: { label: "Imtihonlarga o'tish", href: "/mentor/exams" },
+  },
+  {
     id: "mentor-exams-filter-2026-12-18",
     date: "2026-12-18",
     audience: "mentor",
