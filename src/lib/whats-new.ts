@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "chat-empty-dm-hidden-2026-12-18",
+    date: "2026-12-18",
+    audience: "student",
+    badge: "Chat",
+    title: "Bo'sh suhbatlar ro'yxatda turmaydi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🧹",
+        title: "Ro'yxat toza",
+        text: "Shaxsiy suhbatni ochib, hech narsa yozmasangiz yoki undagi hamma xabar o'chirilsa, suhbat chatlar ro'yxatida turmaydi. Kimdir yangi xabar yozsa, u yana paydo bo'ladi.",
+      },
+    ],
+  },
+  {
     id: "instant-dock-only-2026-12-18",
     date: "2026-12-18",
     audience: "student",

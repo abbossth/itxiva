@@ -123,3 +123,23 @@ describe("chat: suhbatni o'chirish", () => {
     expect(await ChatRoom.exists({ _id: g.data.roomId })).toBeNull();
   });
 });
+
+describe("chat: bo'sh shaxsiy suhbat", () => {
+  it("yozilmagan yoki hamma xabari o'chirilgan suhbat — empty; yangi xabar kelsa yana ko'rinadi", async () => {
+    const { ali, vali, v } = await seed();
+    as(ali);
+    const dm = await chat.openDirectChatAction(String(vali._id));
+    if (!dm.success) throw new Error(dm.error);
+    const find = async () => (await core.listRooms(v(vali))).find((r) => r.id === dm.data.roomId);
+    expect((await find())?.empty).toBe(true); // ochilgan, lekin hech narsa yozilmagan
+    const sent = await chat.sendChatMessageAction(dm.data.roomId, "Salom");
+    if (!sent.success) throw new Error(sent.error);
+    expect((await find())?.empty).toBe(false);
+    expect((await chat.deleteChatMessageAction(sent.data.id)).success).toBe(true);
+    expect((await find())?.empty).toBe(true); // yagona xabar o'chirildi
+    await chat.sendChatMessageAction(dm.data.roomId, "Yana");
+    expect((await find())?.empty).toBe(false);
+    // Guruh chatlari hech qachon «bo'sh» deb yashirilmaydi
+    expect((await core.listRooms(v(ali))).find((r) => r.kind === "group")?.empty).toBe(false);
+  });
+});

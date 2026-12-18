@@ -144,7 +144,8 @@ export function ChatApp({
 
   const room = rooms?.find((r) => r.id === active) ?? null;
   const q = query.trim().toLowerCase();
-  const visible = (rooms ?? []).filter((r) => !q || r.title.toLowerCase().includes(q) || (r.lastText ?? "").toLowerCase().includes(q));
+  // Bo'sh shaxsiy suhbat (yozilmagan yoki hammasi o'chirilgan) ro'yxatda turmaydi — faqat hozir ochiq bo'lsa ko'rinadi
+  const visible = (rooms ?? []).filter((r) => !(r.empty && r.id !== active) && (!q || r.title.toLowerCase().includes(q) || (r.lastText ?? "").toLowerCase().includes(q)));
   // Yagona ro'yxat: umumiy chat tepada, qolganlari — oxirgi xabar bo'yicha (Telegram kabi)
   const inFilter = (r: ChatRoomItem, f: ChatFilter) => f === "all" || f === "watch" || (f === "dm" ? r.kind === "dm" : r.kind !== "dm");
   const list = visible
@@ -411,7 +412,10 @@ export function ChatApp({
             me={me}
             role={role}
             compact={compact}
-            onBack={() => setActive(null)}
+            onBack={() => {
+              setActive(null);
+              void loadRooms();
+            }}
             onChanged={() => void loadRooms()}
             onLeft={() => {
               setActive(null);

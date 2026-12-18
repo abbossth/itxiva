@@ -136,6 +136,8 @@ export interface ChatRoomItem {
   canEditAvatar: boolean;
   /** Shaxsiy xabarda suhbatdosh: Premium ism uslubi va personaji (ro'yxat va sarlavhada) */
   peer: { id: string; role: "mentor" | "student"; style: NameStyle | null; look: GameLook | null; lastActiveAt: string | null; title?: UserTitle | null; system?: boolean } | null;
+  /** Shaxsiy suhbatda ko'rinadigan xabar yo'q (hech narsa yozilmagan, hammasi o'chirilgan yoki muddati o'tgan) — ro'yxatda turmaydi */
+  empty?: boolean;
 }
 
 /** O'zgartirish huquqi: custom — egasi/admini yoki ustoz; o'quv guruhi va umumiy — faqat ustoz */
@@ -291,6 +293,7 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
       avatar: r.avatar?.key ? `/api/chat/media?room=${r._id}&v=${r.avatar.v}` : r.kind === "dm" && !opts.watch && r.members.some(isSystemId) ? SYSTEM_AVATAR : null,
       canEditAvatar: !opts.watch && canEditRoomAvatar(r, v),
       peer: r.kind === "dm" && !opts.watch ? peerOf(r.members.map(String).find((m) => m !== v.userId)) : null,
+      empty: r.kind === "dm" && (!r.lastMessage || !alive(r.lastMessageAt)),
     };
   });
 }
