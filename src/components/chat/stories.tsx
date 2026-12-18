@@ -96,22 +96,64 @@ function tinyThumb(src: CanvasImageSource, w: number, h: number): string {
   }
 }
 
-/** Tez siqish: createImageBitmap + canvas, uzun tomoni 1080 px, WEBP ~0.78 (odatda 80–200 KB) + oldindan ko'rinish */
+/** Rasm fayli chegarasi: avvalgidek ~80–220 KB, lekin piksellar ko'proq (xira emas) */
+const IMG_BUDGET = 220 * 1024;
+
+/**
+ * Sifatli kichraytirish: yuqori sifatli silliqlash, manba 2 barobardan katta bo'lsa — bosqichma-bosqich
+ * (bir urinishda kichraytirish qirralarni «tishli» va xira qiladi). sx/sy/sw/sh — manbadan kesiladigan qism.
+ */
+function sharpCanvas(src: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, w: number, h: number, mirror = false): HTMLCanvasElement {
+  let cur: CanvasImageSource = src;
+  let [cx, cy, cw, ch] = [sx, sy, sw, sh];
+  while (cw / 2 >= w * 1.05 && ch / 2 >= h * 1.05) {
+    const t = document.createElement("canvas");
+    t.width = Math.round(cw / 2);
+    t.height = Math.round(ch / 2);
+    const tc = t.getContext("2d")!;
+    tc.imageSmoothingEnabled = true;
+    tc.imageSmoothingQuality = "high";
+    tc.drawImage(cur, cx, cy, cw, ch, 0, 0, t.width, t.height);
+    [cur, cx, cy, cw, ch] = [t, 0, 0, t.width, t.height];
+  }
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d")!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  if (mirror) {
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(cur, cx, cy, cw, ch, 0, 0, w, h);
+  return c;
+}
+
+/** Chegaraga sig'adigan eng yuqori sifat: WEBP (bo'lmasa JPEG) 0.86 dan boshlab pasaytiriladi */
+async function encodeBudget(c: HTMLCanvasElement, budget = IMG_BUDGET): Promise<Blob | null> {
+  const enc = (type: string, q: number) => new Promise<Blob | null>((r) => c.toBlob(r, type, q));
+  const probe = await enc("image/webp", 0.86);
+  const type = probe?.type === "image/webp" ? "image/webp" : "image/jpeg";
+  let last = type === "image/webp" ? probe : await enc(type, 0.86);
+  for (const q of [0.8, 0.74, 0.68, 0.62, 0.56]) {
+    if (!last || last.size <= budget) break;
+    last = (await enc(type, q)) ?? last;
+  }
+  return last;
+}
+
+/** Storis rasmi: kichik tomoni 1080 px gacha (uzun tomoni ≤ 1920) — telefon ekranida tiniq, fayl esa avvalgidek kichik */
 async function squeeze(file: File): Promise<{ blob: Blob; thumb: string }> {
   try {
     const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-    const k = Math.min(1, 1080 / Math.max(bmp.width, bmp.height));
+    const k = Math.min(1, 1080 / Math.min(bmp.width, bmp.height), 1920 / Math.max(bmp.width, bmp.height));
     const w = Math.round(bmp.width * k);
     const h = Math.round(bmp.height * k);
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    canvas.getContext("2d")!.drawImage(bmp, 0, 0, w, h);
+    const canvas = sharpCanvas(bmp, 0, 0, bmp.width, bmp.height, w, h);
     bmp.close();
     const thumb = tinyThumb(canvas, w, h);
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", 0.78));
-    if (blob && blob.type === "image/webp") return { blob, thumb };
-    return { blob: (await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.8))) ?? file, thumb };
+    return { blob: (await encodeBudget(canvas)) ?? file, thumb };
   } catch {
     return { blob: file, thumb: "" };
   }
@@ -592,7 +634,7 @@ const SNOOZE_KEY = "itxiva_instant_snooze";
 const SNOOZE_MS = 24 * 3600_000;
 
 // Tezkor reaksiyalar: 5 ta — sukut bo'yicha mashhurlari, keyin shu foydalanuvchi ko'p bosganlari birinchi (faqat brauzerda saqlanadi)
-const QUICK_DEFAULT = ["❤️", "🔥", "😂", "😍", "👏"];
+const QUICK_DEFAULT = ["❤️", "🔥", "😂", "😍", "👏", "😮"];
 const USE_KEY = "itxiva_story_reacts";
 function readUse(): Record<string, number> {
   try {
@@ -601,13 +643,13 @@ function readUse(): Record<string, number> {
     return {};
   }
 }
-function quickFive(): string[] {
+function quickPick(n: number): string[] {
   const use = readUse();
   const top = Object.entries(use)
     .sort((a, b) => b[1] - a[1])
     .map(([e]) => e)
     .filter((e) => isReaction(e) && !isPremiumReaction(e));
-  return [...new Set([...top, ...QUICK_DEFAULT])].slice(0, 5);
+  return [...new Set([...top, ...QUICK_DEFAULT])].slice(0, n);
 }
 function countUse(e: string) {
   try {
@@ -617,6 +659,9 @@ function countUse(e: string) {
   } catch {}
 }
 const MORE_REACTIONS = [...new Set([...QUICK_REACTIONS, ...REACTION_GROUPS.flatMap((g) => g.emojis)])];
+
+/** Instant kvadrati — kamerada ham, ko'rishda ham bir xil o'lcham va joy (tepadan 4.5rem) */
+const INSTANT_BOX = "relative mx-auto mt-[4.5rem] aspect-square w-[min(calc(100%-2rem),21rem,46dvh)] flex-none overflow-hidden rounded-[28px] bg-slate-900 ring-1 ring-white/10";
 
 /** O'ng o'rtadagi instant: kichik kvadrat, yarmi ekran chetidan tashqarida; bosilsa — to'liq ochiladi (boshqalarga bir marta).
  *  Ostida — tezkor reaksiyalar (egasiga shaxsiy xabar bo'lib boradi) va «+» bilan qolganlari. */
@@ -630,7 +675,7 @@ function InstantDock({ users, onOpen, onSnooze }: { users: StoryUser[]; onOpen: 
   const item = first.items.find((i) => !i.seen) ?? first.items[0];
   const total = users.reduce((n, u) => n + u.items.length, 0);
   const fresh = users.some((u) => u.unseen);
-  const [quick] = useState(() => (typeof window === "undefined" ? QUICK_DEFAULT : quickFive()));
+  const [quick] = useState(() => (typeof window === "undefined" ? QUICK_DEFAULT.slice(0, 5) : quickPick(5)));
   const [more, setMore] = useState(false);
   const [sent, setSent] = useState<Record<string, string>>({});
   const react = async (e: string) => {
@@ -807,23 +852,14 @@ function InstantCamera({ hasGroup, onClose, onPickFile, onSent }: { hasGroup: bo
     return () => clearTimeout(t);
   }, [undoLeft]);
 
-  /** Kadr (ekranda ko'ringanidek: old kamera — ko'zgu) */
+  /** Kadr — ekrandagi kvadrat qanday ko'rinsa, shunday (markazdan kvadrat kesiladi; old kamera — ko'zgu) */
   const frame = (maxSide: number) => {
     const v = video.current;
     if (!v || !v.videoWidth) return null;
-    const k = Math.min(1, maxSide / Math.max(v.videoWidth, v.videoHeight));
-    const w = Math.round(v.videoWidth * k);
-    const h = Math.round(v.videoHeight * k);
-    const c = document.createElement("canvas");
-    c.width = w;
-    c.height = h;
-    const ctx = c.getContext("2d")!;
-    if (facing === "user") {
-      ctx.translate(w, 0);
-      ctx.scale(-1, 1);
-    }
-    ctx.drawImage(v, 0, 0, w, h);
-    return { c, w, h };
+    const side = Math.min(v.videoWidth, v.videoHeight);
+    const out = Math.min(side, maxSide);
+    const c = sharpCanvas(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, out, out, facing === "user");
+    return { c, w: out, h: out };
   };
 
   const deliver = (blob: Blob, thumb: string, duration: number) => {
@@ -856,10 +892,10 @@ function InstantCamera({ hasGroup, onClose, onPickFile, onSent }: { hasGroup: bo
   };
 
   const shoot = () => {
-    const f = frame(1440);
+    const f = frame(1080);
     if (!f) return;
     const thumb = tinyThumb(f.c, f.w, f.h);
-    f.c.toBlob((b) => b && deliver(b, thumb, 0), "image/jpeg", 0.85);
+    void encodeBudget(f.c).then((b) => b && deliver(b, thumb, 0));
   };
 
   const startVideo = async () => {
@@ -963,16 +999,18 @@ function InstantCamera({ hasGroup, onClose, onPickFile, onSent }: { hasGroup: bo
   return (
     <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black" role="dialog" aria-label="Instant kamerasi">
       <div className="relative flex h-full max-h-[100dvh] w-full max-w-md flex-col overflow-hidden">
-        <video ref={video} muted playsInline autoPlay className={cn("absolute inset-0 h-full w-full object-cover", facing === "user" && "-scale-x-100", live !== "on" && "opacity-0")} />
-        {live === "wait" && <Loader2 className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 animate-spin text-white/70" aria-label="Kamera ochilmoqda" />}
-        {live === "fail" && (
-          <div className="absolute inset-x-6 top-1/2 -translate-y-1/2 space-y-3 text-center text-white">
-            <p className="text-sm">Kamera ochilmadi — brauzerda kameraga ruxsat bering yoki telefon kamerasidan foydalaning.</p>
-            <Button onClick={onPickFile}>Telefon kamerasini ochish</Button>
-          </div>
-        )}
+        <div className={INSTANT_BOX}>
+          <video ref={video} muted playsInline autoPlay className={cn("absolute inset-0 h-full w-full object-cover", facing === "user" && "-scale-x-100", live !== "on" && "opacity-0")} />
+          {live === "wait" && <Loader2 className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 animate-spin text-white/70" aria-label="Kamera ochilmoqda" />}
+          {live === "fail" && (
+            <div className="absolute inset-x-5 top-1/2 -translate-y-1/2 space-y-3 text-center text-white">
+              <p className="text-sm">Kamera ochilmadi — brauzerda kameraga ruxsat bering yoki telefon kamerasidan foydalaning.</p>
+              <Button onClick={onPickFile}>Telefon kamerasini ochish</Button>
+            </div>
+          )}
+        </div>
 
-        <div className="relative z-10 flex items-center gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <div className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
           <button type="button" onClick={onClose} aria-label="Yopish" className="grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-black/40 text-white backdrop-blur hover:bg-black/60">
             <X className="h-5 w-5" />
           </button>
@@ -986,7 +1024,7 @@ function InstantCamera({ hasGroup, onClose, onPickFile, onSent }: { hasGroup: bo
           )}
         </div>
 
-        <div className="relative z-10 mt-auto space-y-3 bg-gradient-to-t from-black/75 to-transparent px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-10">
+        <div className="relative z-10 mt-auto space-y-3 px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
           {/* Yuborilgandan keyin: holat va «Bekor qilish» (Instagram'dagidek shutter ustida) */}
           <div className="flex h-9 items-center justify-center">
             {sent?.state === "busy" && undoLeft > 0 && (
@@ -1294,7 +1332,7 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
   const [reacted, setReacted] = useState<Record<string, string>>({});
   const [burst, setBurst] = useState<{ e: string; k: number } | null>(null);
   const burstKey = useRef(0);
-  const [quick] = useState(() => (typeof window === "undefined" ? QUICK_DEFAULT : quickFive()));
+  const [quick] = useState(() => (typeof window === "undefined" ? QUICK_DEFAULT : quickPick(6)));
   const u = users[ui];
   const base = u?.items[ii];
   const item = base ? { ...base, ...local[base.id] } : null;
@@ -1537,7 +1575,7 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
         <div
           className={cn(
             "relative flex touch-none select-none items-center justify-center overflow-hidden [-webkit-touch-callout:none]",
-            reactPanel ? "mx-3 mt-[4.5rem] aspect-square flex-none rounded-3xl bg-slate-900 ring-1 ring-white/10" : "min-h-0 flex-1"
+            instant ? INSTANT_BOX : "min-h-0 flex-1"
           )}
           onContextMenu={(e) => e.preventDefault()}
           onPointerDown={(e) => {
@@ -1590,7 +1628,7 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
           {/* Yuklanguncha: xira kichik nusxa va aylanuvchi belgi (o'rniga yarim chizilgan rasm emas) */}
           {item.thumb && !gone.has(item.id) && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={item.thumb} alt="" aria-hidden className={cn("pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover blur-2xl transition-opacity duration-300", ready ? "opacity-40" : "opacity-90")} />
+            <img src={item.thumb} alt="" aria-hidden className={cn("pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover blur-2xl transition-opacity duration-300", ready ? "opacity-0" : "opacity-90")} />
           )}
           {!ready && !broken && !gone.has(item.id) && <Loader2 className="absolute h-9 w-9 animate-spin text-white/80" aria-label="Yuklanmoqda" />}
           {gone.has(item.id) ? (
@@ -1608,7 +1646,7 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
               </button>
             </div>
           ) : !src ? null : (
-            <ShotGuard on={u.guard || (instant && !u.mine)} className={reactPanel ? "relative h-full w-full" : "relative max-h-full max-w-full"}>
+            <ShotGuard on={u.guard || (instant && !u.mine)} className={instant ? "relative h-full w-full" : "relative max-h-full max-w-full"}>
             {item.media === "video" ? (
             <video
               key={`${item.id}:${attempt}`}
@@ -1618,7 +1656,7 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
               playsInline
               muted={muted}
               preload="auto"
-              className={cn(reactPanel ? "h-full w-full object-cover" : "max-h-full max-w-full object-contain", "transition-opacity duration-200", ready ? "opacity-100" : "opacity-0")}
+              className={cn(instant ? "h-full w-full object-cover" : "max-h-full max-w-full object-contain", "transition-opacity duration-200", ready ? "opacity-100" : "opacity-0")}
               onPlaying={() => setReadyId(item.id)}
               onLoadedData={() => setReadyId(item.id)}
               onError={() => setFailed((f) => ({ ...f, [item.id]: "Video ochilmadi — bu qurilma formatni o'qiy olmasligi mumkin" }))}
@@ -1643,7 +1681,7 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
               decoding="async"
               fetchPriority="high"
               onLoad={() => setReadyId(item.id)}
-              className={cn(reactPanel ? "h-full w-full object-cover" : "max-h-full max-w-full object-contain", "transition-opacity duration-200", ready ? "opacity-100" : "opacity-0")}
+              className={cn(instant ? "h-full w-full object-cover" : "max-h-full max-w-full object-contain", "transition-opacity duration-200", ready ? "opacity-100" : "opacity-0")}
             />
             )}
             </ShotGuard>
@@ -1656,41 +1694,59 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
         </div>
 
         {reactPanel && (
-          <div
-            className={cn("z-10 flex min-h-0 flex-1 flex-col gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 transition-opacity", held && "opacity-0")}
-            onPointerDown={() => setPicking(true)}
-          >
-            {item.caption && <p className="text-center text-sm text-white">{item.caption}</p>}
-            <div role="group" aria-label="Tezkor reaksiya" className="grid grid-cols-5 gap-2">
-              {quick.map((e) => (
-                <button
-                  key={e}
-                  type="button"
-                  onClick={() => void react(e)}
-                  aria-label={`Reaksiya ${e}`}
-                  aria-pressed={reacted[item.id] === e}
-                  className={cn(
-                    "grid aspect-square cursor-pointer place-items-center rounded-2xl bg-white/10 text-4xl leading-none transition-transform hover:bg-white/15 active:scale-90",
-                    reacted[item.id] === e && "scale-105 bg-fuchsia-500/40 ring-2 ring-fuchsia-300"
-                  )}
-                >
-                  {e}
-                </button>
-              ))}
-            </div>
-            <div role="group" aria-label="Barcha reaksiyalar" className="grid min-h-0 flex-1 auto-rows-min grid-cols-8 gap-1 overflow-y-auto overscroll-contain rounded-2xl bg-white/5 p-1.5 [scrollbar-width:none]">
-              {MORE_REACTIONS.filter((e) => !quick.includes(e) && !isPremiumReaction(e)).map((e) => (
-                <button
-                  key={e}
-                  type="button"
-                  onClick={() => void react(e)}
-                  aria-label={`Reaksiya ${e}`}
-                  aria-pressed={reacted[item.id] === e}
-                  className={cn("grid aspect-square cursor-pointer place-items-center rounded-xl text-2xl transition-transform hover:bg-white/10 active:scale-90", reacted[item.id] === e && "bg-fuchsia-500/40")}
-                >
-                  {e}
-                </button>
-              ))}
+          <div className={cn("z-10 flex min-h-0 flex-1 flex-col px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-4 transition-opacity", held && "opacity-0")}>
+            {item.caption && <p className="text-center text-sm text-white/90">{item.caption}</p>}
+            <div className="relative mx-auto my-auto w-full max-w-sm">
+              {picking && (
+                <>
+                  <div className="fixed inset-0 z-[1]" onClick={() => setPicking(false)} />
+                  <div role="menu" aria-label="Barcha reaksiyalar" className="absolute inset-x-0 bottom-full z-[2] mb-3 grid max-h-[36dvh] grid-cols-8 gap-0.5 overflow-y-auto overscroll-contain rounded-3xl bg-neutral-900/95 p-2 shadow-2xl ring-1 ring-white/10 backdrop-blur [scrollbar-width:none]">
+                    {MORE_REACTIONS.filter((e) => !quick.includes(e) && !isPremiumReaction(e)).map((e) => (
+                      <button
+                        key={e}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => void react(e)}
+                        aria-label={`Reaksiya ${e}`}
+                        className="grid aspect-square cursor-pointer place-items-center rounded-xl text-2xl transition-transform hover:bg-white/10 active:scale-90"
+                      >
+                        {e}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              <div role="group" aria-label="Tezkor reaksiya" className="flex items-center justify-between">
+                {quick.map((e) => (
+                  <button
+                    key={e}
+                    type="button"
+                    onClick={() => void react(e)}
+                    aria-label={`Reaksiya ${e}`}
+                    aria-pressed={reacted[item.id] === e}
+                    className={cn(
+                      "grid h-11 w-11 cursor-pointer place-items-center rounded-full text-[28px] leading-none transition-transform hover:bg-white/10 active:scale-90",
+                      reacted[item.id] === e && "scale-110 bg-white/15 ring-1 ring-white/40"
+                    )}
+                  >
+                    {e}
+                  </button>
+                ))}
+                {(() => {
+                  const other = reacted[item.id] && !quick.includes(reacted[item.id]) ? reacted[item.id] : null;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => setPicking((v) => !v)}
+                      aria-label="Boshqa reaksiyalar"
+                      aria-expanded={picking}
+                      className={cn("grid h-11 w-11 cursor-pointer place-items-center rounded-full bg-white/10 text-white transition-transform hover:bg-white/15 active:scale-90", (picking || other) && "bg-white/20 ring-1 ring-white/40")}
+                    >
+                      {other ? <span className="text-[26px] leading-none">{other}</span> : <Plus className={cn("h-5 w-5 transition-transform", picking && "rotate-45")} />}
+                    </button>
+                  );
+                })()}
+              </div>
             </div>
             <form
               className="flex items-center rounded-full border border-white/30 pl-4 text-white"
@@ -1738,7 +1794,7 @@ function StoryViewer({ users: given, start, isMentor, onClose }: { users: StoryU
           </div>
         )}
 
-        <div className={cn("z-10 space-y-2 bg-gradient-to-t from-black/80 to-transparent p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-opacity", held && "opacity-0", reactPanel && "hidden")}>
+        <div className={cn("z-10 space-y-2 bg-gradient-to-t from-black/80 to-transparent p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-opacity", held && "opacity-0", reactPanel && "hidden", instant && "mt-auto")}>
           {item.caption && <p className="text-center text-sm text-white">{item.caption}</p>}
           <div className="flex items-center gap-2 text-white">
             {!u.mine && (

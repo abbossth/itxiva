@@ -29,6 +29,27 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "instant-square-sharp-2026-12-18",
+    date: "2026-12-18",
+    audience: "student",
+    badge: "Instant",
+    title: "Tiniqroq rasmlar va ixcham instant",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "✨",
+        title: "Storis va instant endi tiniq",
+        text: "Yangi joylangan rasmlar ancha tiniq chiqadi, fayl hajmi esa kattalashmadi — avvalgidek tez ochiladi. Ko'rishda rasm atrofidagi xira «tuman» ham olib tashlandi.",
+      },
+      {
+        art: "emoji",
+        emoji: "⚡",
+        title: "Instant — bir xil kvadrat",
+        text: "Kamerada ko'rgan kvadratingiz instant ochilganda ham aynan o'sha o'lchamda chiqadi. Ostida 6 ta asosiy reaksiya turadi, qolganlari «+» tugmasida.",
+      },
+    ],
+  },
+  {
     id: "instant-react-panel-2026-12-18",
     date: "2026-12-18",
     audience: "student",
