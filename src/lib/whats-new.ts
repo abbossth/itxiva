@@ -29,6 +29,22 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-exams-filter-2026-12-18",
+    date: "2026-12-18",
+    audience: "mentor",
+    badge: "Imtihon",
+    title: "Imtihonlarni sinf va guruh bo'yicha filtrlash 🔎",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🔎",
+        title: "Kerakli imtihonni tez toping",
+        text: "«Imtihonlar boshqaruvi»da endi filtrlar bor: sinf (8, 9, 10, 11), guruh va holat (hozir ochiq, boshlanmagan, tugagan, qoralama). Har holat yonida imtihonlar soni turadi. Imtihonlarni nomi yoki guruh bo'yicha qidirish, boshlanish vaqti, nomi yoki eng kam topshirilgani bo'yicha saralash mumkin. Sinf tanlanmagan bo'lsa, ro'yxat sinflar bo'yicha bo'limlarga ajraladi. Filtrlar manzil satrida saqlanadi: sahifani yangilasangiz ham o'zgarmaydi.",
+      },
+    ],
+    cta: { label: "Imtihonlarga o'tish", href: "/mentor/exams" },
+  },
+  {
     id: "ready-tiers-2026-12-18",
     date: "2026-12-18",
     audience: "student",

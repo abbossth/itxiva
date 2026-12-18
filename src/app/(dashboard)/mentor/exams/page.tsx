@@ -1,6 +1,8 @@
 import { requireMentorPage } from "@/lib/auth/guards";
 import { getExamsForMentor } from "@/actions/exam.actions";
-import { ExamsManager } from "@/components/mentor/exams-manager";
+import { ExamsManager, type ExamsFilter } from "@/components/mentor/exams-manager";
+import { connectDB } from "@/lib/db/connect";
+import { Group } from "@/lib/db/models/group.model";
 import { getAppSettings } from "@/lib/settings";
 import { GraduationCap } from "lucide-react";
 import { Q1ExamsCard } from "@/components/mentor/q1-exams-card";
@@ -11,10 +13,36 @@ export const metadata = {
   description: "Mentor uchun imtihonlarni yaratish, tahrirlash va baholash",
 };
 
-export default async function MentorExamsPage() {
+type Params = { q?: string; sinf?: string; guruh?: string; holat?: string; tartib?: string; izlash?: string };
+
+const STATUSES = ["all", "open", "upcoming", "ended", "draft"] as const;
+const SORTS = ["new", "start", "title", "progress"] as const;
+
+/** Manzil satridagi filtr (noto'g'ri qiymatlar e'tiborga olinmaydi) */
+function parseFilter(p: Params): ExamsFilter {
+  const quarter = Number(p.q);
+  const grade = Number(p.sinf);
+  return {
+    quarter: [1, 2, 3, 4].includes(quarter) ? quarter : undefined,
+    grade: Number.isInteger(grade) && grade > 0 ? grade : null,
+    group: p.guruh && /^[a-f0-9]{24}$/i.test(p.guruh) ? p.guruh : null,
+    status: STATUSES.find((s) => s === p.holat) ?? "all",
+    sort: SORTS.find((s) => s === p.tartib) ?? "new",
+    q: typeof p.izlash === "string" ? p.izlash.slice(0, 100) : "",
+  };
+}
+
+export default async function MentorExamsPage({ searchParams }: { searchParams: Promise<Params> }) {
   await requireMentorPage();
-  const [res, settings] = await Promise.all([getExamsForMentor(), getAppSettings()]);
+  await connectDB();
+  const [res, settings, groupDocs, params] = await Promise.all([
+    getExamsForMentor(),
+    getAppSettings(),
+    Group.find({ isActive: { $ne: false } }).select("name grade").lean<{ _id: unknown; name: string; grade: number }[]>(),
+    searchParams,
+  ]);
   const exams = res.data || [];
+  const groups = groupDocs.map((g) => ({ id: String(g._id), name: g.name, grade: g.grade }));
 
   return (
     <div className="space-y-4 animate-in fade-in pb-16">
@@ -37,7 +65,7 @@ export default async function MentorExamsPage() {
       <Q1ExamsCard />
       <SeriesExamsCard />
 
-      <ExamsManager initialExams={exams} activeQuarter={settings.quarter} />
+      <ExamsManager initialExams={exams} activeQuarter={settings.quarter} groups={groups} initialFilter={parseFilter(params)} />
     </div>
   );
 }
