@@ -46,6 +46,23 @@ export function pendingAiAnswers(questions: QuestionLike[], answers: AnswerLike[
   return items;
 }
 
+/**
+ * Tekshirilmagan javoblar: `auto` — avtomatik (AI) baholanadigan ochiq javoblar (bo'shlari ham — ular AI'siz 0),
+ * `manual` — faqat mentor baholaydigan javoblar (loyiha, GitHub, «qo'lda» belgilangan ochiq savol)
+ */
+export function ungradedAnswerCounts(questions: QuestionLike[], answers: AnswerLike[]): { auto: number; manual: number } {
+  const byAnswer = new Map(answers.map((a) => [a.questionId, a]));
+  let auto = 0;
+  let manual = 0;
+  for (const q of questions) {
+    const a = byAnswer.get(String(q._id));
+    if (q.type === "project_upload" || q.type === "github_repo" || (q.type === "open_ended" && !isAutoOpenQuestion(q))) {
+      if (!a || a.isCorrect === undefined || a.isCorrect === null) manual++;
+    } else if (isAutoOpenQuestion(q) && a && isUngraded(a)) auto++;
+  }
+  return { auto, manual };
+}
+
 /** Javoblarga AI bahosini yozadi. `remaining` — hali mentor ko'rishi kerak bo'lgan javob qoldimi */
 async function applyAiGrades(questions: QuestionLike[], answers: AnswerLike[]): Promise<{ changed: boolean; remaining: boolean }> {
   const byId = new Map(questions.map((q) => [String(q._id), q]));

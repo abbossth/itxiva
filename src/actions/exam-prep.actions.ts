@@ -5,6 +5,9 @@ import { requireMentor } from "@/lib/auth/guards";
 import { applyExamPrep, type ExamPrepResult } from "@/lib/exam-prep";
 import { createQ1Exams, type Q1ExamsResult } from "@/lib/exams/q1-create";
 import { createSeriesExams, type SeriesExamsResult } from "@/lib/exams/series/create";
+import { gradePendingExams, pendingGradingOverview, type PendingGradingOverview } from "@/lib/exams/pending-grading";
+import { connectToDatabase } from "@/lib/db/connect";
+import { AuditLog } from "@/lib/db/models/audit-log.model";
 
 type Result<T> = { success: true; data: T } | { success: false; error: string };
 
@@ -85,5 +88,38 @@ export async function seriesExamsCreateAction(input: { startTime: string; endTim
   } catch (err) {
     console.error("Series exams create error:", err);
     return { success: false, error: "Yaratib bo'lmadi, qayta urinib ko'ring" };
+  }
+}
+
+/** Tekshirilmagan imtihon urinishlari: nechta, qaysi imtihonda, AI baholay oladimi (hech narsa yozilmaydi) */
+export async function pendingGradingPreviewAction(): Promise<Result<PendingGradingOverview>> {
+  await requireMentor();
+  try {
+    return { success: true, data: await pendingGradingOverview() };
+  } catch (err) {
+    console.error("Pending grading preview error:", err);
+    return { success: false, error: "Ma'lumotni olib bo'lmadi" };
+  }
+}
+
+/**
+ * Tekshirilmaganlarni bepul AI bilan baholash — bir chaqiruvda ~40 soniya (mijoz qolganini yana chaqiradi).
+ * `skip` — shu seansda urinilganlari. Natija va qolgani qaytadi.
+ */
+export async function gradePendingExamsAction(skip: string[] = []): Promise<Result<{ tried: string[]; graded: number; failed: number; left: PendingGradingOverview }>> {
+  const mentor = await requireMentor();
+  try {
+    const safeSkip = Array.isArray(skip) ? skip.filter((x) => typeof x === "string").slice(0, 2000) : [];
+    const r = await gradePendingExams({ budgetMs: 40_000, skip: safeSkip });
+    if (r.tried.length > 0) {
+      await connectToDatabase();
+      await AuditLog.create({ actorId: mentor.userId, action: "BULK_GRADE_EXAMS", details: { tried: r.tried.length, graded: r.graded, failed: r.failed } });
+    }
+    revalidatePath("/mentor/exams");
+    revalidatePath("/exams");
+    return { success: true, data: { ...r, left: await pendingGradingOverview() } };
+  } catch (err) {
+    console.error("Bulk exam grading error:", err);
+    return { success: false, error: "Baholab bo'lmadi, qayta urinib ko'ring" };
   }
 }

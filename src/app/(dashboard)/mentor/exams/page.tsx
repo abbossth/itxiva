@@ -7,6 +7,7 @@ import { getAppSettings } from "@/lib/settings";
 import { GraduationCap } from "lucide-react";
 import { Q1ExamsCard } from "@/components/mentor/q1-exams-card";
 import { SeriesExamsCard } from "@/components/mentor/series-exams-card";
+import { PendingGradingCard } from "@/components/mentor/pending-grading-card";
 
 export const metadata = {
   title: "Imtihonlar boshqaruvi — ITXiva",
@@ -62,6 +63,7 @@ export default async function MentorExamsPage({ searchParams }: { searchParams: 
         </div>
       </div>
 
+      <PendingGradingCard />
       <Q1ExamsCard />
       <SeriesExamsCard />
 

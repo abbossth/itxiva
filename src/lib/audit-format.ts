@@ -34,6 +34,7 @@ const ACTIONS: Record<string, { label: string; tone: AuditTone; category: AuditC
   GRADE_QUIZ: { label: "Test baholandi", tone: "teal", category: "exams" },
   EXAM_LOCKED: { label: "Imtihon qoidabuzarlik sababli yopildi", tone: "danger", category: "exams" },
   EXAM_UNLOCKED: { label: "Imtihon blokdan ochildi", tone: "warning", category: "exams" },
+  BULK_GRADE_EXAMS: { label: "Tekshirilmagan imtihon javoblari AI bilan baholandi", tone: "teal", category: "exams" },
   GRADE_HOMEWORK: { label: "Vazifa baholandi", tone: "success", category: "homework" },
   RETURN_HOMEWORK: { label: "Vazifa qayta ishlashga qaytarildi", tone: "warning", category: "homework" },
   HOMEWORK_OFF_TOPIC: { label: "Javob vazifaga tegishli emas deb belgilandi", tone: "warning", category: "homework" },

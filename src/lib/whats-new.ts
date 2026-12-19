@@ -29,6 +29,22 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-bulk-exam-grading-2026-12-19",
+    date: "2026-12-19",
+    audience: "mentor",
+    badge: "Imtihon",
+    title: "Tekshirilmagan imtihon javoblari — bitta tugma bilan",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🤖",
+        title: "Hammasini AI bilan baholash",
+        text: "«Imtihonlar» sahifasining tepasida tekshirilmagan urinishlar kartasi chiqadi: qaysi imtihonda nechta. «Ko'rib chiqish» → ro'yxat (hech narsa o'zgarmaydi) → «AI bilan baholash»: ochiq javoblar bepul AI bilan namunaviy javobga qarab baholanadi, o'tdi/o'tmadi hisoblanadi. Siz qo'ygan baholar o'zgarmaydi; loyiha, GitHub va «qo'lda» savollarni o'zingiz baholaysiz (imtihon sahifasiga havola bor).",
+      },
+    ],
+    cta: { label: "Imtihonlar", href: "/mentor/exams" },
+  },
+  {
     id: "stories-zoom-limit-2026-12-19",
     date: "2026-12-19",
     audience: "student",

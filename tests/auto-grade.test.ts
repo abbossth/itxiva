@@ -239,3 +239,40 @@ describe("topshirilgandan keyin qo'shilgan savollar", () => {
     expect(after.data?.quiz?.questions.map((q) => q.correctAnswers)).toEqual([["4"], ["6"], ["2"]]);
   });
 });
+
+describe("mentor: barcha tekshirilmagan imtihon javoblarini AI bilan baholash", () => {
+  it("oldindan ko'rish (hech narsa yozilmaydi) → baholash; AI javob bermaganida qoladi va qayta aylanmaydi; qo'lda baholanadigani AI'ga berilmaydi", async () => {
+    const group = await Group.create({ name: "G-1", grade: 8, academicYear: "2026-2027" });
+    const ali = await User.create({ login: "ali", fullName: "Ali", role: "student", groupId: group._id, passwordHash: "x" });
+    const vali = await User.create({ login: "vali", fullName: "Vali", role: "student", groupId: group._id, passwordHash: "x" });
+    const mentor = await User.create({ login: "mentor", fullName: "Mentor", role: "mentor", passwordHash: "x" });
+    const base = { groupIds: [group._id], quarter: 1, startTime: new Date(Date.now() - 7200_000), endTime: new Date(Date.now() - 3600_000), durationMinutes: 30, maxAttempts: 1, passingScore: 50, isPublished: true, isResultsPublished: false };
+    const theory = await Exam.create({ ...base, title: "Nazariy", questions: [{ type: "open_ended" as const, prompt: "API nima?", points: 10 }] });
+    const project = await Exam.create({ ...base, title: "Loyiha", questions: [{ type: "github_repo" as const, prompt: "Loyiha", points: 20 }] });
+    type Oid = import("mongoose").Types.ObjectId;
+    const sub = (examId: Oid, studentId: Oid, answers: object[], minAgo: number) =>
+      ExamSubmission.create({ examId, studentId, groupId: group._id, attemptNumber: 1, status: "submitted", startedAt: new Date(), submittedAt: new Date(Date.now() - minAgo * 60_000), answers, totalScore: 0, maxScore: 10 });
+    const qid = theory.questions[0]._id!.toString();
+    await sub(theory._id, ali._id, [{ questionId: qid, type: "open_ended", value: "Interfeys", pointsAwarded: 0 }], 30);
+    await sub(theory._id, vali._id, [{ questionId: qid, type: "open_ended", value: "Bilmayman", pointsAwarded: 0 }], 20);
+    await sub(project._id, ali._id, [{ questionId: project.questions[0]._id!.toString(), type: "github_repo", value: "https://github.com/x/y", pointsAwarded: 0 }], 10);
+
+    actAs(sessionFor(mentor));
+    const prep = await import("@/actions/exam-prep.actions");
+    const preview = await prep.pendingGradingPreviewAction();
+    expect(preview.success && preview.data).toMatchObject({ total: 3, auto: 2, manual: 1 });
+    expect(await ExamSubmission.countDocuments({ status: "graded" })).toBe(0); // oldindan ko'rish hech narsa yozmaydi
+
+    // Vali javobiga AI javob bermaydi
+    aiGrader.mockImplementationOnce(async (items: Item[]) => new Map(items.map((i) => [i.id, { points: 8, feedback: "Yaxshi", correctAnswer: "Interfeys" }])));
+    aiGrader.mockImplementationOnce(async () => new Map());
+    const r1 = await prep.gradePendingExamsAction();
+    expect(r1.success && r1.data).toMatchObject({ graded: 1, failed: 1, left: { total: 2, auto: 1, manual: 1 } });
+    expect(await ExamSubmission.findOne({ studentId: ali._id, examId: theory._id }).lean()).toMatchObject({ status: "graded", totalScore: 8, isPassed: true });
+    // Shu seansda urinilgani qayta olinmaydi; loyiha AI'ga berilmaydi
+    const tried = r1.success ? r1.data.tried : [];
+    const r2 = await prep.gradePendingExamsAction(tried);
+    expect(r2.success && r2.data.tried).toEqual([]);
+    expect(await ExamSubmission.findOne({ examId: project._id }).lean()).toMatchObject({ status: "submitted" });
+  });
+});
