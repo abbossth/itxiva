@@ -72,8 +72,8 @@ StorySchema.index({ userId: 1, createdAt: -1 });
 export const Story: Model<IStory> = mongoose.models.Story || mongoose.model<IStory>("Story", StorySchema);
 
 export const STORY_TTL_MS = 24 * 3_600_000;
-/** Kunlik limit: storis — 5 ta, instant — 10 ta */
-export const STORIES_PER_DAY = 5;
+/** Kunlik limit (har biri alohida): storis — 10 ta, instant — 10 ta. Sanoq har kuni Toshkent vaqti bilan 00:00 da noldan boshlanadi */
+export const STORIES_PER_DAY = 10;
 export const INSTANTS_PER_DAY = 10;
 /** Video: eng uzun (soniya) va eng katta hajm */
 export const STORY_VIDEO_MAX_S = { story: 20, instant: 10 } as const;

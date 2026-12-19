@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { dateFromKey, toDateKey } from "@/lib/schedule";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/guards";
@@ -52,7 +53,8 @@ async function gate(user: SessionPayload, kind: StoryKind): Promise<NextResponse
     const me = await User.findById(user.userId).select("premiumUntil").lean();
     if (!isPremium(me?.premiumUntil)) return err("Storis — IT Xiva Premium egalari uchun", 403);
   }
-  const today = await Story.countDocuments({ userId: user.userId, kind, createdAt: { $gt: new Date(Date.now() - 86_400_000) } });
+  // Sanoq — bugungi kun (Toshkent) boshidan: 23:59:59 dan keyin yana noldan
+  const today = await Story.countDocuments({ userId: user.userId, kind, createdAt: { $gte: dateFromKey(toDateKey()) } });
   const cap = kind === "instant" ? INSTANTS_PER_DAY : STORIES_PER_DAY;
   if (today >= cap) return err(`Bir kunda ko'pi bilan ${cap} ta ${kind === "instant" ? "instant" : "storis"}`);
   return null;

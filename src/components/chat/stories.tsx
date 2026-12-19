@@ -699,6 +699,45 @@ function countUse(e: string) {
 const MORE_REACTIONS = [...new Set([...QUICK_REACTIONS, ...REACTION_GROUPS.flatMap((g) => g.emojis)])];
 
 /** Instant kvadrati — kamerada ham, ko'rishda ham bir xil o'lcham va joy (tepadan 4.5rem) */
+/** Ko'rishda yaqinlashtirish chegarasi */
+const VIEW_ZOOM_MAX = 4;
+/** Kamera yaqinlashtirishi: raqamli — 4× gacha (sifat saqlanadi), apparat — 8× gacha */
+const CAM_ZOOM_MAX = 4;
+const CAM_ZOOM_HW_MAX = 8;
+const ZOOM_STEPS = [1, 2, 3];
+/** «1× → 2× → 3× → 1×» (oraliq qiymatdan — keyingi pog'onaga) */
+function nextZoomStep(z: number, max: number): number {
+  const steps = ZOOM_STEPS.filter((s) => s <= max);
+  return steps.find((s) => s > z + 0.05) ?? 1;
+}
+/** Raqamli zoom bilan video: kameradan markaziy kvadrat kanvasga chiziladi (yozish paytida zoom o'zgarsa ham) */
+function zoomCanvasStream(v: HTMLVideoElement | null): { stream: MediaStream; zoom: () => number; stop: () => void } | null {
+  if (!v || !v.videoWidth) return null;
+  const c = document.createElement("canvas");
+  if (typeof c.captureStream !== "function") return null;
+  const out = Math.min(720, Math.min(v.videoWidth, v.videoHeight));
+  c.width = out;
+  c.height = out;
+  const ctx = c.getContext("2d");
+  if (!ctx) return null;
+  const res = { stream: c.captureStream(30), zoom: () => 1, stop: () => {} };
+  let alive = true;
+  const draw = () => {
+    if (!alive) return;
+    const side = Math.min(v.videoWidth, v.videoHeight) / Math.max(1, res.zoom());
+    ctx.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, out, out);
+  };
+  // rAF fon rejimida to'xtaydi — taymer bilan (30 kadr/s)
+  const t = setInterval(draw, 33);
+  draw();
+  res.stop = () => {
+    alive = false;
+    clearInterval(t);
+    res.stream.getTracks().forEach((x) => x.stop());
+  };
+  return res;
+}
+
 const INSTANT_BOX = "relative mx-auto mt-[4.5rem] aspect-square w-[min(calc(100%-2rem),21rem,46dvh)] flex-none overflow-hidden rounded-[28px] bg-slate-900 ring-1 ring-white/10";
 
 /**
@@ -859,6 +898,29 @@ function InstantCamera({
   const rec = useRef<{ mr: MediaRecorder; chunks: Blob[]; start: number; thumb: string; close: () => void; timer: ReturnType<typeof setInterval> } | null>(null);
   const swipe = useRef<{ x: number; y: number; id: number; moved: boolean } | null>(null);
   const [dy, setDy] = useState(0);
+  /** Yaqinlashtirish: kamera qo'llasa — haqiqiy (optik/apparat) zoom, aks holda markazdan kesib (raqamli) */
+  const [zoom, setZoomState] = useState(1);
+  const zoomRef = useRef(1);
+  const [zoomMax, setZoomMax] = useState(CAM_ZOOM_MAX);
+  const hwZoom = useRef<{ min: number; max: number } | null>(null);
+  /** Render uchun: apparat zoom'i bormi (ref render paytida o'qilmaydi) */
+  const [hwOn, setHwOn] = useState(false);
+  const zoomRaf = useRef(0);
+  const setZoom = (z: number) => {
+    const v = Math.min(zoomMax, Math.max(1, Math.round(z * 20) / 20));
+    zoomRef.current = v;
+    setZoomState(v);
+    const hw = hwZoom.current;
+    const track = stream.current?.getVideoTracks()[0];
+    if (!hw || !track) return;
+    cancelAnimationFrame(zoomRaf.current);
+    zoomRaf.current = requestAnimationFrame(() => {
+      void track.applyConstraints({ advanced: [{ zoom: Math.min(hw.max, hw.min * v) } as MediaTrackConstraintSet] }).catch(() => {});
+    });
+  };
+  /** Ikki barmoq: boshlang'ich masofa va zoom */
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; z: number } | null>(null);
 
   useEffect(() => {
     if (typeof navigator.mediaDevices?.getUserMedia !== "function") return;
@@ -876,6 +938,13 @@ function InstantCamera({
           v.srcObject = new MediaStream(st.getVideoTracks());
           void v.play().catch(() => {});
         }
+        // Kamera apparat zoom'ini qo'llaydimi (Android Chrome — ha; iPhone Safari — odatda yo'q)
+        const cap = (st.getVideoTracks()[0]?.getCapabilities?.() ?? {}) as { zoom?: { min: number; max: number } };
+        hwZoom.current = cap.zoom && cap.zoom.max > cap.zoom.min ? { min: Math.max(cap.zoom.min, 0.1), max: cap.zoom.max } : null;
+        setZoomMax(hwZoom.current ? Math.min(CAM_ZOOM_HW_MAX, hwZoom.current.max / hwZoom.current.min) : CAM_ZOOM_MAX);
+        setHwOn(Boolean(hwZoom.current));
+        zoomRef.current = 1;
+        setZoomState(1);
         setLive("on");
       })
       .catch(() => !off && setLive("fail"));
@@ -897,8 +966,9 @@ function InstantCamera({
   const frame = (maxSide: number) => {
     const v = video.current;
     if (!v || !v.videoWidth) return null;
-    const side = Math.min(v.videoWidth, v.videoHeight);
-    const out = Math.min(side, maxSide);
+    // Raqamli zoom: markazdan kichikroq kvadrat (apparat zoom'ida kadrning o'zi yaqinlashgan)
+    const side = Math.min(v.videoWidth, v.videoHeight) / (hwZoom.current ? 1 : zoomRef.current);
+    const out = Math.round(Math.min(side, maxSide));
     const c = sharpCanvas(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, out, out, facing === "user");
     return { c, w: out, h: out };
   };
@@ -946,8 +1016,25 @@ function InstantCamera({
     const first = frame(320);
     const thumb = first ? tinyThumb(first.c, first.w, first.h) : "";
     const clean = await enhanceMic(st);
-    const mr = new MediaRecorder(new MediaStream([...st.getVideoTracks(), ...clean.stream.getAudioTracks()]), { mimeType: type, videoBitsPerSecond: 2_000_000, audioBitsPerSecond: 96_000 });
-    const r: NonNullable<typeof rec.current> = { mr, chunks: [], start: Date.now(), thumb, close: clean.close, timer: undefined as unknown as ReturnType<typeof setInterval> };
+    // Raqamli zoom (apparat zoom'i yo'q): video kvadrat kanvasdan yoziladi — yozish paytida ham yaqinlashtirsa bo'ladi
+    const canvasVideo = !hwZoom.current ? zoomCanvasStream(video.current) : null;
+    const mr = new MediaRecorder(new MediaStream([...(canvasVideo ? canvasVideo.stream.getVideoTracks() : st.getVideoTracks()), ...clean.stream.getAudioTracks()]), {
+      mimeType: type,
+      videoBitsPerSecond: 2_000_000,
+      audioBitsPerSecond: 96_000,
+    });
+    if (canvasVideo) canvasVideo.zoom = () => zoomRef.current;
+    const r: NonNullable<typeof rec.current> = {
+      mr,
+      chunks: [],
+      start: Date.now(),
+      thumb,
+      close: () => {
+        clean.close();
+        canvasVideo?.stop();
+      },
+      timer: undefined as unknown as ReturnType<typeof setInterval>,
+    };
     r.timer = setInterval(() => {
       const sec = (Date.now() - r.start) / 1000;
       setRecording(sec);
@@ -970,14 +1057,14 @@ function InstantCamera({
   };
 
   // Shutter: qisqa bosish — rasm; bosib turish — video, qo'yib yuborilganda yuboriladi
-  const press = useRef<{ timer?: ReturnType<typeof setTimeout>; long: boolean; up: boolean }>({ long: false, up: false });
+  const press = useRef<{ timer?: ReturnType<typeof setTimeout>; long: boolean; up: boolean; y: number; z: number }>({ long: false, up: false, y: 0, z: 1 });
   const onDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (live !== "on" || rec.current) return;
     e.preventDefault();
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
-    press.current = { long: false, up: false };
+    press.current = { long: false, up: false, y: e.clientY, z: zoomRef.current };
     press.current.timer = setTimeout(() => {
       press.current.long = true;
       void startVideo().then(() => {
@@ -1053,13 +1140,28 @@ function InstantCamera({
         className={cn("relative flex h-full max-h-[100dvh] w-full max-w-md touch-none select-none flex-col overflow-hidden", dy === 0 && "transition-transform duration-200")}
         style={dy ? { transform: `translateY(${dy}px) scale(${Math.max(0.85, 1 - dy / 1600)})`, borderRadius: 24 } : undefined}
         onPointerDown={(e) => {
-          if (rec.current || (e.target as HTMLElement).closest("button, [role='radiogroup'], a")) return;
-          swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false };
+          if ((e.target as HTMLElement).closest("button, [role='radiogroup'], a")) return;
+          fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
           try {
             e.currentTarget.setPointerCapture(e.pointerId);
           } catch {}
+          // Ikkinchi barmoq — yaqinlashtirish (pastga surish bekor)
+          if (fingers.current.size === 2 && live === "on") {
+            const [a, b] = [...fingers.current.values()];
+            pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: zoomRef.current };
+            endSwipe();
+            return;
+          }
+          if (rec.current || fingers.current.size > 1) return;
+          swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false };
         }}
         onPointerMove={(e) => {
+          if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (pinch.current && fingers.current.size >= 2) {
+            const [a, b] = [...fingers.current.values()];
+            setZoom((pinch.current.z * Math.hypot(a.x - b.x, a.y - b.y)) / pinch.current.d);
+            return;
+          }
           const sw = swipe.current;
           if (!sw || sw.id !== e.pointerId) return;
           const ddy = e.clientY - sw.y;
@@ -1067,15 +1169,41 @@ function InstantCamera({
           if (sw.moved) setDy(Math.max(0, ddy));
         }}
         onPointerUp={(e) => {
+          fingers.current.delete(e.pointerId);
+          if (pinch.current) {
+            if (fingers.current.size === 0) pinch.current = null;
+            return;
+          }
           const sw = swipe.current;
           const far = Boolean(sw?.moved) && e.clientY - (sw?.y ?? 0) > 110;
           endSwipe();
           if (far) onClose();
         }}
-        onPointerCancel={endSwipe}
+        onPointerCancel={(e) => {
+          fingers.current.delete(e.pointerId);
+          if (fingers.current.size === 0) pinch.current = null;
+          endSwipe();
+        }}
       >
         <div className={INSTANT_BOX}>
-          <video ref={video} muted playsInline autoPlay className={cn("absolute inset-0 h-full w-full object-cover", facing === "user" && "-scale-x-100", live !== "on" && "opacity-0")} />
+          <video
+            ref={video}
+            muted
+            playsInline
+            autoPlay
+            className={cn("absolute inset-0 h-full w-full object-cover", facing === "user" && "-scale-x-100", live !== "on" && "opacity-0")}
+            style={!hwOn && zoom > 1 ? { transform: `scale(${zoom})` } : undefined}
+          />
+          {live === "on" && (
+            <button
+              type="button"
+              onClick={() => setZoom(nextZoomStep(zoom, zoomMax))}
+              aria-label={`Yaqinlashtirish: ${zoom.toFixed(1)}× — bosing yoki ikki barmoq bilan o'zgartiring`}
+              className="absolute bottom-2.5 left-1/2 z-10 grid h-9 min-w-9 -translate-x-1/2 cursor-pointer place-items-center rounded-full bg-black/45 px-2 text-xs font-bold tabular-nums text-white backdrop-blur hover:bg-black/60"
+            >
+              {zoom < 1.05 ? "1×" : `${zoom.toFixed(1).replace(/\.0$/, "")}×`}
+            </button>
+          )}
           {live === "wait" && <Loader2 className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 animate-spin text-white/70" aria-label="Kamera ochilmoqda" />}
           {live === "fail" && (
             <div className="absolute inset-x-5 top-1/2 -translate-y-1/2 space-y-3 text-center text-white">
@@ -1134,6 +1262,11 @@ function InstantCamera({
             <button
               type="button"
               onPointerDown={onDown}
+              onPointerMove={(e) => {
+                // Video yozilayotganda barmoqni tepaga surish — yaqinlashtirish, pastga — uzoqlashtirish
+                if (!press.current.long || press.current.up) return;
+                setZoom(press.current.z + (press.current.y - e.clientY) / 70);
+              }}
               onPointerUp={onUp}
               onPointerCancel={onUp}
               onContextMenu={(e) => e.preventDefault()}
@@ -1509,7 +1642,14 @@ function StoryViewer({
   const item = base ? { ...base, ...local[base.id] } : null;
   const ready = Boolean(item && readyId === item.id);
   const broken = item ? failed[item.id] : undefined;
-  const paused = held || typing || picking || dy > 0 || sheet !== null || !ready;
+  /** Yaqinlashtirish (ikki barmoq): element bo'yicha — boshqasiga o'tilganda o'zi 1× bo'ladi */
+  const [zv, setZv] = useState<{ id: string; s: number; x: number; y: number } | null>(null);
+  const zs = zv && item && zv.id === item.id ? zv : { s: 1, x: 0, y: 0 };
+  const vFingers = useRef(new Map<number, { x: number; y: number }>());
+  const vPinch = useRef<{ d: number; s0: number; x0: number; y0: number; mx: number; my: number } | null>(null);
+  const vPan = useRef<{ px: number; py: number; x0: number; y0: number; moved: boolean } | null>(null);
+  const [pinching, setPinching] = useState(false);
+  const paused = held || typing || picking || dy > 0 || sheet !== null || !ready || pinching || zs.s > 1;
   const owner = Boolean(u?.mine) || isMentor;
   // Oldindan yuklash: shu odamning qolganlari va keyingi odamning birinchisi — o'tish darhol bo'ladi (brauzer keshidan)
   const ahead = [...(u?.items.slice(ii + 1, ii + 3) ?? []), ...(users[ui + 1]?.items.slice(0, 1) ?? [])];
@@ -1774,10 +1914,28 @@ function StoryViewer({
           onContextMenu={(e) => e.preventDefault()}
           onPointerDown={(e) => {
             setPicking(false);
-            swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false };
+            vFingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
             try {
               e.currentTarget.setPointerCapture(e.pointerId);
             } catch {}
+            // Ikkinchi barmoq — yaqinlashtirish (bosib turish va pastga surish bekor)
+            if (vFingers.current.size === 2 && item) {
+              const [a, b] = [...vFingers.current.values()];
+              vPinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0: zs.s, x0: zs.x, y0: zs.y, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+              vPan.current = null;
+              setPinching(true);
+              clearTimeout(press.current.timer);
+              setHeld(false);
+              endSwipe();
+              return;
+            }
+            if (vFingers.current.size > 1) return;
+            // Yaqinlashtirilgan: bir barmoq — suratni siljitish (o'tish va yopish yo'q)
+            if (zs.s > 1) {
+              vPan.current = { px: e.clientX, py: e.clientY, x0: zs.x, y0: zs.y, moved: false };
+              return;
+            }
+            swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false };
             clearTimeout(press.current.timer);
             press.current.long = false;
             press.current.timer = setTimeout(() => {
@@ -1786,6 +1944,29 @@ function StoryViewer({
             }, 220);
           }}
           onPointerMove={(e) => {
+            if (vFingers.current.has(e.pointerId)) vFingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            const r = e.currentTarget.getBoundingClientRect();
+            const clampPan = (sc: number, x: number, y: number) => {
+              const mx = ((sc - 1) * r.width) / 2;
+              const my = ((sc - 1) * r.height) / 2;
+              return { x: Math.max(-mx, Math.min(mx, x)), y: Math.max(-my, Math.min(my, y)) };
+            };
+            const pz = vPinch.current;
+            if (pz && vFingers.current.size >= 2 && item) {
+              const [a, b] = [...vFingers.current.values()];
+              const sc = Math.min(VIEW_ZOOM_MAX, Math.max(1, (pz.s0 * Math.hypot(a.x - b.x, a.y - b.y)) / pz.d));
+              const p = clampPan(sc, pz.x0 + (a.x + b.x) / 2 - pz.mx, pz.y0 + (a.y + b.y) / 2 - pz.my);
+              setZv({ id: item.id, s: sc, ...p });
+              return;
+            }
+            const pn = vPan.current;
+            if (pn && item) {
+              const ddx = e.clientX - pn.px;
+              const ddy = e.clientY - pn.py;
+              if (Math.abs(ddx) + Math.abs(ddy) > 6) pn.moved = true;
+              setZv({ id: item.id, s: zs.s, ...clampPan(zs.s, pn.x0 + ddx, pn.y0 + ddy) });
+              return;
+            }
             const sw = swipe.current;
             if (!sw || sw.id !== e.pointerId) return;
             const ddx = e.clientX - sw.x;
@@ -1798,6 +1979,23 @@ function StoryViewer({
             if (sw.moved) setDy(Math.max(0, ddy));
           }}
           onPointerUp={(e) => {
+            vFingers.current.delete(e.pointerId);
+            if (vPinch.current) {
+              // Barmoqlar qo'yib yuborilganda: deyarli 1× bo'lsa — asl holat
+              if (vFingers.current.size === 0) {
+                vPinch.current = null;
+                setPinching(false);
+                if (zs.s < 1.08) setZv(null);
+              }
+              return;
+            }
+            if (vPan.current) {
+              const tap = !vPan.current.moved;
+              vPan.current = null;
+              // Yaqinlashtirilganda bir bosish — asl holatga
+              if (tap) setZv(null);
+              return;
+            }
             clearTimeout(press.current.timer);
             setHeld(false);
             const sw = swipe.current;
@@ -1813,7 +2011,13 @@ function StoryViewer({
             if (e.clientX - r.left < r.width * 0.3) prev();
             else next();
           }}
-          onPointerCancel={() => {
+          onPointerCancel={(e) => {
+            vFingers.current.delete(e.pointerId);
+            if (vFingers.current.size === 0) {
+              vPinch.current = null;
+              vPan.current = null;
+              setPinching(false);
+            }
             clearTimeout(press.current.timer);
             setHeld(false);
             endSwipe();
@@ -1840,6 +2044,10 @@ function StoryViewer({
               </button>
             </div>
           ) : !src ? null : (
+            <div
+              className={cn("flex h-full w-full items-center justify-center", zs.s === 1 && "transition-transform duration-200")}
+              style={zs.s > 1 ? { transform: `translate(${zs.x}px, ${zs.y}px) scale(${zs.s})` } : undefined}
+            >
             <ShotGuard on={u.guard || (instant && !u.mine)} className={instant ? "relative h-full w-full" : "relative max-h-full max-w-full"}>
             {item.media === "video" ? (
             <video
@@ -1879,6 +2087,7 @@ function StoryViewer({
             />
             )}
             </ShotGuard>
+            </div>
           )}
           {burst && reactPanel && (
             <span key={burst.k} aria-hidden className="pointer-events-none absolute inset-0 z-20 grid place-items-center text-8xl drop-shadow-2xl animate-in zoom-in-50 fade-in duration-300">

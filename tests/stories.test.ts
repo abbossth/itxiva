@@ -248,8 +248,8 @@ describe("storis va instant", () => {
     const si = await (await json({ ...img, action: "sign" })).json();
     expect((await json({ ...img, action: "create", key: si.data.key })).status).toBe(200);
     expect(await Story.findOne({ key: si.data.key }).lean()).toMatchObject({ media: "image", duration: null });
-    for (let i = 0; i < 3; i++) expect((await post("story")).status).toBe(200);
-    expect((await post("story")).status).toBe(400); // kuniga 5 ta storis
+    for (let i = 0; i < 8; i++) expect((await post("story")).status).toBe(200);
+    expect((await post("story")).status).toBe(400); // kuniga 10 ta storis
     expect((await post("instant")).status).toBe(200); // instant — alohida (10 ta)
   });
   it("belgilash (@): belgilanganga xabar boradi va u yashirin auditoriyada ham ko'radi; oldindan ko'rinish saqlanadi; reaksiya egasiga boradi", async () => {
@@ -297,5 +297,33 @@ describe("storis va instant", () => {
     expect(watch.success && watch.data.users[0].items.map((i) => [i.kind, i.watch])).toEqual([["story", false], ["instant", true], ["story", true]]);
     await markStorySeenAction(String(secret!._id));
     expect((await Story.findById(secret!._id).lean())!.views).toEqual([]);
+  });
+});
+
+describe("kunlik limit", () => {
+  it("storis ham, instant ham — kuniga 10 tadan (alohida); kechagilar sanalmaydi (Toshkent yarim tunidan noldan)", async () => {
+    const ali = await User.create({ login: "ali", fullName: "Ali", role: "student", passwordHash: "x", premiumUntil: new Date(Date.now() + 86_400_000) });
+    actAs(sessionFor(ali));
+    const { dateFromKey, toDateKey } = await import("@/lib/schedule");
+    const dayStart = dateFromKey(toDateKey());
+    const mk = (kind: "story" | "instant", at: Date, i: number) => ({
+      userId: ali._id,
+      kind,
+      key: `stories/${ali._id}/${kind}-${i}-${at.getTime()}.png`,
+      mime: "image/png",
+      media: "image",
+      expiresAt: new Date(Date.now() + 86_400_000),
+      createdAt: at,
+      updatedAt: at,
+    });
+    // Kecha (bugun yarim tundan 1 soniya oldin) — 10 ta storis: bugungi sanoqqa kirmaydi
+    await Story.collection.insertMany(Array.from({ length: 10 }, (_, i) => mk("story", new Date(dayStart.getTime() - 1000), i)) as never[]);
+    expect((await post("story")).status).toBe(200);
+    // Bugun yana 9 ta (jami 10) — keyingisi rad etiladi; instant esa alohida sanaladi
+    await Story.collection.insertMany(Array.from({ length: 9 }, (_, i) => mk("story", new Date(dayStart.getTime() + 1000), i)) as never[]);
+    const over = await post("story");
+    expect(over.status).toBe(400);
+    expect((await over.json()).error).toMatch(/10 ta storis/);
+    expect((await post("instant")).status).toBe(200);
   });
 });

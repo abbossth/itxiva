@@ -29,6 +29,42 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "stories-zoom-limit-2026-12-19",
+    date: "2026-12-19",
+    audience: "student",
+    badge: "Instant",
+    title: "Instantda zoom va yangi kunlik limit",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🔍",
+        title: "Yaqinlashtiring",
+        text: "Instant kamerasida ikki barmoq bilan yaqinlashtiring yoki kvadrat ostidagi «1×» tugmasini bosing (1× → 2× → 3×). Video yozayotganda barmoqni tepaga sursangiz — yaqinlashadi. Instant va storislarni ko'rganda ham ikki barmoq bilan kattalashtiring: suring — siljiydi, bir bosing — asl holatga qaytadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🔟",
+        title: "Kuniga 10 tadan",
+        text: "Endi kuniga 10 ta storis va 10 ta instant qo'yish mumkin. Sanoq har kuni yarim tunda (Toshkent vaqti) noldan boshlanadi.",
+      },
+    ],
+  },
+  {
+    id: "mentor-stories-limit-2026-12-19",
+    date: "2026-12-19",
+    audience: "mentor",
+    badge: "Storis",
+    title: "Storis va instant: kuniga 10 tadan",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🔟",
+        title: "Kunlik limit",
+        text: "Storis ham, instant ham — kuniga 10 tadan (alohida sanaladi); sanoq har kuni Toshkent vaqti bilan yarim tunda noldan boshlanadi (avval — oxirgi 24 soat, storis 5 ta edi). Instant kamerasi va ko'rishda zoom qo'shildi.",
+      },
+    ],
+  },
+  {
     id: "practice-board-2026-12-19",
     date: "2026-12-19",
     audience: "student",
