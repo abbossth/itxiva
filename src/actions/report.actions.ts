@@ -416,7 +416,8 @@ export interface StudentReport {
   };
   quizzes: { title: string; totalScore: number; maxScore: number; status: string; submittedAt: string | null }[];
   homework: { lessonId: string; title: string; status: HomeworkStatus; score: number | null; isLate: boolean; submittedAt: string | null }[];
-  exams: { title: string; attemptNumber: number; isMain: boolean; totalScore: number; maxScore: number; status: string; isPassed: boolean; submittedAt: string | null }[];
+  /** `hidden` — natija o'quvchilarga hali e'lon qilinmagan (o'quvchining o'z hisobotida ball va o'tdi/o'tmadi berilmaydi) */
+  exams: { title: string; attemptNumber: number; isMain: boolean; totalScore: number; maxScore: number; status: string; isPassed: boolean; submittedAt: string | null; hidden: boolean }[];
   ledger: {
     id: string;
     amount: number;
@@ -448,10 +449,11 @@ export async function getMyReport(): Promise<StudentReport | null> {
   const session = await requireStudent();
   const report = await loadStudentReport(session.userId);
   if (!report) return null;
-  // Mentorning davomatga yozgan izohlari o'quvchiga ko'rsatilmaydi
+  // Mentorning davomatga yozgan izohlari o'quvchiga ko'rsatilmaydi; e'lon qilinmagan imtihon natijalari — ham
   return {
     ...report,
     attendance: { ...report.attendance, records: report.attendance.records.map((r) => ({ ...r, notes: "" })) },
+    exams: report.exams.map((e) => (e.hidden ? { ...e, totalScore: 0, maxScore: 0, isPassed: false, status: "submitted" } : e)),
   };
 }
 
@@ -488,11 +490,12 @@ async function loadStudentReport(studentId: string): Promise<StudentReport | nul
     Lesson.find({ _id: { $in: [...quizSubs.map((q) => q.lessonId), ...homeworkSubs.map((h) => h.lessonId)] } })
       .select("title")
       .lean(),
-    Exam.find({ _id: { $in: examSubs.map((e) => e.examId) } }).select("title").lean(),
+    Exam.find({ _id: { $in: examSubs.map((e) => e.examId) } }).select("title isResultsPublished").lean(),
   ]);
   const sessionDate = new Map(sessionDocs.map((s) => [s._id.toString(), s.date]));
   const lessonTitle = new Map(lessonDocs.map((l) => [l._id.toString(), l.title]));
   const examTitle = new Map(examDocs.map((e) => [e._id.toString(), e.title]));
+  const examPublished = new Set(examDocs.filter((e) => e.isResultsPublished).map((e) => e._id.toString()));
   const mainExamIds = new Set(latestAttempts(examSubs).map((e) => e._id.toString()));
 
   const counts: Record<AttendanceStatus, number> = { present: 0, late: 0, excused: 0, absent: 0 };
@@ -545,6 +548,7 @@ async function loadStudentReport(studentId: string): Promise<StudentReport | nul
       status: e.status,
       isPassed: e.isPassed,
       submittedAt: iso(e.submittedAt),
+      hidden: !examPublished.has(e.examId.toString()),
     })),
     ledger: ledger.map((l) => {
       const last = l.edits?.at(-1);

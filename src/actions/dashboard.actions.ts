@@ -1,5 +1,6 @@
 "use server";
 
+import { openExamProgress, type OpenExamProgress } from "@/lib/exams/pending";
 import { groupShortName } from "@/lib/group-name";
 import mongoose from "mongoose";
 import { connectToDatabase } from "@/lib/db/connect";
@@ -302,6 +303,8 @@ export interface MentorDashboard {
   week: { attendancePct: number | null; prevAttendancePct: number | null; homeworkSubmitted: number; lessonsHeld: number };
   /** Oxirgi 2 darsga kelmaganlar */
   attention: { studentId: string; name: string; group: string; missed: number }[];
+  /** Hozir ochiq imtihonlar: nechta o'quvchi topshirdi */
+  openExams: OpenExamProgress[];
 }
 
 export interface MentorDayLesson {
@@ -530,6 +533,7 @@ async function mentorDayData(
       homeworkSubmitted: hwWeek,
       lessonsHeld: await AttendanceSession.countDocuments({ groupId: { $in: groupIds }, date: { $gte: weekAgo } }),
     },
+    openExams: await openExamProgress().catch(() => []),
     attention: absentRows
       .filter((r) => nameOf.has(r._id.toString()))
       .map((r) => ({ studentId: r._id.toString(), name: nameOf.get(r._id.toString())!, group: shortOf.get(String(r.groupId)) ?? "", missed: r.missed })),

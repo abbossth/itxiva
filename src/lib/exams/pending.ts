@@ -66,6 +66,45 @@ export async function pendingExamsByStudent(now = new Date()): Promise<Map<strin
   return out;
 }
 
+export interface OpenExamProgress {
+  id: string;
+  title: string;
+  endTime: string;
+  /** Topshirganlar / imtihon guruhlaridagi faol o'quvchilar */
+  done: number;
+  total: number;
+}
+
+/** Ustoz bosh sahifasi: hozir ochiq imtihonlar — nechta o'quvchi topshirdi (tugash vaqti bo'yicha) */
+export async function openExamProgress(now = new Date()): Promise<OpenExamProgress[]> {
+  await connectToDatabase();
+  const exams = await openExams(now);
+  if (exams.length === 0) return [];
+  const groupIds = [...new Set(exams.flatMap((e) => e.groupIds.map(String)))];
+  const students = await User.find({ role: "student", groupId: { $in: groupIds }, isActive: { $ne: false } }).select("groupId").lean();
+  const groupOf = new Map(students.map((s) => [String(s._id), String(s.groupId)]));
+  const subs = await ExamSubmission.find({ examId: { $in: exams.map((e) => e._id) }, status: { $ne: "in_progress" } })
+    .select("examId studentId")
+    .lean();
+  const done = new Map<string, Set<string>>();
+  for (const s of subs) {
+    const k = String(s.examId);
+    done.set(k, (done.get(k) ?? new Set()).add(String(s.studentId)));
+  }
+  return exams.map((e) => {
+    const groups = new Set(e.groupIds.map(String));
+    const total = students.filter((s) => groups.has(String(s.groupId))).length;
+    const by = done.get(String(e._id)) ?? new Set();
+    return {
+      id: String(e._id),
+      title: e.title,
+      endTime: new Date(e.endTime).toISOString(),
+      done: [...by].filter((sid) => groups.has(groupOf.get(sid) ?? "")).length,
+      total,
+    };
+  });
+}
+
 /** Eslatma vaqtlari (Toshkent): 08:00, 13:00, 19:00 — har biri 30 daqiqa ichida bir marta */
 export const EXAM_REMINDER_HOURS = [8, 13, 19] as const;
 const WINDOW_MIN = 30;

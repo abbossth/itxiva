@@ -132,6 +132,32 @@ describe("topshirilmagan imtihonlar: nishon va eslatma", () => {
     void open2;
   });
 
+  it("o'quvchining o'z hisoboti: e'lon qilinmagan imtihon balli va o'tdi/o'tmadi yashiriladi (ustozga — ko'rinadi)", async () => {
+    const { g, ali, now, open1 } = await setup();
+    await ExamSubmission.create({ examId: open1._id, studentId: ali._id, attemptNumber: 1, groupId: g._id, status: "graded", startedAt: now, submittedAt: now, answers: [], totalScore: 80, maxScore: 100, isPassed: true });
+    const { getMyReport, getStudentReport } = await import("@/actions/report.actions");
+    actAs(sessionFor(ali));
+    const mine = (await getMyReport())!.exams[0];
+    expect(mine).toMatchObject({ hidden: true, totalScore: 0, maxScore: 0, isPassed: false, status: "submitted" });
+    const { mentor } = { mentor: await User.findOne({ role: "mentor" }) };
+    actAs(sessionFor(mentor!));
+    expect((await getStudentReport(String(ali._id)))!.exams[0]).toMatchObject({ hidden: true, totalScore: 80, isPassed: true });
+    await Exam.updateOne({ _id: open1._id }, { $set: { isResultsPublished: true } });
+    actAs(sessionFor(ali));
+    expect((await getMyReport())!.exams[0]).toMatchObject({ hidden: false, totalScore: 80, isPassed: true });
+  });
+
+  it("ustoz bosh sahifasi: ochiq imtihonlar — nechta o'quvchi topshirdi", async () => {
+    const { g, ali, now, open1 } = await setup();
+    await ExamSubmission.create({ examId: open1._id, studentId: ali._id, attemptNumber: 1, groupId: g._id, status: "submitted", startedAt: now, answers: [], totalScore: 0, maxScore: 100 });
+    const { openExamProgress } = await import("@/lib/exams/pending");
+    const rows = await openExamProgress(now);
+    expect(rows.map((r) => [r.title, r.done, r.total]).sort()).toEqual([
+      ["A", 1, 2],
+      ["B", 0, 2],
+    ]);
+  });
+
   it("eslatma: 08:00 oralig'ida chatga bir marta; boshqa vaqtda yuborilmaydi; hammasini topshirgan — olmaydi", async () => {
     const { g, ali, vali, now, open1, open2 } = await setup();
     await ExamSubmission.create({ examId: open1._id, studentId: vali._id, attemptNumber: 1, groupId: g._id, status: "graded", startedAt: now, answers: [] });

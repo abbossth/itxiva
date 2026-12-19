@@ -29,6 +29,38 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "profile-exam-results-hidden-2026-12-19",
+    date: "2026-12-19",
+    audience: "student",
+    badge: "Profil",
+    title: "Profilda imtihon natijasi — e'lon qilingandan keyin",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🔒",
+        title: "Hamma uchun adolatli",
+        text: "Profilingizdagi «Baholar» va «Natijalarim» bo'limlarida imtihon balli endi ustoz natijalarni e'lon qilgandan keyin chiqadi — unga qadar «Natija e'lon qilinmagan» deb turadi. «Testlar» plitkasining nomi «Dars testlari» bo'ldi: u darslardagi testlar o'rtachasini ko'rsatadi, «Testlar» bo'limidagi tayyorlik esa «Imtihonga tayyorgarlik» blokida.",
+      },
+    ],
+    cta: { label: "Profilni ochish", href: "/profile" },
+  },
+  {
+    id: "mentor-open-exams-card-2026-12-19",
+    date: "2026-12-19",
+    audience: "mentor",
+    badge: "Bosh sahifa",
+    title: "Ochiq imtihonlar — bosh sahifada",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📊",
+        title: "Kim topshirdi, kim yo'q",
+        text: "Imtihon ochiq bo'lsa, bosh sahifada har biri bo'yicha nechta o'quvchi topshirgani, nechtasi qolgani va tugash vaqti ko'rinadi — bosilsa imtihon sahifasi ochiladi. O'quvchini «Sababli» deb belgilashda endi 3 soniya sanash yo'q: «Ha, tasdiqlayman» darhol ishlaydi. O'quvchi profilida «Testlar» plitkasi «Dars testlari» deb nomlandi.",
+      },
+    ],
+    cta: { label: "Bosh sahifa", href: "/" },
+  },
+  {
     id: "exam-prep-profile-2026-12-19",
     date: "2026-12-19",
     audience: "student",

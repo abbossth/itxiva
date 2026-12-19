@@ -134,6 +134,40 @@ export function MentorDashboardView({ data, promos }: { data: MentorDashboard; p
         <Kpi label="O'quvchilar" value={data.totals.students} hint={`${data.totals.groups} ta guruh`} href="/mentor/groups" />
       </div>
 
+      {data.openExams.length > 0 && (
+        <DashCard title="Ochiq imtihonlar" icon={GraduationCap} href="/mentor/exams" hrefLabel="Imtihonlar">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {data.openExams.map((e) => {
+              const pct = e.total > 0 ? Math.round((e.done / e.total) * 100) : 0;
+              return (
+                <li key={e.id}>
+                  <Link
+                    href={`/mentor/exams/${e.id}`}
+                    className="block rounded-xl border border-slate-200/80 px-3 py-2.5 hover:border-teal-500/50 dark:border-slate-800"
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="min-w-0 truncate text-sm font-semibold text-slate-900 dark:text-slate-100" title={e.title}>
+                        {e.title}
+                      </span>
+                      <span className="shrink-0 font-mono text-xs font-bold tabular-nums text-slate-700 dark:text-slate-300">
+                        {e.done}/{e.total}
+                      </span>
+                    </span>
+                    <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <span className={cn("block h-full rounded-full", pct >= 100 ? "bg-emerald-500" : "bg-teal-500")} style={{ width: `${pct}%` }} />
+                    </span>
+                    <span className="mt-1 block text-[11px] text-slate-500 dark:text-slate-400">
+                      {e.total - e.done > 0 ? `${e.total - e.done} ta o'quvchi topshirmagan · ` : "Hamma topshirdi · "}
+                      {new Intl.DateTimeFormat("uz-UZ", { timeZone: "Asia/Tashkent", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(e.endTime))} gacha
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </DashCard>
+      )}
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <DashCard title="E'tibor kerak" icon={AlertTriangle} href="/mentor/reports" hrefLabel="Hisobotlar">
           {data.attention.length === 0 ? (

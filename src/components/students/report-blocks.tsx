@@ -67,7 +67,7 @@ export function buildActivity(report: StudentReport, extra: StudentActivityItem[
     if (!e.submittedAt) continue;
     items.push({
       at: e.submittedAt,
-      label: `Imtihon topshirildi: ${e.totalScore} / ${e.maxScore}`,
+      label: e.hidden && e.maxScore === 0 ? "Imtihon topshirildi" : `Imtihon topshirildi: ${e.totalScore} / ${e.maxScore}`,
       detail: e.title,
       tone: e.status === "graded" ? (e.isPassed ? "success" : "danger") : "teal",
     });
@@ -538,12 +538,20 @@ export function GradesPanel({ report, homeworkHref }: { report: StudentReport; h
                     )}
                   </span>
                   <span className="shrink-0 flex items-center gap-2">
-                    {e.status === "graded" ? (
-                      <Badge variant={e.isPassed ? "success" : "danger"}>{e.isPassed ? "O'tdi" : "O'tmadi"}</Badge>
+                    {e.hidden && e.maxScore === 0 ? (
+                      // O'quvchining o'zi: natija hali e'lon qilinmagan
+                      <Badge variant="warning">Natija e&apos;lon qilinmagan</Badge>
                     ) : (
-                      <Badge variant="warning">Tekshirilmoqda</Badge>
+                      <>
+                        {e.status === "graded" ? (
+                          <Badge variant={e.isPassed ? "success" : "danger"}>{e.isPassed ? "O'tdi" : "O'tmadi"}</Badge>
+                        ) : (
+                          <Badge variant="warning">Tekshirilmoqda</Badge>
+                        )}
+                        {e.hidden && <Badge variant="secondary">e&apos;lon qilinmagan</Badge>}
+                        <ScorePill percent={e.status === "graded" ? percentOf(e.totalScore, e.maxScore) : null} text={`${e.totalScore} / ${e.maxScore}`} />
+                      </>
                     )}
-                    <ScorePill percent={e.status === "graded" ? percentOf(e.totalScore, e.maxScore) : null} text={`${e.totalScore} / ${e.maxScore}`} />
                   </span>
                 </li>
               ))}

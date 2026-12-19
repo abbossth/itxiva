@@ -288,7 +288,7 @@ export function MyProfileView({
                   tone={scoreTone(homeworkAvg)}
                   hint={`${report.homework.length} ta · o'rtacha ball`}
                 />
-                <StatTile icon={GraduationCap} label="Testlar" value={formatPercent(quizAvg)} tone={scoreTone(quizAvg)} hint={`${report.quizzes.length} ta test`} />
+                <StatTile icon={GraduationCap} label="Dars testlari" value={formatPercent(quizAvg)} tone={scoreTone(quizAvg)} hint={`${report.quizzes.length} ta test`} />
                 <StatTile icon={Shield} label="Imtihonlar" value={formatPercent(examAvg)} tone={scoreTone(examAvg)} hint={`${report.exams.length} ta urinish`} />
               </div>
               {g && (

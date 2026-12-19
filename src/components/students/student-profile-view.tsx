@@ -189,7 +189,7 @@ export function StudentProfileView({ profile }: { profile: StudentProfileData })
         />
         <StatTile
           icon={GraduationCap}
-          label="Testlar"
+          label="Dars testlari"
           value={formatPercent(quizAvg)}
           tone={scoreTone(quizAvg)}
           hint={`${report.quizzes.length} ta test${examAvg === null ? "" : ` · imtihon ${examAvg}%`}`}

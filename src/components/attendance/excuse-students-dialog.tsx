@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowLeft, Check, ShieldCheck } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -19,8 +19,6 @@ export interface ExcuseCandidate {
 const REASONS = ["Kasal", "Oilaviy sabab", "Musobaqa yoki tadbir", "Shifokor qabulida"] as const;
 const OTHER = "Boshqa";
 const REASON_MIN = 3;
-/** Tasdiqlash bosqichida tugma shuncha soniyadan keyin faollashadi (shoshilib bosilmasin) */
-const CONFIRM_DELAY_S = 3;
 
 /**
  * Kelmaganlarni "sababli" qilish — ataylab qiyinroq: o'quvchi o'zi tanlanadi (hech kim oldindan belgilanmagan,
@@ -49,7 +47,7 @@ export function ExcuseStudentsDialog({
   const [otherText, setOtherText] = useState("");
   const [saving, setSaving] = useState(false);
   // Ikkinchi bosqich: qolgan soniyalar (null — hali birinchi bosqichda)
-  const [confirmIn, setConfirmIn] = useState<number | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const single = initialSelected.length === 1 ? students.find((s) => s.id === initialSelected[0]) : undefined;
   const list = single ? [single] : students;
 
@@ -77,11 +75,11 @@ export function ExcuseStudentsDialog({
         onClose();
       } else {
         toast.error(res.message || "Belgilab bo'lmadi");
-        setConfirmIn(null);
+        setConfirming(false);
       }
     } catch {
       toast.error("Belgilab bo'lmadi");
-      setConfirmIn(null);
+      setConfirming(false);
     } finally {
       setSaving(false);
     }
@@ -89,12 +87,6 @@ export function ExcuseStudentsDialog({
 
   const hint = selected.size === 0 ? "Avval o'quvchini tanlang" : !reasonOk ? "Sababini tanlang yoki yozing" : null;
 
-  // Tasdiqlash tugmasi sanog'i
-  useEffect(() => {
-    if (confirmIn === null || confirmIn <= 0) return;
-    const t = setTimeout(() => setConfirmIn((n) => (n === null ? null : n - 1)), 1000);
-    return () => clearTimeout(t);
-  }, [confirmIn]);
 
   const names = students.filter((s) => selected.has(s.id)).map((s) => s.fullName);
 
@@ -187,7 +179,7 @@ export function ExcuseStudentsDialog({
           )}
         </div>
 
-        {confirmIn === null ? (
+        {!confirming ? (
           <>
             <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:items-center sm:justify-end">
               <Button variant="secondary" onClick={onClose} disabled={saving}>
@@ -196,7 +188,7 @@ export function ExcuseStudentsDialog({
               <Button
                 onClick={() => {
                   haptic([30]);
-                  setConfirmIn(CONFIRM_DELAY_S);
+                  setConfirming(true);
                 }}
                 disabled={!ready}
                 className="gap-2 bg-blue-600 hover:bg-blue-700"
@@ -219,12 +211,12 @@ export function ExcuseStudentsDialog({
               &laquo;{reason}&raquo; sababi bilan &quot;Sababli&quot; deb belgilanadi — jarima olinmaydi.
             </p>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button variant="secondary" onClick={() => setConfirmIn(null)} disabled={saving} className="gap-1.5">
+              <Button variant="secondary" onClick={() => setConfirming(false)} disabled={saving} className="gap-1.5">
                 <ArrowLeft className="h-4 w-4" /> Orqaga
               </Button>
-              <Button onClick={submit} isLoading={saving} disabled={confirmIn > 0 || saving} className="min-w-[180px] gap-2 bg-blue-600 hover:bg-blue-700">
+              <Button onClick={submit} isLoading={saving} disabled={saving} className="min-w-[180px] gap-2 bg-blue-600 hover:bg-blue-700">
                 <Check className="h-4 w-4" />
-                {confirmIn > 0 ? `Tasdiqlash (${confirmIn})` : "Ha, tasdiqlayman"}
+                Ha, tasdiqlayman
               </Button>
             </div>
           </div>
