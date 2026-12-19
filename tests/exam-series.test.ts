@@ -158,6 +158,20 @@ describe("topshirilmagan imtihonlar: nishon va eslatma", () => {
     ]);
   });
 
+  it("natijalar e'lon qilinganda: har topshirganga «ITXiva» chatidan o'z natijasi — bir marta (o'chirib-yoqsa qayta emas)", async () => {
+    const { g, ali, vali, now, open1 } = await setup();
+    await ExamSubmission.create({ examId: open1._id, studentId: ali._id, attemptNumber: 1, groupId: g._id, status: "graded", startedAt: now, answers: [], totalScore: 80, maxScore: 100, isPassed: true });
+    await ExamSubmission.create({ examId: open1._id, studentId: vali._id, attemptNumber: 1, groupId: g._id, status: "graded", startedAt: now, answers: [], totalScore: 30, maxScore: 100, isPassed: false });
+    const { notifyExamResults } = await import("@/lib/exams/results-notify");
+    expect(await notifyExamResults(String(open1._id))).toBe(0); // hali e'lon qilinmagan
+    await Exam.updateOne({ _id: open1._id }, { $set: { isResultsPublished: true } });
+    expect(await notifyExamResults(String(open1._id))).toBe(2);
+    const texts = (await ChatMessage.find({ senderName: "ITXiva" }).lean()).map((m) => m.text);
+    expect(texts.some((t) => /80 \/ 100 \(80%\) — o'tdingiz/.test(t))).toBe(true);
+    expect(texts.some((t) => /30 \/ 100 \(30%\) — bu safar/.test(t))).toBe(true);
+    expect(await notifyExamResults(String(open1._id))).toBe(0); // qayta yuborilmaydi
+  });
+
   it("eslatma: 08:00 oralig'ida chatga bir marta; boshqa vaqtda yuborilmaydi; hammasini topshirgan — olmaydi", async () => {
     const { g, ali, vali, now, open1, open2 } = await setup();
     await ExamSubmission.create({ examId: open1._id, studentId: vali._id, attemptNumber: 1, groupId: g._id, status: "graded", startedAt: now, answers: [] });

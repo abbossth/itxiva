@@ -170,13 +170,22 @@ function Linkified({ text }: { text: string }) {
         const raw = trail ? part.slice(0, -trail.length) : part;
         const href = raw.startsWith("www.") ? `https://${raw}` : raw;
         let ok = false;
+        let internal: string | null = null;
         try {
-          ok = ["http:", "https:"].includes(new URL(href).protocol);
+          const u = new URL(href);
+          ok = ["http:", "https:"].includes(u.protocol);
+          // Saytning o'z havolasi (masalan, ITXiva xabaridagi natija sahifasi) — shu oynada, ilova ichida ochiladi
+          if (ok && typeof window !== "undefined" && (u.host === window.location.host || /(^|\.)itxiva\.uz$/.test(u.host))) internal = `${u.pathname}${u.search}${u.hash}`;
         } catch {}
         if (!ok) return part;
         return (
           <span key={i}>
-            <a href={href} target="_blank" rel="noopener noreferrer nofollow ugc" className="break-all font-medium underline underline-offset-2" onClick={(e) => e.stopPropagation()}>
+            <a
+              href={internal ?? href}
+              {...(internal ? {} : { target: "_blank", rel: "noopener noreferrer nofollow ugc" })}
+              className="break-all font-medium underline underline-offset-2"
+              onClick={(e) => e.stopPropagation()}
+            >
               {raw}
             </a>
             {trail}

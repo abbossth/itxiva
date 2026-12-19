@@ -35,6 +35,8 @@ export interface IExamData {
   isResultsPublished: boolean;
   /** Mentorga "imtihon yakunlandi" xabari yuborilgan vaqt (ikki marta yuborilmasligi uchun) */
   finishedNotifiedAt?: Date | string | null;
+  /** Natijalar e'lon qilinganda o'quvchilarga «ITXiva» xabari yuborilgan vaqt (qayta yuborilmasin) */
+  resultsNotifiedAt?: Date | string | null;
   questions: IExamQuestion[];
   /** Ro'yxat uchun: savollar yuborilmaganda ularning soni */
   questionCount?: number;
@@ -141,6 +143,7 @@ const ExamSchema = new Schema<IExam>(
       default: 60,
     },
     finishedNotifiedAt: { type: Date, default: null },
+    resultsNotifiedAt: { type: Date, default: null },
     isPublished: {
       type: Boolean,
       default: false,

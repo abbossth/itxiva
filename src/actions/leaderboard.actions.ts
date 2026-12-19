@@ -72,7 +72,7 @@ function boardBase(key: string, load: () => Promise<BoardBase>): Promise<BoardBa
 async function loadBoardBase(groupFilter: Record<string, unknown>, field: "xp" | "spendableBalance" | "totalCoins", xpMode: boolean, balanceMode: boolean): Promise<BoardBase> {
   const matchingGroups = await Group.find(groupFilter).lean();
   const groupMap = new Map(matchingGroups.map((g) => [g._id.toString(), { name: groupShortName(g), grade: g.grade }]));
-  const userQuery: Record<string, unknown> = { role: "student", isHiddenFromLeaderboard: false, groupId: { $in: matchingGroups.map((g) => g._id) } };
+  const userQuery: Record<string, unknown> = { role: "student", isHiddenFromLeaderboard: { $ne: true }, groupId: { $in: matchingGroups.map((g) => g._id) } };
   const students = (
     (await User.find(userQuery)
       .select("fullName groupId totalCoins xp spendableBalance")

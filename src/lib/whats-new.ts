@@ -29,6 +29,36 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "exam-results-itxiva-2026-12-19",
+    date: "2026-12-19",
+    audience: "student",
+    badge: "Imtihon",
+    title: "Imtihon natijasi — ITXiva chatida",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📬",
+        title: "Natija o'zi keladi",
+        text: "Ustoz imtihon natijalarini e'lon qilganda «ITXiva» chatiga sizning natijangiz keladi: ball, foiz, o'tdingizmi — va batafsil sahifaga havola (bosilsa ilova ichida ochiladi).",
+      },
+    ],
+  },
+  {
+    id: "mentor-exam-results-itxiva-2026-12-19",
+    date: "2026-12-19",
+    audience: "mentor",
+    badge: "Imtihon",
+    title: "Natija e'lon qilinsa — o'quvchilarga xabar",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📬",
+        title: "Hamma o'z natijasini biladi",
+        text: "«Natijalarni ko'rsatish»ni yoqqaningizda topshirgan har bir o'quvchiga «ITXiva» chatidan o'z natijasi boradi (o'tmaganlarga ham) — har imtihon uchun bir marta. Umumiy reytingda maydoni yo'q eski akkauntlar ham endi ko'rinadi (bosh sahifadagi o'rin bilan bir xil).",
+      },
+    ],
+  },
+  {
     id: "practice-to-full-2026-12-19",
     date: "2026-12-19",
     audience: "student",

@@ -1,5 +1,6 @@
 "use server";
 
+import { notifyExamResults } from "@/lib/exams/results-notify";
 import { seededShuffle } from "@/lib/quiz-quality";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db/connect";
@@ -1202,8 +1203,11 @@ export async function togglePublishResultsAction(examId: string): Promise<Action
 
     exam.isResultsPublished = !exam.isResultsPublished;
     await exam.save();
-    // Natijalar ochilganda — o'tganlarga mukofot
-    if (exam.isResultsPublished) await settleExamRewardsSafe(exam._id);
+    // Natijalar ochilganda — o'tganlarga mukofot va har bir topshirganga «ITXiva» chatidan natijasi (bir marta)
+    if (exam.isResultsPublished) {
+      await settleExamRewardsSafe(exam._id);
+      after(() => notifyExamResults(examId).catch((error) => console.error("Exam results notify error:", error)));
+    }
 
     revalidatePath("/mentor/exams");
     revalidatePath(`/mentor/exams/${examId}`);
