@@ -29,6 +29,7 @@ import { CelebrationSetting } from "@/components/profile/celebration-setting";
 import { OwnPhoto } from "@/components/profile/own-photo";
 import { StudentPersonalForm } from "@/components/students/student-personal-form";
 import { StatTile } from "@/components/reports/report-parts";
+import { ExamPrepCard } from "@/components/profile/exam-prep-card";
 import { LevelBadge, XpBar } from "@/components/gamification/level-badge";
 import { LevelRevealTrigger } from "@/components/gamification/level-reveal";
 import { levelFrame } from "@/components/quests/achievements-view";
@@ -184,6 +185,9 @@ export function MyProfileView({
               />
             </div>
           </div>
+
+          {/* Imtihonga tayyorgarlik: «Testlar» va «Imtihonlar» bo'limlaridan */}
+          {data.examPrep && <ExamPrepCard data={data.examPrep} />}
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Guruhim */}

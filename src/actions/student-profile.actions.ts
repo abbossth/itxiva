@@ -1,5 +1,6 @@
 "use server";
 
+import { examPrepSummary, type ExamPrepSummary } from "@/lib/exam-prep-summary";
 import mongoose from "mongoose";
 import { revalidatePath } from "next/cache";
 import { connectToDatabase } from "@/lib/db/connect";
@@ -52,6 +53,8 @@ export interface StudentProfileData {
   createdAt: string | null;
   mustChangePassword: boolean;
   telegramLinked: boolean;
+  /** Imtihonga tayyorgarlik («Testlar» + «Imtihonlar»), ustoz uchun — natijalar e'lon qilinmagan bo'lsa ham */
+  examPrep: ExamPrepSummary | null;
 }
 
 /** Forma qiymatlaridan bazaga yoziladigan maydonlar (hujjat raqamlari shifrlanadi) */
@@ -115,6 +118,7 @@ export async function getStudentProfile(studentId: string): Promise<StudentProfi
     createdAt: user?.createdAt ? new Date(user.createdAt).toISOString() : null,
     mustChangePassword: Boolean(user?.mustChangePassword),
     telegramLinked: Boolean(user?.telegram?.chatId),
+    examPrep: await examPrepSummary(studentId, user?.groupId ? String(user.groupId) : null, { revealScores: true }).catch(() => null),
   };
 }
 
@@ -316,6 +320,8 @@ export interface MyProfileData {
   quests: { title: string; status: "pending" | "approved" | "rejected"; coins: number; at: string }[];
   /** Profilni 100% to'ldirish mukofoti: miqdori va olinganmi */
   profileReward: { amount: number; received: boolean };
+  /** Imtihonga tayyorgarlik: «Testlar»dagi tayyorlik va «Imtihonlar» bo'limidagi joriy chorak imtihonlari */
+  examPrep: ExamPrepSummary | null;
 }
 
 /** O'quvchining o'z profili: o'zi, guruhi, natijalari va tarixlari */
@@ -366,6 +372,10 @@ export async function getMyProfile(): Promise<MyProfileData | null> {
   if (me && !top.includes(me)) top.push(me);
 
   const next = group ? getNextLesson(group.schedule) : null;
+  const examPrep = await examPrepSummary(session.userId, groupId ? String(groupId) : null).catch((error) => {
+    console.error("Exam prep summary error:", error);
+    return null;
+  });
   const levels = buildLevels(settings.gamification.levelThresholds);
   const p = levelProgress(user?.xp ?? 0, levels);
 
@@ -411,5 +421,6 @@ export async function getMyProfile(): Promise<MyProfileData | null> {
       at: new Date(q.reviewedAt ?? q.submittedAt ?? q.createdAt ?? Date.now()).toISOString(),
     })),
     profileReward: { amount: PROFILE_COMPLETE_REWARD, received: Boolean(rewardReceived) },
+    examPrep,
   };
 }

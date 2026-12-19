@@ -110,6 +110,28 @@ describe("topshirilmagan imtihonlar: nishon va eslatma", () => {
     expect(examReminderText(map.get(String(ali._id))!)).toMatch(/1 ta imtihon[\s\S]*B —/);
   });
 
+  it("profil: imtihonga tayyorgarlik — topshirilgani, ochig'i, natija faqat e'lon qilinganda (ustozga — doim); tayyorlik «Testlar»dan", async () => {
+    const { g, ali, now, open1, open2 } = await setup();
+    await ExamSubmission.create({ examId: open1._id, studentId: ali._id, attemptNumber: 1, groupId: g._id, status: "graded", startedAt: now, answers: [], totalScore: 80, maxScore: 100 });
+    const { examPrepSummary } = await import("@/lib/exam-prep-summary");
+    const mine = (await examPrepSummary(String(ali._id), String(g._id), { now }))!;
+    expect(mine.quarter).toBe(1);
+    expect(mine.exams).toMatchObject({ total: 2, done: 1, open: 1, avg: null }); // qoralama va kelajakdagisi kirmaydi
+    expect(mine.exams.list.find((x) => x.title === "A")).toMatchObject({ status: "done", score: null });
+    expect(mine.exams.list.find((x) => x.title === "B")?.status).toBe("open");
+    expect(mine.practice).toMatchObject({ readiness: 0, examTitle: expect.any(String) }); // 8-sinf — «Testlar» kursi bor
+    const forMentor = (await examPrepSummary(String(ali._id), String(g._id), { now, revealScores: true }))!;
+    expect(forMentor.exams.list.find((x) => x.title === "A")).toMatchObject({ score: 80, max: 100 });
+    expect(forMentor.exams.avg).toBe(80);
+    await Exam.updateOne({ _id: open1._id }, { $set: { isResultsPublished: true } });
+    expect((await examPrepSummary(String(ali._id), String(g._id), { now }))!.exams.list.find((x) => x.title === "A")?.score).toBe(80);
+    // Muddat o'tgach topshirilmagani — «o'tkazib yuborilgan»
+    const late = (await examPrepSummary(String(ali._id), String(g._id), { now: new Date("2026-12-29T00:00:00Z"), practice: false }))!;
+    expect(late.exams.list.find((x) => x.title === "B")?.status).toBe("missed");
+    expect(late.practice).toBeNull();
+    void open2;
+  });
+
   it("eslatma: 08:00 oralig'ida chatga bir marta; boshqa vaqtda yuborilmaydi; hammasini topshirgan — olmaydi", async () => {
     const { g, ali, vali, now, open1, open2 } = await setup();
     await ExamSubmission.create({ examId: open1._id, studentId: vali._id, attemptNumber: 1, groupId: g._id, status: "graded", startedAt: now, answers: [] });

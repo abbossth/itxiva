@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { activeQuestionIds, forgetActiveQuestions } from "./active-questions";
 import { connectToDatabase } from "@/lib/db/connect";
 import { ensureInit } from "@/lib/db/ensure-init";
 import {
@@ -100,12 +101,15 @@ export async function questionCounts(course: PracticeCourseId): Promise<{ map: M
 
 export function forgetQuestionCounts() {
   countCache.clear();
+  forgetActiveQuestions();
 }
 
 /** O'quvchining mavzular bo'yicha holati (turli savollar: ko'rilgan, hozir to'g'ri bilinadigan, takrorlash vaqti kelgan) */
 export async function topicStats(studentId: Id, course: PracticeCourseId, now = new Date()) {
+  const active = await activeQuestionIds(course);
   const rows = await PracticeProgress.aggregate<{ _id: string; answered: number; correct: number; due: number; lastAt: Date }>([
-    { $match: { studentId: oid(studentId), course } },
+    // Faqat hozirgi bankdagi faol savollar (olib tashlangan savoldagi eski xato tayyorlikni pasaytirmaydi)
+    { $match: { studentId: oid(studentId), course, questionId: { $in: active } } },
     {
       $group: {
         _id: "$topic",
@@ -204,7 +208,7 @@ export async function getHub(studentId: Id, course: PracticeCourse, now = new Da
       .sort({ startedAt: -1 })
       .limit(40)
       .lean<IPracticeAttempt[]>(),
-    PracticeProgress.countDocuments({ studentId: oid(studentId), course: course.id, dueAt: { $lte: now } }),
+    activeQuestionIds(course.id).then((active) => PracticeProgress.countDocuments({ studentId: oid(studentId), course: course.id, dueAt: { $lte: now }, questionId: { $in: active } })),
   ]);
 
   const topicStatList: TopicStat[] = [...stats.values()].map((s) => ({ topic: s._id, answered: s.answered, correct: s.correct }));
@@ -383,7 +387,7 @@ export async function startAttempt(studentId: Id, groupId: Id | null, course: Pr
       picked.push(...pickForStage(near.length ? near : others, STAGE_SIZE - picked.length));
     }
   } else if (kind === "review") {
-    const due = await PracticeProgress.find({ studentId: sid, course: course.id, dueAt: { $lte: new Date() } })
+    const due = await PracticeProgress.find({ studentId: sid, course: course.id, dueAt: { $lte: new Date() }, questionId: { $in: await activeQuestionIds(course.id) } })
       .sort({ box: 1, dueAt: 1 })
       .limit(60)
       .select("questionId box")

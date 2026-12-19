@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { ReportSection, StatTile } from "@/components/reports/report-parts";
+import { ExamPrepCard } from "@/components/profile/exam-prep-card";
 import {
   ActivityTimeline,
   AttendancePanel,
@@ -198,6 +199,8 @@ export function StudentProfileView({ profile }: { profile: StudentProfileData })
           <StatTile icon={Wallet} label="Balans" value={student.spendableBalance} hint="Sarflash mumkin" />
         </div>
       </div>
+
+      {profile.examPrep && <ExamPrepCard data={profile.examPrep} links={{ practice: `/mentor/practice/students/${student._id}`, exams: "/mentor/exams" }} />}
 
       <Tabs defaultValue="personal">
         <TabsList>

@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { activeQuestionIds } from "./active-questions";
 import { z } from "zod";
 import { PracticeAttempt, PracticeProgress, PracticeQuestion, type IPracticeAttempt, type IPracticeQuestion } from "@/lib/db/models/practice.model";
 import { Group } from "@/lib/db/models/group.model";
@@ -40,9 +41,10 @@ export async function groupStats(groupId: string, now = new Date()): Promise<Men
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
   const todayStart = dateFromKey(toDateKey(now));
 
+  const active = await activeQuestionIds(course.id);
   const [progress, attempts, answersAgg, starsAgg] = await Promise.all([
     PracticeProgress.aggregate<{ _id: { s: mongoose.Types.ObjectId; t: string }; answered: number; correct: number; seenSum: number; wrongSum: number; lastAt: Date }>([
-      { $match: { studentId: { $in: ids }, course: course.id } },
+      { $match: { studentId: { $in: ids }, course: course.id, questionId: { $in: active } } },
       {
         $group: {
           _id: { s: "$studentId", t: "$topic" },
@@ -133,7 +135,7 @@ export async function groupStats(groupId: string, now = new Date()): Promise<Men
 
   // Ko'p xato qilinayotgan savollar: kamida 3 marta ishlangan
   const hardAgg = await PracticeProgress.aggregate<{ _id: mongoose.Types.ObjectId; seen: number; wrong: number }>([
-    { $match: { studentId: { $in: ids }, course: course.id } },
+    { $match: { studentId: { $in: ids }, course: course.id, questionId: { $in: active } } },
     { $group: { _id: "$questionId", seen: { $sum: "$seen" }, wrong: { $sum: "$wrong" } } },
     { $match: { seen: { $gte: 3 }, wrong: { $gte: 2 } } },
     { $addFields: { pct: { $divide: ["$wrong", "$seen"] } } },
@@ -183,11 +185,11 @@ export async function studentDetail(studentId: string, now = new Date()): Promis
     bestStars(s._id, course.id),
     questionCounts(course.id),
     PracticeAttempt.find({ studentId: s._id, course: course.id, abandoned: { $ne: true } }).sort({ startedAt: -1 }).limit(40).lean<IPracticeAttempt[]>(),
-    PracticeProgress.find({ studentId: s._id, course: course.id, lastCorrect: false })
+    activeQuestionIds(course.id).then((active) => PracticeProgress.find({ studentId: s._id, course: course.id, lastCorrect: false, questionId: { $in: active } })
       .sort({ wrong: -1, lastAt: -1 })
       .limit(30)
       .select("questionId topic seen wrong")
-      .lean<{ questionId: mongoose.Types.ObjectId; topic: string; seen: number; wrong: number }[]>(),
+      .lean<{ questionId: mongoose.Types.ObjectId; topic: string; seen: number; wrong: number }[]>()),
   ]);
   const qs = await PracticeQuestion.find({ _id: { $in: mistakesRaw.map((m) => m.questionId) } }).select("prompt").lean<{ _id: mongoose.Types.ObjectId; prompt: string }[]>();
   const qp = new Map(qs.map((q) => [String(q._id), q.prompt]));

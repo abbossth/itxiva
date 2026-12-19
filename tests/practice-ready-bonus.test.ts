@@ -10,7 +10,7 @@ const { User } = await import("@/lib/db/models/user.model");
 const { Group } = await import("@/lib/db/models/group.model");
 const { CoinLedger } = await import("@/lib/db/models/coin-ledger.model");
 const { AppSettings } = await import("@/lib/db/models/app-settings.model");
-const { PracticeProgress } = await import("@/lib/db/models/practice.model");
+const { PracticeProgress, PracticeQuestion } = await import("@/lib/db/models/practice.model");
 const { getPracticeCourse } = await import("@/lib/practice/courses");
 const { maybeAwardReadyBonus, READY_TIERS, READY_TOTAL, readyBonusKey } = await import("@/lib/practice/ready-bonus");
 const { awardCoins } = await import("@/lib/gamification/award");
@@ -23,16 +23,16 @@ beforeEach(clearDb);
 
 /** Har mavzudan 10 ta savol: `wrongIn` mavzusida bittasi noto'g'ri; `share` — mavzularning shu ulushi ishlangan */
 async function progress(studentId: mongoose.Types.ObjectId, wrongIn?: string, share = 1) {
+  // Tayyorlik faqat faol savollarga qaraydi — har mavzu uchun faol savol (soxta id bilan bazada yaratiladi)
   const topics = getPracticeCourse("cs8").topics;
-  const docs = topics.slice(0, Math.ceil(topics.length * share)).flatMap((t) =>
-    Array.from({ length: 10 }, (_, i) => ({
-      studentId,
-      questionId: new mongoose.Types.ObjectId(),
-      course: "cs8",
-      topic: t.id,
-      lastCorrect: !(t.id === wrongIn && i === 0),
-    }))
-  );
+  const docs = [];
+  for (const t of topics.slice(0, Math.ceil(topics.length * share))) {
+    for (let i = 0; i < 10; i++) {
+      const _id = new mongoose.Types.ObjectId();
+      await PracticeQuestion.collection.insertOne({ _id, course: "cs8", topic: t.id, level: 1, type: "choice", prompt: `${t.id}-${i}`, options: ["a", "b"], correctIndex: 0, active: true });
+      docs.push({ studentId, questionId: _id, course: "cs8", topic: t.id, lastCorrect: !(t.id === wrongIn && i === 0) });
+    }
+  }
   await PracticeProgress.insertMany(docs);
 }
 

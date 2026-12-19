@@ -16,6 +16,8 @@ import { MonthBirthdaysCard } from "@/components/birthday/month-birthdays-card";
 import { toDateKey } from "@/lib/schedule";
 import { loadPracticeHomeSummary } from "@/actions/practice.actions";
 import { PracticeHomeCard } from "@/components/practice/practice-home-card";
+import { ExamsHomeCard } from "@/components/dashboard/exams-home-card";
+import { examPrepSummary } from "@/lib/exam-prep-summary";
 
 export const metadata = {
   title: "Bosh sahifa — ITXiva",
@@ -40,7 +42,7 @@ export default async function DashboardPage() {
       />
     );
   }
-  const [data, stats, quests, promos, daily, birthdays, practice] = await Promise.all([
+  const [data, stats, quests, promos, daily, birthdays, practice, examPrep] = await Promise.all([
     getStudentDashboard(),
     getStudentHomeStats(),
     getStudentQuestsData(),
@@ -48,6 +50,7 @@ export default async function DashboardPage() {
     todaysDailyGame().catch(() => null),
     todaysBirthdays().catch(() => []),
     loadPracticeHomeSummary().catch(() => null),
+    examPrepSummary(session.userId, session.groupId, { practice: false }).catch(() => null),
   ]);
   const birthdayPeople = birthdays
     .filter((p) => p.id !== session.userId)
@@ -63,6 +66,7 @@ export default async function DashboardPage() {
         <>
           <BirthdaysCard people={birthdayPeople} />
           <InstallAppCard />
+          <ExamsHomeCard exams={examPrep?.exams ?? null} />
           <PracticeHomeCard summary={practice} />
           <DailyGameCard game={dailyInfo} />
           <PromoBoard promos={promos} role="student" />

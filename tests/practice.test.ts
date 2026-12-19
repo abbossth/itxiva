@@ -372,3 +372,33 @@ describe("mentor", () => {
     expect(mongoose.isValidObjectId(String(group._id))).toBe(true);
   });
 });
+
+describe("tayyorlik: faqat faol savollar", () => {
+  it("hamma faol savol to'g'ri — 100%, bankdan olib tashlangan savoldagi eski xato pasaytirmaydi va takrorlashga to'sqinlik qilmaydi", async () => {
+    const { ali } = await setup(8);
+    await syncPracticeBank();
+    const { getPracticeCourse } = await import("@/lib/practice/courses");
+    const { topicStats } = await import("@/lib/practice/service");
+    const { readiness } = await import("@/lib/practice/engine");
+    const course = getPracticeCourse("cs8");
+    // Har mavzudan 10 ta faol savol — hammasi to'g'ri
+    const docs: Record<string, unknown>[] = [];
+    for (const t of course.topics) {
+      const qs = await PracticeQuestion.find({ course: "cs8", topic: t.id, active: true }).limit(10).select("_id").lean();
+      for (const q of qs) docs.push({ studentId: ali._id, questionId: q._id, course: "cs8", topic: t.id, seen: 1, correct: 1, lastCorrect: true, box: 1, dueAt: new Date(Date.now() + 86_400_000) });
+    }
+    // Bitta savol keyin bankdan olib tashlangan (nofaol) — unga eski xato javob
+    const retired = await PracticeQuestion.findOne({ course: "cs8", topic: course.topics[0].id, active: true }).skip(20).lean();
+    await PracticeQuestion.updateOne({ _id: retired!._id }, { $set: { active: false } });
+    docs.push({ studentId: ali._id, questionId: retired!._id, course: "cs8", topic: course.topics[0].id, seen: 1, wrong: 1, lastCorrect: false, box: 0, dueAt: new Date(0) });
+    await PracticeProgress.insertMany(docs);
+
+    const stats = await topicStats(ali._id, "cs8");
+    const list = [...stats.values()].map((s) => ({ topic: s._id, answered: s.answered, correct: s.correct }));
+    expect(readiness(course.topics.map((t) => t.id), list)).toBe(100);
+    // «Xatolar ustida ishlash»: faqat nofaol savol xato — takrorlanadigan savol yo'q, tayyorlik baribir 100
+    actAs(sessionFor(ali));
+    const r = await actions.startPracticeAction({ kind: "review" });
+    expect(r.success).toBe(false);
+  });
+});

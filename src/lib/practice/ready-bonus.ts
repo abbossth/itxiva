@@ -10,6 +10,7 @@ import { getAppSettings } from "@/lib/settings";
 import { compareUz } from "@/lib/sort-uz";
 import { courseForGrade, getPracticeCourse } from "./courses";
 import { readiness, type TopicStat } from "./engine";
+import { activeQuestionIds } from "./active-questions";
 import type { PracticeCourseId } from "./types";
 
 // «Testlar» bo'limi: 1-chorak imtihoniga tayyorlik bosqichlari uchun bir martalik coin:
@@ -48,7 +49,7 @@ export interface ReadyGrant {
 /** O'quvchilar tayyorligi (0–100) — bitta so'rov bilan */
 async function readinessOf(ids: Oid[], course: PracticeCourseId): Promise<Map<string, number>> {
   const rows = await PracticeProgress.aggregate<{ _id: { s: Oid; t: string }; answered: number; correct: number }>([
-    { $match: { studentId: { $in: ids }, course } },
+    { $match: { studentId: { $in: ids }, course, questionId: { $in: await activeQuestionIds(course) } } },
     { $group: { _id: { s: "$studentId", t: "$topic" }, answered: { $sum: 1 }, correct: { $sum: { $cond: ["$lastCorrect", 1, 0] } } } },
   ]);
   const by = new Map<string, TopicStat[]>();

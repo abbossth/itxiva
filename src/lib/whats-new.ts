@@ -29,6 +29,43 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "exam-prep-profile-2026-12-19",
+    date: "2026-12-19",
+    audience: "student",
+    badge: "Imtihon",
+    title: "Imtihonga tayyorgarlik — profilingizda",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎯",
+        title: "Hammasi bir joyda",
+        text: "Profilingizda yangi «Imtihonga tayyorgarlik» bloki bor: «Testlar»dagi tayyorlik foizi, imtihon sinovidagi eng yaxshi natija, olingan tayyorlik mukofotlari va «Imtihonlar» bo'limidagi chorak imtihonlari — qaysi biri topshirilgan, qaysi biri kutmoqda, natijasi (e'lon qilinganda).",
+      },
+      {
+        art: "emoji",
+        emoji: "✅",
+        title: "Tayyorlik endi to'g'ri hisoblanadi",
+        text: "Bankdan olib tashlangan eski savollardagi xatolar endi tayyorlik foizini pasaytirmaydi. Hamma savolni to'g'ri ishlagan bo'lsangiz — 100% ko'rinadi va tayyorlik mukofotlari «Testlar» ochilganda beriladi. Topshirilmagan imtihon bo'lsa, bosh sahifada ham eslatma kartasi chiqadi.",
+      },
+    ],
+    cta: { label: "Profilni ochish", href: "/profile" },
+  },
+  {
+    id: "mentor-exam-prep-2026-12-19",
+    date: "2026-12-19",
+    audience: "mentor",
+    badge: "Imtihon",
+    title: "O'quvchi profilida imtihonga tayyorgarlik",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎯",
+        title: "Testlar + Imtihonlar bitta blokda",
+        text: "O'quvchi profilida (Ustoz → O'quvchilar) endi tayyorlik foizi, imtihon sinovi natijasi, tayyorlik mukofotlari va joriy chorak imtihonlari (topshirdi / kutmoqda / o'tkazib yubordi, ball — e'lon qilinmagan bo'lsa ham sizga ko'rinadi) bor. Tayyorlik hisobidan bankdan olib tashlangan savollar chiqarildi: hammasini to'g'ri ishlagan o'quvchida endi 100% chiqadi.",
+      },
+    ],
+  },
+  {
     id: "news-per-device-2026-12-18",
     date: "2026-12-18",
     audience: "student",
