@@ -48,6 +48,7 @@ import {
   teamStandingsFor,
 } from "@/lib/live-game/modes";
 import { LIVE_GAME_MAX_MS, finishLiveGame } from "@/lib/live-game/finish";
+import { grantLivePrize, prizeSeen, settleGamePrizes } from "@/lib/live-game/prizes";
 import { pushVoice, questionPhase } from "@/lib/live-game/voice-server";
 import {
   MINIGAMES,
@@ -58,13 +59,8 @@ import {
   minigameBetter,
   minigameDue,
   minigamePoints,
-  openBox,
-  BOX_GIFT_CHANCE,
-  GIFT_FALLBACK_COINS,
   pickRound,
   prizeOf,
-  spinSuperWheel,
-  SUPER_WHEEL,
   WHEEL,
   spinWheel,
   wheelPoints,
@@ -72,9 +68,9 @@ import {
   type MinigameKind,
 } from "@/lib/live-game/minigames";
 import { awardCoins } from "@/lib/gamification/award";
-import { MAX_POWER, cleanLook, gameLook, pickGiftItem, type GameLook } from "@/lib/character/catalog";
+import { cleanLook, gameLook, type GameLook } from "@/lib/character/catalog";
 import { cleanNameStyle, cleanStyle, isPremium, nameStyleOf, type NameStyle } from "@/lib/premium";
-import { giftView, grantCharacterGift, type GiftView } from "@/lib/character/grant";
+import { giftView, type GiftView } from "@/lib/character/grant";
 import { EMOTE_GAP_MS, EMOTE_MS, emoteOf, hasEmote } from "@/lib/character/emotes";
 import { BOOSTER_MAX_PER_GAME, boosterOf, boosterWorks } from "@/lib/live-game/boosters";
 import { PUSH_GAP_MS, PUSH_MS, lobbyNeighbors, type PushDir } from "@/lib/live-game/push";
@@ -1207,6 +1203,8 @@ export async function cancelLiveGameAction(gameId: string): Promise<Result<{ can
       { $set: { status: "finished", finishedAt: new Date(), rewardedAt: new Date(), questionStartedAt: null } }
     );
     activeByGroup.clear();
+    // Bekor qilingan o'yinda ham g'ildirakdan yutilgan sovg'alar yo'qolmaydi
+    if (res.modifiedCount > 0) await settleGamePrizes(gameId).catch((error) => console.error("Live prizes settle error:", error));
     return { success: true, data: { cancelled: res.modifiedCount > 0 } };
   } catch (err) {
     return errorOf(err, "Bekor qilib bo'lmadi");
@@ -2269,10 +2267,11 @@ export async function getLivePlayerStateAction(gameId: string): Promise<Result<L
               prizes: (mine.prizes ?? []).map((p) => ({
                 round: p.round,
                 kind: p.kind,
-                coins: p.openedAt ? p.coins : 0,
-                segment: p.openedAt ? p.segment : -1,
-                opened: Boolean(p.openedAt),
-                gift: p.openedAt ? giftView(p.gift) : null,
+                // Server o'zi bergan, lekin o'quvchi hali ochmagan quti — yopiq ko'rinadi (ochish animatsiyasi saqlanadi)
+                coins: prizeSeen(p) ? p.coins : 0,
+                segment: prizeSeen(p) ? p.segment : -1,
+                opened: prizeSeen(p),
+                gift: prizeSeen(p) ? giftView(p.gift) : null,
               })),
             }
           : null,
@@ -2506,59 +2505,16 @@ export async function openLivePrizeAction(
     await connectDB();
     const game = await loadGameForStudent(gameId, user.groupId);
     if (!game) return fail("O'yin topilmadi");
-    if (game.status !== "finished") return fail("Sovg'a o'yin tugagach ochiladi");
+    if (game.status !== "finished") {
+      // Ustoz yakunlamay qolgan, vaqti o'tgan o'yin — shu yerda yakunlanadi (sovrinlar va sovg'alar bilan)
+      if (new Date(game.createdAt ?? 0).getTime() < Date.now() - LIVE_GAME_MAX_MS) await finishLiveGame(game._id);
+      else return fail("Sovg'a o'yin tugagach ochiladi");
+    }
     if (game.studentGame) return fail("O'quvchilar o'yinida sovg'a berilmaydi");
-    const player = await LiveGamePlayer.findOne({ gameId: game._id, studentId: user.userId }).select("prizes").lean();
-    const prize = player?.prizes?.find((p) => p.round === round);
-    if (!player || !prize) return fail("Sovg'a topilmadi");
-
-    if (!prize.openedAt) {
-      // Coin yoki personaj sovg'asi (buyum / kuch +1) — natija shu yerda bir marta tanlanadi
-      const u = await User.findById(user.userId).select("character").lean();
-      const owned = u?.character?.owned ?? [];
-      const power = u?.character?.power ?? 0;
-      let segment = -1;
-      let coins = 0;
-      let gift: string | null = null;
-      const giveItem = () => {
-        const it = pickGiftItem(owned);
-        if (it) gift = `${it.slot}:${it.id}`;
-        else coins = GIFT_FALLBACK_COINS;
-      };
-      if (prize.kind === "superWheel") {
-        segment = spinSuperWheel();
-        const seg = SUPER_WHEEL[segment];
-        coins = seg.coins;
-        if (seg.gift === "item") giveItem();
-        else if (seg.gift === "power") {
-          if (power < MAX_POWER) gift = `power:${power + 1}`;
-          else coins = GIFT_FALLBACK_COINS;
-        }
-      } else if (Math.random() < BOX_GIFT_CHANCE) giveItem();
-      else coins = openBox();
-      await LiveGamePlayer.updateOne(
-        { _id: player._id, prizes: { $elemMatch: { round, openedAt: null } } },
-        { $set: { "prizes.$.coins": coins, "prizes.$.segment": segment, "prizes.$.gift": gift, "prizes.$.openedAt": new Date() } }
-      );
-    }
-    // Parallel so'rovda boshqasi oldinroq ochgan bo'lishi mumkin — saqlangan natija olinadi
-    const saved = (await LiveGamePlayer.findById(player._id).select("prizes").lean())?.prizes?.find((p) => p.round === round);
-    if (!saved?.openedAt) return fail("Sovg'ani ochib bo'lmadi");
-
-    const reason = saved.kind === "box" ? "Jonli o'yinda Super priz qutisi" : "Jonli o'yinda Super baraban";
-    if (saved.gift) await grantCharacterGift(user.userId, saved.gift);
-    if (saved.coins > 0) {
-      await awardCoins({
-        studentId: user.userId,
-        coin: saved.coins,
-        xp: 0,
-        type: "bonus",
-        description: `${reason}: +${saved.coins} coin`,
-        referenceId: game._id,
-        idempotencyKey: `live-prize:${game._id}:${user.userId}:${round}`,
-        notifyReason: reason,
-      });
-    }
+    const player = await LiveGamePlayer.findOne({ gameId: game._id, studentId: user.userId }).select("_id prizes").lean();
+    if (!player?.prizes?.some((p) => p.round === round)) return fail("Sovg'a topilmadi");
+    const saved = await grantLivePrize(player._id, user.userId, game._id, round, { auto: false });
+    if (!saved) return fail("Sovg'ani ochib bo'lmadi");
     invalidateLiveSnapshot(game._id.toString());
     return { success: true, data: { kind: saved.kind, coins: saved.coins, segment: saved.segment, gift: giftView(saved.gift) } };
   } catch (err) {

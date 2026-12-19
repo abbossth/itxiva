@@ -132,15 +132,44 @@ export function ChatApp({
     };
   }, [initialRoom]);
 
-  // To'liq sahifada — manzil satrida (havola ulashish uchun); panelda — ota komponentga
+  // To'liq sahifada — manzil satrida (havola ulashish uchun); panelda — ota komponentga.
+  // Telefonda ochilgan suhbat brauzer tarixiga yoziladi: tizimning «orqaga» harakati (Android'da ekran chetidan
+  // chapdan o'ngga surish, iPhone Safari'da chetdan surish, orqaga tugmasi) sahifadan chiqib ketmay, ro'yxatga qaytaradi.
+  // Next.js holati (history.state) saqlanadi — aks holda u sahifani qayta yuklaydi.
+  const pushedRoom = useRef(false);
   useEffect(() => {
     onRoomChange?.(active);
-    if (compact) return;
     const url = new URL(window.location.href);
-    if (active) url.searchParams.set("room", active);
-    else url.searchParams.delete("room");
-    window.history.replaceState(null, "", url);
+    if (!compact) {
+      if (active) url.searchParams.set("room", active);
+      else url.searchParams.delete("room");
+    }
+    const narrow = compact || window.matchMedia("(max-width: 767px)").matches;
+    if (active && narrow && !pushedRoom.current) {
+      pushedRoom.current = true;
+      window.history.pushState({ ...(window.history.state ?? {}), itxChatRoom: true }, "", url);
+      return;
+    }
+    if (!active && pushedRoom.current) {
+      pushedRoom.current = false;
+      // Ilova ichidagi «orqaga» (tugma yoki suhbatni surish) — tarixdagi yozuvimiz ham olib tashlanadi
+      if (window.history.state?.itxChatRoom) {
+        window.history.back();
+        return;
+      }
+    }
+    if (!compact) window.history.replaceState(window.history.state, "", url);
   }, [active, compact, onRoomChange]);
+  useEffect(() => {
+    const onPop = () => {
+      if (!pushedRoom.current || window.history.state?.itxChatRoom) return;
+      pushedRoom.current = false;
+      setActive(null);
+      void loadRooms();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [loadRooms]);
 
   const room = rooms?.find((r) => r.id === active) ?? null;
   const q = query.trim().toLowerCase();

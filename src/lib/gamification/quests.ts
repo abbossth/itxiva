@@ -182,6 +182,20 @@ export async function dailyCheckIn(studentId: Id): Promise<void> {
   await evaluateAutoQuests(user._id, gamification);
   // Seriya nishoni: eng uzun seriya o'sgan bo'lishi mumkin (kuniga bir marta)
   await evaluateBadges(user._id);
+  // Jonli o'yinda g'ildirakdan yutilib, ochilmay qolgan sovg'alar (kuniga bir marta tekshiriladi)
+  await settleMissedLivePrizes(user._id).catch((error) => console.error("Live prizes catch-up error:", error));
+}
+
+async function settleMissedLivePrizes(studentId: Id): Promise<void> {
+  const { settleStudentLivePrizes } = await import("@/lib/live-game/prizes");
+  const r = await settleStudentLivePrizes(studentId);
+  if (r.count === 0) return;
+  const { sendSystemDirect } = await import("@/lib/chat/direct");
+  await sendSystemDirect(
+    [String(studentId)],
+    `🎁 Jonli o'yinda omad g'ildiragidan yutgan ${r.count > 1 ? `${r.count} ta sovg'angiz` : "sovg'angiz"} berildi${r.coins > 0 ? `: +${r.coins} coin` : ""}. Buyum yoki kuch chiqqan bo'lsa — «Personajim» bo'limida. Kechikkani uchun uzr!`,
+    { push: true }
+  );
 }
 
 // ---------- Avtomatik topshiriqlar ----------

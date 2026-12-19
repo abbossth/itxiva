@@ -239,7 +239,10 @@ export async function submitHomeworkAction(input: unknown): Promise<ActionResult
 
   const now = new Date();
   const dueAt = lesson.homework.dueAt ? new Date(lesson.homework.dueAt) : null;
-  const isLate = Boolean(dueAt && now.getTime() > dueAt.getTime());
+  // Ustoz qayta ishlashga qaytargan javob: kechikish birinchi topshirilgan vaqt bo'yicha qoladi — muddatdan keyin
+  // qaytarilgan bo'lsa ham, o'z vaqtida topshirgan o'quvchi «kechikdi» deb coin'dan 20% yo'qotmaydi
+  // (mavzuga aloqasiz deb qaytarilgani bundan mustasno — muddatni «band qilib qo'yish» bo'lmasin)
+  const isLate = existing?.status === "returned" && !existing.offTopic ? Boolean(existing.isLate) : Boolean(dueAt && now.getTime() > dueAt.getTime());
 
   let submissionId: string;
   if (existing) {

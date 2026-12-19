@@ -101,6 +101,20 @@ describe("uyga vazifa: yuborish", () => {
     expect((await hw.submitHomeworkAction({ lessonId, text: "javob", links: [], files: [] })).success).toBe(true);
     expect((await HomeworkSubmission.findOne().lean())?.isLate).toBe(true);
   });
+
+  it("o'z vaqtida topshirilib, muddatdan keyin qayta ishlashga qaytarilgan javob — qayta yuborilganda ham kechikmagan; mavzudan tashqari qaytarilgani — kechikkan", async () => {
+    const { student, lessonId, lesson } = await seed();
+    actAs(sessionFor(student));
+    expect((await hw.submitHomeworkAction({ lessonId, text: "javob", links: [], files: [] })).success).toBe(true);
+    await Lesson.updateOne({ _id: lesson._id }, { $set: { "homework.dueAt": new Date(Date.now() - 60_000) } });
+    await HomeworkSubmission.updateOne({}, { $set: { status: "returned" } });
+    expect((await hw.submitHomeworkAction({ lessonId, text: "tuzatilgan javob", links: [], files: [] })).success).toBe(true);
+    expect((await HomeworkSubmission.findOne().lean())?.isLate).toBe(false);
+
+    await HomeworkSubmission.updateOne({}, { $set: { status: "returned", offTopic: true } });
+    expect((await hw.submitHomeworkAction({ lessonId, text: "endi haqiqiy javob", links: [], files: [] })).success).toBe(true);
+    expect((await HomeworkSubmission.findOne().lean())?.isLate).toBe(true);
+  });
 });
 
 describe("uyga vazifa: baholash", () => {

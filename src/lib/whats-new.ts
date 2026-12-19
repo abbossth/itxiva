@@ -29,6 +29,57 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "live-prizes-chat-back-2026-12-20",
+    date: "2026-12-20",
+    audience: "student",
+    badge: "Tuzatildi",
+    title: "G'ildirak sovg'alari endi albatta beriladi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎡",
+        title: "Sovg'a yo'qolmaydi",
+        text: "Jonli o'yinda omad g'ildiragidan Super priz yoki Super baraban chiqsa, sovg'a o'yin tugashi bilan beriladi — yakun ekranida qutini ochmasangiz ham. Qutini ochish animatsiyasi esa joyida. Oldin berilmay qolgan sovg'alar bugun kirganingizda beriladi va «ITXiva» chatiga xabar keladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "👉",
+        title: "Chatdan surib qaytish",
+        text: "Telefonda suhbatni o'qib bo'lgach, ekranni chapdan o'ngga suring (yoki telefonning «orqaga» harakatini qiling) — chat sahifasidan chiqib ketmay, suhbatlar ro'yxatiga qaytasiz.",
+      },
+    ],
+  },
+  {
+    id: "mentor-live-prizes-2026-12-20",
+    date: "2026-12-20",
+    audience: "mentor",
+    badge: "Tuzatildi",
+    title: "G'ildirak sovg'alari o'quvchiga albatta yetadi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎡",
+        title: "Shikoyat sababi tuzatildi",
+        text: "Omad g'ildiragidagi Super priz va Super baraban faqat o'quvchi yakun ekranida qutini ochganda berilardi — chiqib ketganlar yoki «Yakunlash» bosilmay vaqti o'tgan o'yinlarda sovg'a yo'qolardi. Endi o'yin tugashi (yoki bekor qilinishi) bilan beriladi; oldin berilmay qolganlari o'quvchi bugun kirganda beriladi va «ITXiva» chatiga xabar boradi. Uy vazifasi: o'z vaqtida topshirilib, muddatdan keyin qayta ishlashga qaytarilgan javob endi «kechikkan» hisoblanmaydi (mavzudan tashqari deb qaytarilgani bundan mustasno).",
+      },
+    ],
+  },
+  {
+    id: "homework-returned-late-2026-12-20",
+    date: "2026-12-20",
+    audience: "student",
+    badge: "Vazifa",
+    title: "Qaytarilgan vazifa endi «kechikkan» emas",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⏰",
+        title: "Adolatli muddat",
+        text: "Vazifani o'z vaqtida topshirgan bo'lsangiz-u, ustoz uni muddatdan keyin qayta ishlashga qaytarsa, tuzatib yuborganingizda javob «kechikkan» deb belgilanmaydi va coin 20% kamaymaydi. Mavzuga aloqasiz deb qaytarilgan javob bundan mustasno.",
+      },
+    ],
+  },
+  {
     id: "exam-results-itxiva-2026-12-19",
     date: "2026-12-19",
     audience: "student",

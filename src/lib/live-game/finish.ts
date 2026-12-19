@@ -5,6 +5,7 @@ import { LiveGamePlayer } from "@/lib/db/models/live-game-player.model";
 import { awardCoins } from "@/lib/gamification/award";
 import { rewardQuizAnswers } from "@/lib/gamification/quiz-rewards";
 import { gameHasTeams, LIVE_MODES, computeAwards } from "./modes";
+import { settleGamePrizes } from "./prizes";
 
 // Jonli o'yinni yakunlash: 1–3 o'ringa (jamoaviyda g'olib jamoaga) coin, to'g'ri javoblar test savoli sifatida sanaladi.
 // Server action va cron (yopilmay qolgan o'yinlar) shu yerdan foydalanadi. Bu fayl "use server" emas.
@@ -94,6 +95,9 @@ async function rewardGame(game: LeanGame): Promise<void> {
       await rewardQuizAnswers(p.studentId, answered, { xp: false }).catch((error) => console.error("Live game quiz reward error:", error));
     }
   }
+
+  // Omad g'ildiragi sovg'alari: o'quvchi yakun ekranida ochmasa ham beriladi
+  await settleGamePrizes(game._id).catch((error) => console.error("Live prizes settle error:", error));
 
   await LiveGame.updateOne({ _id: game._id }, { $set: { rewardedAt: new Date() } });
 }

@@ -118,6 +118,9 @@ export interface ILivePrize {
   /** Personaj sovg'asi: buyum ("slot:id") yoki "power:N"; null — coin */
   gift?: string | null;
   openedAt?: Date | string | null;
+  /** Server o'zi berdi (o'yin tugaganda, o'quvchi ochmasdan) va o'quvchi buni ko'rgan vaqt */
+  autoAt?: Date | string | null;
+  seenAt?: Date | string | null;
 }
 
 export interface ILiveArenaShot {
@@ -255,6 +258,8 @@ const LiveGamePlayerSchema = new Schema<ILiveGamePlayer>(
             segment: { type: Number, default: -1 },
             gift: { type: String, default: null },
             openedAt: { type: Date, default: null },
+            autoAt: { type: Date, default: null },
+            seenAt: { type: Date, default: null },
           },
           { _id: false }
         ),

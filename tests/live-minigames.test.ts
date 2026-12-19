@@ -298,7 +298,7 @@ describe("o'yin ichida", () => {
     expect((await LiveGamePlayer.findOne({ studentId: ali._id }).lean())?.score).toBe(500);
   });
 
-  it("super priz: g'ildirakdan yutiladi, o'yin tugagach quti ochiladi va coin bir marta beriladi", async () => {
+  it("super priz: g'ildirakdan yutiladi, o'yin tugashi bilan beriladi (ochmasa ham), quti ochilguncha yopiq ko'rinadi, coin bir marta", async () => {
     const { mentor, ali, vali, id } = await seed();
     await playQuestions(mentor, id, 3);
     // ali — "super" (quti), vali — "superWheel"
@@ -327,27 +327,34 @@ describe("o'yin ichida", () => {
     as(ali);
     expect((await live.openLivePrizeAction(id, 2)).success).toBe(false);
 
+    const balance = async (u: { _id: import("mongoose").Types.ObjectId }) => (await User.findById(u._id).lean())?.spendableBalance ?? 0;
+    const before = await balance(ali);
     as(mentor);
+    // Coin chiqadi (personaj sovg'asi ehtimoli tashqarida); o'rin sovrinlari ham shu yerda — ularni ayirib hisoblaymiz
+    const noGift = vi.spyOn(Math, "random").mockReturnValue(0.9);
     await live.finishLiveGameAction(id);
+    noGift.mockRestore();
+    const placeCoins = (await LiveGamePlayer.findOne({ studentId: ali._id }).lean())?.coins ?? 0;
+    const granted = (await balance(ali)) - before - placeCoins;
+    // Ochmasdan ham berildi
+    expect(granted).toBeGreaterThanOrEqual(5);
+    expect(granted).toBeLessThanOrEqual(20);
     as(ali);
     const st = await live.getLivePlayerStateAction(id);
     expect(st.success && st.data.me?.prizes).toEqual([{ round: 2, kind: "box", coins: 0, segment: -1, opened: false, gift: null }]);
 
-    const balance = async (u: { _id: import("mongoose").Types.ObjectId }) => (await User.findById(u._id).lean())?.spendableBalance ?? 0;
-    const before = await balance(ali);
-    // Coin chiqadi (personaj sovg'asi ehtimoli tashqarida)
-    const noGift = vi.spyOn(Math, "random").mockReturnValue(0.9);
+    const afterFinish = await balance(ali);
     const opened = await live.openLivePrizeAction(id, 2);
-    noGift.mockRestore();
     expect(opened.success).toBe(true);
     const coins = opened.success ? opened.data.coins : 0;
-    expect(coins).toBeGreaterThanOrEqual(5);
-    expect(coins).toBeLessThanOrEqual(20);
-    expect(await balance(ali)).toBe(before + coins);
+    expect(coins).toBe(granted);
+    expect(await balance(ali)).toBe(afterFinish);
+    const st2 = await live.getLivePlayerStateAction(id);
+    expect(st2.success && st2.data.me?.prizes[0]).toMatchObject({ opened: true, coins });
     // Qayta ochish — o'sha natija, coin ikkinchi marta berilmaydi
     const again = await live.openLivePrizeAction(id, 2);
     expect(again.success && again.data.coins).toBe(coins);
-    expect(await balance(ali)).toBe(before + coins);
+    expect(await balance(ali)).toBe(afterFinish);
 
     as(vali);
     const wheel = await live.openLivePrizeAction(id, 2);
@@ -368,5 +375,17 @@ describe("o'yin ichida", () => {
     expect((await User.findById(ali._id).lean())?.character?.owned?.filter((k) => k === key)).toHaveLength(1);
     // Boshqa o'quvchining sovg'asini ocholmaydi (o'ziniki bo'lmagan round)
     expect((await live.openLivePrizeAction(id, 5)).success).toBe(false);
+
+    // Oldin berilmay qolgan sovg'a (yakunlangan o'yin, ochilmagan): kirishda beriladi, bir marta
+    await LiveGamePlayer.updateOne({ studentId: ali._id, gameId: id }, { $push: { prizes: { round: 77, kind: "box", coins: 0, segment: -1, openedAt: null } } });
+    const { settleStudentLivePrizes } = await import("@/lib/live-game/prizes");
+    const b0 = await balance(ali);
+    const late = vi.spyOn(Math, "random").mockReturnValue(0.9);
+    const r = await settleStudentLivePrizes(ali._id);
+    late.mockRestore();
+    expect(r.count).toBe(1);
+    expect(await balance(ali)).toBe(b0 + r.coins);
+    expect((await settleStudentLivePrizes(ali._id)).count).toBe(0);
+    expect(await balance(ali)).toBe(b0 + r.coins);
   });
 });
