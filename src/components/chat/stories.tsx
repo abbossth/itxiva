@@ -1482,7 +1482,7 @@ function Composer({ draft, hasGroup, onClose, onSubmit }: { draft: Draft; hasGro
           </div>
         )}
         <p className="text-[11px] text-slate-500">
-          24 soat ko&apos;rinadi{draft.kind === "instant" ? ", har kim faqat bir marta ko'radi" : ""}. Ustozlar har doim ko&apos;radi.
+          24 soat ko&apos;rinadi{draft.kind === "instant" ? ", har kim faqat bir marta ko'radi" : ""}.
         </p>
         <Button className="w-full" disabled={f.audience === "custom" && f.allow.length === 0} onClick={() => onSubmit(f)}>
           Joylash

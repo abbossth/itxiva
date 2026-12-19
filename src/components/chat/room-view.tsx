@@ -1330,10 +1330,12 @@ export function RoomView({
           </div>
         )}
         {messages?.map((m, i) => {
+          // Kuzatuvdagi shaxsiy suhbat: ikkinchi a'zo o'ngda, birinchisi chapda, har guruh xabarda ism — kim yozgani aniq
+          const watchRight = room.watching && room.kind === "dm" ? room.watchPair?.[1] ?? null : null;
           const prev = messages[i - 1];
           const next = messages[i + 1];
           const newDay = !prev || !sameChatDay(prev.at, m.at);
-          const mine = m.senderId === me;
+          const mine = watchRight ? m.senderId === watchRight : m.senderId === me;
           const firstOfRun = newDay || !prev || prev.senderId !== m.senderId;
           const lastOfRun = !next || next.senderId !== m.senderId || !sameChatDay(next.at, m.at);
           const order = stagger[m.id];
@@ -1355,10 +1357,10 @@ export function RoomView({
                 m={m}
                 mine={mine}
                 me={me}
-                showName={!mine && firstOfRun && room.kind !== "dm"}
+                showName={room.watching ? firstOfRun : !mine && firstOfRun && room.kind !== "dm"}
                 tail={lastOfRun}
                 gapTop={firstOfRun && !newDay}
-                read={mine && readersOf(m, readers).length > 0}
+                read={!room.watching && mine && readersOf(m, readers).length > 0}
                 burst={burst?.id === m.id ? burst : null}
                 onAction={onAction}
               />
@@ -2032,7 +2034,7 @@ const Bubble = memo(function Bubble({
           style={bubble ? { backgroundImage: `linear-gradient(135deg, ${bubble.from}, ${bubble.to})` } : undefined}
         >
           {showName && (
-            <p className={cn("mb-0.5 text-xs font-bold", m.image && "px-2 pt-1", m.senderRole === "mentor" ? "text-amber-600" : "text-teal-700 dark:text-teal-300")}>
+            <p className={cn("mb-0.5 text-xs font-bold", m.image && "px-2 pt-1", mine && !bubble && !bare ? "text-white/90" : m.senderRole === "mentor" ? "text-amber-600" : "text-teal-700 dark:text-teal-300")}>
               {isSystemId(m.senderId) ? (
                 <PremiumName name={m.senderName} style={pstyle} />
               ) : (

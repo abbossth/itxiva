@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-chat-watch-sides-2026-12-20",
+    date: "2026-12-20",
+    audience: "mentor",
+    badge: "Chat",
+    title: "Kuzatuvda kim yozgani aniq",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "👁",
+        title: "Chap va o'ng",
+        text: "Chat → «Kuzatuv»da shaxsiy suhbatni ochsangiz: sarlavhadagi «A ↔ B» tartibida A ning xabarlari chapda, B niki o'ngda, har xabar guruhi tepasida yozgan odamning ismi. Guruh suhbatlarida ham har xabarda ism bor. Bu e'lon faqat ustozlarga ko'rinadi; o'quvchilarga ko'rinadigan e'lon va yozuvlardan «ustoz hammasini ko'radi» degan gaplar olib tashlandi. Kuzatuvda ochgan suhbatingiz «o'qildi» deb belgilanmaydi, storislarni nazorat uchun ko'rsangiz «Ko'rganlar»ga tushmaysiz.",
+      },
+    ],
+  },
+  {
     id: "chat-files-2026-12-20",
     date: "2026-12-20",
     audience: "student",
@@ -1209,7 +1224,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "🙈",
         title: "Premium: to'liq maxfiylik",
-        text: "Premium egalari o'qiganini (guruhlarda), onlayn ekanini va «yozmoqda…»ni yashira oladi. Ustozlar baribir hammasini ko'radi.",
+        text: "Premium egalari o'qiganini (guruhlarda), onlayn ekanini va «yozmoqda…»ni yashira oladi.",
       },
     ],
     cta: { label: "Chatni ochish", href: "/chat" },
@@ -4382,7 +4397,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "🛡️",
         title: "Qoidalar",
-        text: "Xabarlar 7 kundan keyin avtomatik o'chadi. Xavfsizlik uchun ustozlar barcha suhbatlarni ko'ra oladi, qo'pol xabarni o'chirib, yozishni vaqtincha taqiqlashi mumkin. Odobli bo'ling va hech qachon parol, SMS-kod yoki shaxsiy ma'lumot yubormang!",
+        text: "Xabarlar 7 kundan keyin avtomatik o'chadi. Qo'pol xabar uchun ustoz yozishni vaqtincha taqiqlashi mumkin. Odobli bo'ling va hech qachon parol, SMS-kod yoki shaxsiy ma'lumot yubormang!",
       },
     ],
     cta: { label: "Chatni ochish", href: "/chat" },

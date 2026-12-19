@@ -122,6 +122,8 @@ export interface ChatRoomItem {
   unread: number;
   /** Mentor kuzatuvdagi xona (a'zo emas) */
   watching: boolean;
+  /** Kuzatuvdagi shaxsiy suhbat: sarlavhadagi «A ↔ B» tartibida ikkala a'zo (A — chapda, B — o'ngda ko'rsatiladi) */
+  watchPair?: [string, string] | null;
   ownerId: string | null;
   memberCount: number;
   /** Ovozsiz (bildirishnomalar o'chiq) */
@@ -285,6 +287,7 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
       lastAt: r.lastMessageAt ? new Date(r.lastMessageAt).toISOString() : null,
       unread: unread.get(String(r._id)) ?? 0,
       watching: Boolean(opts.watch),
+      watchPair: opts.watch && r.kind === "dm" && r.members.length === 2 ? [String(r.members[0]), String(r.members[1])] : null,
       ownerId: r.ownerId ? String(r.ownerId) : null,
       memberCount: r.members.length,
       muted: muted.has(String(r._id)),
