@@ -29,6 +29,36 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "chat-reopen-fix-s-2026-12-19",
+    date: "2026-12-19",
+    audience: "student",
+    badge: "Chat",
+    title: "Chat: o'qilgan xabarlar qaytadan «kelmaydi»",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "💬",
+        title: "Tinchroq va ishonchliroq",
+        text: "Suhbatga qayta kirganda o'qilgan xabarlar endi bittalab qayta paydo bo'lmaydi — darhol joyida turadi, faqat yangilari silliq chiqadi. Xabar yuborayotgan paytingizda kelgan boshqa xabar yoki bir soniyada yozilgan ikki xabardan biri endi tushib qolmaydi.",
+      },
+    ],
+  },
+  {
+    id: "chat-reopen-fix-m-2026-12-19",
+    date: "2026-12-19",
+    audience: "mentor",
+    badge: "Chat",
+    title: "Chat: o'qilgan xabarlar qaytadan «kelmaydi»",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "💬",
+        title: "Tinchroq va ishonchliroq",
+        text: "Suhbatga qayta kirganda o'qilgan xabarlar endi bittalab qayta paydo bo'lmaydi — darhol joyida turadi, faqat yangilari silliq chiqadi. Xabar yuborayotgan paytingizda kelgan boshqa xabar yoki bir soniyada yozilgan ikki xabardan biri endi tushib qolmaydi.",
+      },
+    ],
+  },
+  {
     id: "profile-exam-results-hidden-2026-12-19",
     date: "2026-12-19",
     audience: "student",

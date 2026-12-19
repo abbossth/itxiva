@@ -353,6 +353,8 @@ export function RoomView({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const lastId = useRef<string | null>(null);
+  /** Ko'rsatilgan xabarlar: server so'nggi 2 soniyani qayta beradi (bir soniyada boshqa serverda yozilgan xabar tushib qolmasin) — takrorlar shu bilan ajratiladi */
+  const known = useRef<Set<string>>(new Set());
   const since = useRef<number>(0);
   const stick = useRef(true);
   const olderBusy = useRef(false);
@@ -399,7 +401,6 @@ export function RoomView({
         });
         const first = lastId.current === null;
         if (first && d.messages.length < PAGE) setHasMore(false);
-        if (first) setStagger((prev) => ({ ...prev, ...staggerOf(d.messages) }));
         // Birinchi o'qilmagan xabar: oxiridan boshqalarning xabarlari sanaladi (yuklanganidan ko'p bo'lsa — eng birinchisi)
         let unreadAnchor: string | null = null;
         if (first && !room.watching && d.readUpTo) {
@@ -417,23 +418,35 @@ export function RoomView({
           }
           if (unreadAnchor) setFirstUnread(unreadAnchor);
         }
+        // Ochilganda: faqat o'qilmaganlar silliq paydo bo'ladi (o'qilganlari darhol turadi — «qaytadan kelayotgandek» ko'rinmasin)
+        if (first && unreadAnchor) {
+          const from = unreadAnchor;
+          setStagger((prev) => ({ ...prev, ...staggerOf(d.messages.filter((m) => m.id >= from)) }));
+        }
+        // Yangi kelganlar (takrorlarsiz)
+        const incoming = d.messages.filter((m) => !known.current.has(m.id));
+        for (const m of d.messages) known.current.add(m.id);
         if (!first) {
           // Yangi kelgan xabarlar ham silliq paydo bo'ladi
-          const fresh = d.messages.filter((m) => !m.deleted);
+          const fresh = incoming.filter((m) => !m.deleted);
           if (fresh.length) setStagger((prev) => ({ ...prev, ...Object.fromEntries(fresh.map((m) => [m.id, 0])) }));
         }
         if (!first && !stick.current) {
-          const fresh = d.messages.filter((m) => m.senderId !== me && !m.deleted).length;
+          const fresh = incoming.filter((m) => m.senderId !== me && !m.deleted).length;
           if (fresh) setBelow((n) => n + fresh);
         }
-        if (d.messages.length || d.changed.length) {
-          if (d.messages.length) lastId.current = d.messages[d.messages.length - 1].id;
+        if (incoming.length || d.changed.length) {
+          const top = d.messages.reduce<string | null>((a, m) => (!a || m.id > a ? m.id : a), lastId.current);
+          if (top) lastId.current = top;
           const changed = new Map(d.changed.map((m) => [m.id, m]));
           // Deleted messages vanish completely (no "deleted" placeholder)
           setMessages((prev) => {
             const base = (prev ?? []).map((m) => changed.get(m.id) ?? m).filter((m) => !m.deleted);
             const seen = new Set(base.map((m) => m.id));
-            return [...base, ...d.messages.filter((m) => !seen.has(m.id) && !m.deleted)];
+            const add = incoming.filter((m) => !seen.has(m.id) && !m.deleted);
+            const next = [...base, ...add];
+            // Kechikib kelgan (id'si kichikroq) xabar o'z joyiga tushadi
+            return add.length && base.length && add.some((m) => m.id < base[base.length - 1].id) ? next.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) : next;
           });
           if (unreadAnchor) {
             // O'qilmaganlar ko'p bo'lsa — «Yangi xabarlar» chizig'i ekran tepasida; oz bo'lsa — baribir pastga yetib boradi
@@ -448,7 +461,7 @@ export function RoomView({
                 setAway(el.scrollHeight - el.scrollTop - el.clientHeight > 320);
               } else scrollDown();
             });
-          } else if (d.messages.length && (stick.current || first)) {
+          } else if (incoming.length && (stick.current || first)) {
             if (first) pin.current = { to: "bottom", until: Date.now() + PIN_MS };
             scrollDown();
           }
@@ -563,7 +576,9 @@ export function RoomView({
 
   const append = (m: ChatMessageItem) => {
     stick.current = true;
-    if (!lastId.current || m.id > lastId.current) lastId.current = m.id;
+    // lastId bu yerda surilmaydi: yuborish paytida kelgan boshqalarning xabarlari keyingi so'rovda olinadi (aks holda tushib qolardi)
+    if (!lastId.current) lastId.current = m.id;
+    known.current.add(m.id);
     setStagger((prev) => ({ ...prev, [m.id]: 0 }));
     setMessages((prev) => ((prev ?? []).some((x) => x.id === m.id) ? prev : [...(prev ?? []), m]));
     setReply(null);
@@ -583,8 +598,11 @@ export function RoomView({
     setOlderLoading(false);
     if (!d) return;
     if (d.messages.length < PAGE) setHasMore(false);
-    setStagger((prev) => ({ ...prev, ...staggerOf(d.messages) }));
-    setMessages((prev) => [...d.messages.filter((m) => !m.deleted), ...(prev ?? [])]);
+    for (const m of d.messages) known.current.add(m.id);
+    setMessages((prev) => {
+      const seen = new Set((prev ?? []).map((m) => m.id));
+      return [...d.messages.filter((m) => !m.deleted && !seen.has(m.id)), ...(prev ?? [])];
+    });
     // Ko'rib turgan joy siljimasin
     requestAnimationFrame(() => {
       if (el) el.scrollTop += el.scrollHeight - prevH;

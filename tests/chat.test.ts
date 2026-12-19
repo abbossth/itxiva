@@ -721,3 +721,27 @@ describe("chat: premium reaksiyalar", () => {
     expect(await chat.toggleChatReactionAction(q.data.id, "👍")).toEqual({ success: true, data: { mine: ["👍"] } });
   });
 });
+
+describe("chat: yangi xabarlar so'rovi (after)", () => {
+  it("bir soniyada boshqa serverda yozilgan (id'si kichikroq) xabar tushib qolmaydi; eski joydan — faqat yangilari", async () => {
+    const { ali, vali } = await seed();
+    as(ali);
+    const dm = await chat.openDirectChatAction(String(vali._id));
+    if (!dm.success) throw new Error(dm.error);
+    const roomId = dm.data.roomId;
+    const mongoose = (await import("mongoose")).default;
+    const sec = Math.floor(Date.now() / 1000);
+    const idA = new mongoose.Types.ObjectId(`${sec.toString(16).padStart(8, "0")}ffffffffff000001`);
+    const idB = new mongoose.Types.ObjectId(`${sec.toString(16).padStart(8, "0")}0000000000000001`);
+    const base = { roomId, senderName: "x", senderRole: "student" as const };
+    await ChatMessage.create({ ...base, _id: idA, senderId: vali._id, text: "A" });
+    await ChatMessage.create({ ...base, _id: idB, senderId: vali._id, text: "B (kechroq, lekin id kichik)" });
+    const fresh = await core.loadMessages(roomId, { after: String(idA), limit: 30 });
+    expect(fresh.map((m) => m.text)).toContain("B (kechroq, lekin id kichik)");
+    // Eski xabardan keyin — takrorsiz, oddiy `> after`
+    const old = new mongoose.Types.ObjectId(`${(sec - 60).toString(16).padStart(8, "0")}0000000000000009`);
+    await ChatMessage.create({ ...base, _id: old, senderId: vali._id, text: "eski" });
+    const res = await core.loadMessages(roomId, { after: String(old), limit: 30 });
+    expect(res.map((m) => m.text).sort()).toEqual(["A", "B (kechroq, lekin id kichik)"]);
+  });
+});

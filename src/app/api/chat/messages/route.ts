@@ -45,7 +45,8 @@ export async function GET(req: NextRequest) {
       readUpTo = r?.lastReadId ? String(r.lastReadId) : null;
     }
     if (!p.get("before") && canMarkRead(room, v)) {
-      if (last) await markRead(room._id, user.userId, last.id);
+      // Takror qaytgan (allaqachon ko'rilgan) xabarlar uchun bazaga qayta yozilmaydi
+      if (last && (!p.get("after") || last.id > (p.get("after") ?? ""))) await markRead(room._id, user.userId, last.id);
       await markSeen(room._id, user.userId);
     }
     // O'qiganlar: ✓✓ va "kim o'qidi" (umumiy chatda ham — faqat ism va qayergacha o'qigani)

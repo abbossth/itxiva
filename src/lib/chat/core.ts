@@ -594,7 +594,14 @@ async function loadMessagesRaw(roomId: Id, opts: { after?: string | null; before
   // minId — «o'zimdan o'chirilgan» joy: undan oldingi xabarlar bu foydalanuvchiga ko'rinmaydi
   const floor = (id?: mongoose.Types.ObjectId | null) => (opts.minId && (!id || String(opts.minId) > String(id)) ? opts.minId : id ?? null);
   if (opts.after && mongoose.isValidObjectId(opts.after)) {
-    const list = await ChatMessage.find({ roomId: oid(roomId), _id: { $gt: floor(oid(opts.after)) } }).sort({ _id: 1 }).limit(limit).lean();
+    // Ikki server bir soniyada yaratgan xabarlarning id tartibi vaqt tartibiga mos kelmasligi mumkin (id = soniya + jarayon
+    // belgisi + hisoblagich): kechroq yozilgani kichikroq id olsa, `> after` uni o'tkazib yuborardi. Shuning uchun oxirgi xabar
+    // yangi (5 s ichida) bo'lsa — o'sha soniyaning boshidan qayta olinadi (mijoz takrorlarni tashlaydi); eskisida — oddiy `> after`.
+    const after = oid(opts.after);
+    const sec = Math.floor(after.getTimestamp().getTime() / 1000);
+    const recent = Date.now() - sec * 1000 < 5000;
+    const range = recent ? { $gte: floor(mongoose.Types.ObjectId.createFromTime(sec)) } : { $gt: floor(after) };
+    const list = await ChatMessage.find({ roomId: oid(roomId), _id: range }).sort({ _id: 1 }).limit(limit).lean();
     return list.map((m) => toItem(m));
   }
   const filter: Record<string, unknown> = { roomId: oid(roomId) };
