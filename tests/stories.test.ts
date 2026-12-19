@@ -274,7 +274,7 @@ describe("storis va instant", () => {
     expect(await reactStoryAction(String(st!._id), "🔥")).toEqual({ success: true, data: { emoji: "🔥" } });
     expect(await reactStoryAction(String(st!._id), "😂")).toEqual({ success: true, data: { emoji: "😂" } });
     expect((await Story.findById(st!._id).lean())!.reactions).toMatchObject([{ emoji: "😂" }]);
-    expect(await ChatMessage.findOne({ senderId: vali._id, text: /reaksiya: 😂/ }).lean()).toBeTruthy();
+    expect(await ChatMessage.findOne({ senderId: vali._id, text: /reaksiya/ }).lean()).toBeNull(); // instant reaksiyasi chatga kelmaydi
 
     actAs(sessionFor(ali));
     expect(await reactStoryAction(String(st!._id), "🔥")).toMatchObject({ success: false }); // o'zinikiga emas

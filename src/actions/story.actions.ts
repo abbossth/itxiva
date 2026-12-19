@@ -342,8 +342,9 @@ export async function reactStoryAction(id: string, emoji: string): Promise<Resul
   if (prev?.emoji === emoji) return { success: true, data: { emoji } };
   await Story.updateOne({ _id: st._id }, { $pull: { reactions: { userId: oid(s.userId) } } });
   await Story.updateOne({ _id: st._id }, { $push: { reactions: { userId: oid(s.userId), emoji, at: new Date() } } });
-  // Egasi shaxsiy xabarni cheklagan bo'lsa ham reaksiya saqlanadi (ko'rganlar ro'yxatida ko'rinadi)
-  await sendDirect(s, ownerId, `${st.kind === "instant" ? "⚡ Instantingizga" : "📸 Storisingizga"} reaksiya: ${emoji}`).catch(() => null);
+  // Reaksiya ko'rganlar ro'yxatida ko'rinadi. Instant reaksiyalari chatga yuborilmaydi (tez-tez bosiladi — chatni to'ldirmasin);
+  // storis reaksiyasi — egasiga shaxsiy xabar (cheklagan bo'lsa ham reaksiya saqlanadi)
+  if (st.kind !== "instant") await sendDirect(s, ownerId, `📸 Storisingizga reaksiya: ${emoji}`).catch(() => null);
   return { success: true, data: { emoji } };
 }
 

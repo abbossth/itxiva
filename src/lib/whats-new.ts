@@ -29,6 +29,27 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "instant-react-no-chat-2026-12-19",
+    date: "2026-12-19",
+    audience: "student",
+    badge: "Instant",
+    title: "Instant reaksiyalari chatga kelmaydi, chatda darhol yozish",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚡",
+        title: "Chat tozaroq",
+        text: "Instantingizga bosilgan reaksiyalar endi shaxsiy chatga xabar bo'lib kelmaydi — ularni instant ochilganda ko'rganlar ro'yxatida ko'rasiz. Instantga yozilgan javob va storis reaksiyalari avvalgidek chatga keladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "⌨️",
+        title: "Darhol yozing",
+        text: "Chatda suhbatni ochganingizda kursor yozish maydonida turadi — bosib o'tirmasdan yozib ketaverasiz.",
+      },
+    ],
+  },
+  {
     id: "chat-reopen-fix-s-2026-12-19",
     date: "2026-12-19",
     audience: "student",

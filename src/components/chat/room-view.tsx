@@ -558,6 +558,21 @@ export function RoomView({
     };
   }, [mq, room.id]);
 
+  // Suhbat ochilganda kursor yozish maydonida turadi — darhol yozib ketsa bo'ladi (yoza oladigan bo'lsa, bir marta)
+  const autoFocused = useRef(false);
+  const canType = Boolean(meta?.canWrite) && !room.watching;
+  useEffect(() => {
+    if (!canType || autoFocused.current) return;
+    const id = requestAnimationFrame(() => {
+      autoFocused.current = true;
+      const el = inputRef.current;
+      if (!el || document.activeElement === el) return;
+      el.focus({ preventScroll: true });
+      el.setSelectionRange(el.value.length, el.value.length);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [canType]);
+
   // Javob tanlanganda yozish maydoniga o'tiladi
   useEffect(() => {
     if (reply) inputRef.current?.focus();
