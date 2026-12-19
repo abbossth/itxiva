@@ -402,3 +402,34 @@ describe("tayyorlik: faqat faol savollar", () => {
     expect(r.success).toBe(false);
   });
 });
+
+describe("Testlar reytingi", () => {
+  it("bir sinfdagi barcha guruhlar, tayyorlik bo'yicha; boshqa sinf va reytingdan yashirilgan o'quvchi kirmaydi; coin/login yo'q", async () => {
+    const { ali } = await setup(8);
+    await syncPracticeBank();
+    const g2 = await Group.create({ name: "8-B", grade: 8 });
+    const g9 = await Group.create({ name: "9-A", grade: 9 });
+    const zarina = await User.create({ login: "zarina", fullName: "Zarina", role: "student", passwordHash: "x", groupId: g2._id });
+    await User.create({ login: "eski", fullName: "Eski", role: "student", passwordHash: "x", groupId: g2._id, isHiddenFromLeaderboard: true });
+    await User.create({ login: "toqqiz", fullName: "To'qqizinchi", role: "student", passwordHash: "x", groupId: g9._id });
+    // Zarina — har mavzudan 10 ta to'g'ri (100%)
+    const docs: Record<string, unknown>[] = [];
+    const { getPracticeCourse } = await import("@/lib/practice/courses");
+    for (const t of getPracticeCourse("cs8").topics) {
+      const qs = await PracticeQuestion.find({ course: "cs8", topic: t.id, active: true }).limit(10).select("_id").lean();
+      for (const q of qs) docs.push({ studentId: zarina._id, questionId: q._id, course: "cs8", topic: t.id, seen: 1, correct: 1, lastCorrect: true, box: 1, dueAt: new Date(Date.now() + 86_400_000) });
+    }
+    await PracticeProgress.insertMany(docs);
+
+    actAs(sessionFor(ali));
+    const res = (await actions.loadPracticeBoard())!;
+    expect(res.meId).toBe(String(ali._id));
+    expect(res.board.rows.map((r) => [r.name, r.readiness])).toEqual([
+      ["Zarina", 100],
+      [ali.fullName, 0],
+      ["Vali Aliyev", 0],
+    ]);
+    expect(res.board.rows[0]).toMatchObject({ group: "8-B" });
+    expect(Object.keys(res.board.rows[0]).sort()).toEqual(["accuracy", "bestExam", "group", "groupId", "id", "name", "readiness", "seen", "stars", "week"]);
+  });
+});

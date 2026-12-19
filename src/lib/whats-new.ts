@@ -29,6 +29,28 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "practice-board-2026-12-19",
+    date: "2026-12-19",
+    audience: "student",
+    badge: "Testlar",
+    title: "Testlarda tayyorlik reytingi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🏆",
+        title: "Kim qancha tayyor?",
+        text: "«Testlar» bo'limida yangi reyting bor: guruhingiz va butun sinf bo'yicha kim necha foiz tayyor, nechta yulduz yig'gan, imtihon sinovidagi eng yaxshi bali va shu haftada nechta savol yechgani. O'z o'rningiz alohida belgilanadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "📎",
+        title: "Namuna va yo'riqnoma — pastda",
+        text: "Namuna testlari va choraklik loyiha yo'riqnomasi sahifaning eng pastiga, yig'ilgan bo'limga ko'chdi — bosib ochasiz.",
+      },
+    ],
+    cta: { label: "Reytingni ko'rish", href: "/practice" },
+  },
+  {
     id: "instant-react-no-chat-2026-12-19",
     date: "2026-12-19",
     audience: "student",

@@ -1,5 +1,6 @@
 "use server";
 
+import { practiceBoard, type PracticeBoard } from "@/lib/practice/leaderboard";
 import { requireStudent } from "@/lib/auth/guards";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { cachedAi, aiCacheKey } from "@/lib/ai/cache";
@@ -54,6 +55,19 @@ export async function loadPracticeHub(): Promise<HubResult> {
   const settings = await getPracticeSettings();
   if (!settings.enabled) return { state: "closed" };
   return { state: "ok", hub: await getHub(user.userId, course) };
+}
+
+export type PracticeBoardResult = { board: PracticeBoard; meId: string; myGroupId: string | null; grade: number | null } | null;
+
+/** «Testlar» reytingi: guruhim va butun sinf bo'yicha (bo'lim yopiq yoki kurs yo'q bo'lsa — null) */
+export async function loadPracticeBoard(): Promise<PracticeBoardResult> {
+  const { user, course } = await studentScope();
+  if (!course) return null;
+  await ready();
+  if (!(await getPracticeSettings()).enabled) return null;
+  const board = await practiceBoard(course);
+  const mine = board.rows.find((r) => r.id === user.userId);
+  return { board, meId: user.userId, myGroupId: mine?.groupId ?? (user.groupId ? String(user.groupId) : null), grade: course.grades.length === 1 ? course.grades[0] : null };
 }
 
 export type PracticeHomeSummary = { examTitle: string; readiness: number; seen: number; due: number };
