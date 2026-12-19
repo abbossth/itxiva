@@ -33,13 +33,19 @@ export const NEWS: NewsItem[] = [
     date: "2026-12-19",
     audience: "mentor",
     badge: "Imtihon",
-    title: "Tekshirilmagan imtihon javoblari — bitta tugma bilan",
+    title: "Imtihon javoblarini bir tugmada baholash; Testlar jadvali o'zi yangilanadi",
     slides: [
       {
         art: "emoji",
         emoji: "🤖",
         title: "Hammasini AI bilan baholash",
         text: "«Imtihonlar» sahifasining tepasida tekshirilmagan urinishlar kartasi chiqadi: qaysi imtihonda nechta. «Ko'rib chiqish» → ro'yxat (hech narsa o'zgarmaydi) → «AI bilan baholash»: ochiq javoblar bepul AI bilan namunaviy javobga qarab baholanadi, o'tdi/o'tmadi hisoblanadi. Siz qo'ygan baholar o'zgarmaydi; loyiha, GitHub va «qo'lda» savollarni o'zingiz baholaysiz (imtihon sahifasiga havola bor).",
+      },
+      {
+        art: "emoji",
+        emoji: "🔄",
+        title: "Testlar statistikasi o'zi yangilanadi",
+        text: "Ustoz → Testlar: o'quvchilar × mavzular jadvali endi har 30 soniyada o'zi yangilanadi (darsdagi test natijalari kabi) — sahifani qayta ochish shart emas. Yangilash tugmasi ham bor.",
       },
     ],
     cta: { label: "Imtihonlar", href: "/mentor/exams" },

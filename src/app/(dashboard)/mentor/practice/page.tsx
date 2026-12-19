@@ -3,6 +3,7 @@ import { requireMentorPage } from "@/lib/auth/guards";
 import { loadPracticeGroupStats, loadPracticeGroups, loadPracticeSettings } from "@/actions/practice-mentor.actions";
 import { MentorGroupPicker, MentorStats, PracticeSettingsCard } from "@/components/practice/mentor-stats";
 import { PageHeader } from "@/components/ui/page-header";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { loadSampleGroupResults } from "@/actions/sample.actions";
 import { SampleGroupResults } from "@/components/practice/sample/sample-mentor";
 import { Card } from "@/components/ui/card";
@@ -22,7 +23,14 @@ export default async function MentorPracticePage({ searchParams }: { searchParam
 
   return (
     <div className="space-y-4 pb-16">
-      <PageHeader icon={BarChart3} title="Testlar statistikasi" subtitle="Har bir o'quvchi qancha ishladi, qaysi mavzuda qiynalyapti va imtihonga qanchalik tayyor" actions={<MentorGroupPicker groups={groups} current={current?.id ?? null} />} />
+      <PageHeader icon={BarChart3} title="Testlar statistikasi" subtitle="Har bir o'quvchi qancha ishladi, qaysi mavzuda qiynalyapti va imtihonga qanchalik tayyor" actions={
+          <div className="flex items-center gap-2">
+            {/* O'quvchilar × mavzular jadvali o'zi har 30 soniyada yangilanadi (darsdagi test natijalari kabi) */}
+            {current && <RefreshButton intervalMs={30_000} />}
+            <MentorGroupPicker groups={groups} current={current?.id ?? null} />
+          </div>
+        }
+      />
       <ReadyBonusCard />
       {!current ? (
         <Card className="p-8 text-center text-slate-500">8, 9, 10 yoki 11-sinf guruhlari yo&apos;q</Card>
