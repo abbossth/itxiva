@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { purgeHiddenChatRooms } from "@/lib/chat/hidden-rooms";
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { notifyFinishedExams, sendHomeworkDueReminders } from "@/lib/notifications/scheduled";
 import { runGamificationCron } from "@/lib/gamification/cron";
@@ -72,7 +73,12 @@ export async function GET(req: NextRequest) {
         console.error("Chat media cleanup error:", error);
         return null;
       });
-    return NextResponse.json({ ok: true, homework, examsNotified: exams, gamification, aiRetry, homeworkPenalties, monthlyHomework, quizPlaces, coinRecovery, examRewards, lessonDates, chatVoiceDeleted });
+    // O'quvchilar o'chirgan (yashirilgan) suhbatlar: 30 kun ustoz kuzatuvida turadi, keyin xonasi ham tozalanadi
+    const hiddenRoomsPurged = await purgeHiddenChatRooms(chatCutoff).catch((error) => {
+      console.error("Hidden chat rooms purge error:", error);
+      return null;
+    });
+    return NextResponse.json({ ok: true, homework, examsNotified: exams, gamification, aiRetry, homeworkPenalties, monthlyHomework, quizPlaces, coinRecovery, examRewards, lessonDates, chatVoiceDeleted, hiddenRoomsPurged });
   } catch (error) {
     console.error("Daily cron error:", error);
     return NextResponse.json({ ok: false }, { status: 500 });

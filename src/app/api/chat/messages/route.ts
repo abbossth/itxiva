@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth/guards";
 import { connectToDatabase } from "@/lib/db/connect";
 import { ChatRead, ChatRoom } from "@/lib/db/models/chat.model";
 import { User } from "@/lib/db/models/user.model";
-import { canMarkRead, canRead, canWrite, loadChanged, loadMessages, markRead, markSeen, roomReaders, typingIn } from "@/lib/chat/core";
+import { canMarkRead, canRead, canWrite, loadChanged, loadMessages, markRead, markSeen, revealsDeleted, roomReaders, typingIn } from "@/lib/chat/core";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { clearedAtOf, roomPresence, touchPresence } from "@/lib/chat/presence";
 
@@ -32,9 +32,11 @@ export async function GET(req: NextRequest) {
     // «O'zimdan o'chirilgan» joydan oldingi xabarlar ko'rsatilmaydi
     const clearedAt = await clearedAtOf(String(room._id), user.userId);
     const minId = clearedAt ? mongoose.Types.ObjectId.createFromTime(Math.floor(clearedAt.getTime() / 1000) + 1) : null;
-    const messages = await loadMessages(room._id, { after: p.get("after"), before: p.get("before"), limit: 30, minId });
+    // Ustoz kuzatuvida o'chirilgan xabarlar ham ko'rinadi (a'zolar bilmaydi)
+    const reveal = revealsDeleted(room, v);
+    const messages = await loadMessages(room._id, { after: p.get("after"), before: p.get("before"), limit: 30, minId, reveal });
     const sinceRaw = Number(p.get("since"));
-    const changed = Number.isFinite(sinceRaw) && sinceRaw > 0 ? await loadChanged(room._id, new Date(sinceRaw), minId) : [];
+    const changed = Number.isFinite(sinceRaw) && sinceRaw > 0 ? await loadChanged(room._id, new Date(sinceRaw), minId, reveal) : [];
     const presence = p.get("before") ? null : await roomPresence(room, user.userId, user.role);
     const last = messages[messages.length - 1];
     // Birinchi yuklashda: qaysi xabargacha o'qilgan edi (belgilashdan OLDIN) — «Yangi xabarlar» chizig'i aynan shu joyga qo'yiladi

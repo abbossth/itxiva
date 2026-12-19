@@ -95,8 +95,8 @@ describe("chat: suhbatni o'chirish", () => {
     expect((await core.listRooms(v(ali))).some((r) => r.id === dm.data.roomId)).toBe(true);
   });
 
-  it("ikkalamizdan: faqat ishtirokchi o'chira oladi, xabarlar va suhbat butunlay ketadi", async () => {
-    const { ali, vali, guli } = await seed();
+  it("ikkalamizdan: faqat ishtirokchi o'chira oladi; o'quvchilarga yo'qoladi, ustoz kuzatuvida 30 kun qoladi; qayta yozishsa — yangi toza suhbat", async () => {
+    const { ali, vali, guli, mentor, v } = await seed();
     as(ali);
     const dm = await chat.openDirectChatAction(String(vali._id));
     if (!dm.success) throw new Error(dm.error);
@@ -104,7 +104,33 @@ describe("chat: suhbatni o'chirish", () => {
     as(guli);
     expect((await chat.deleteDirectChatAction(dm.data.roomId)).success).toBe(false);
     as(vali);
+    await chat.sendChatMessageAction(dm.data.roomId, "buni o'chiraman");
+    const last = await ChatMessage.findOne({ roomId: dm.data.roomId }).sort({ _id: -1 }).lean();
+    expect((await chat.deleteChatMessageAction(String(last!._id))).success).toBe(true);
     expect((await chat.deleteDirectChatAction(dm.data.roomId)).success).toBe(true);
+    // O'quvchilarga — yo'q
+    expect((await core.listRooms(v(ali))).some((r) => r.id === dm.data.roomId)).toBe(false);
+    expect((await core.listRooms(v(vali))).some((r) => r.id === dm.data.roomId)).toBe(false);
+    expect((await chat.sendChatMessageAction(dm.data.roomId, "?")).success).toBe(false);
+    // Ustoz kuzatuvida — bor, o'chirilgan xabar ham matni bilan
+    expect(await ChatMessage.countDocuments({ roomId: dm.data.roomId })).toBe(2);
+    const watched = (await core.listRooms(v(mentor), { watch: true })).find((r) => r.id === dm.data.roomId);
+    expect(watched).toMatchObject({ hiddenByMembers: true });
+    const room = await ChatRoom.findById(dm.data.roomId).lean();
+    expect(core.revealsDeleted(room!, v(mentor))).toBe(true);
+    expect(core.revealsDeleted(room!, v(ali))).toBe(false);
+    const msgs = await core.loadMessages(dm.data.roomId, { limit: 10, reveal: true });
+    expect(msgs.find((m) => m.text === "buni o'chiraman")).toMatchObject({ removed: true, deleted: false });
+    expect((await core.loadMessages(dm.data.roomId, { limit: 10 })).find((m) => m.id === String(last!._id))).toMatchObject({ deleted: true, text: "" });
+    // Qayta yozishsa — yangi, bo'sh suhbat (eskisi ularga qaytmaydi)
+    as(ali);
+    const again = await chat.openDirectChatAction(String(vali._id));
+    expect(again.success && again.data.roomId).not.toBe(dm.data.roomId);
+    expect(await ChatMessage.countDocuments({ roomId: again.success ? again.data.roomId : null })).toBe(0);
+    // 30 kundan keyin — tozalanadi
+    const { purgeHiddenChatRooms } = await import("@/lib/chat/hidden-rooms");
+    expect(await purgeHiddenChatRooms(new Date(Date.now() - 86_400_000))).toBe(0);
+    expect(await purgeHiddenChatRooms(new Date(Date.now() + 1000))).toBe(1);
     expect(await ChatRoom.exists({ _id: dm.data.roomId })).toBeNull();
     expect(await ChatMessage.countDocuments({ roomId: dm.data.roomId })).toBe(0);
   });
@@ -120,7 +146,10 @@ describe("chat: suhbatni o'chirish", () => {
     expect((await ChatRoom.findById(g.data.roomId).lean())!.members.map(String)).not.toContain(String(vali._id));
     as(ali);
     expect((await chat.deleteChatGroupAction(g.data.roomId)).success).toBe(true);
-    expect(await ChatRoom.exists({ _id: g.data.roomId })).toBeNull();
+    // O'quvchi o'chirgan guruh: a'zolarga yo'q, kuzatuvda bor
+    expect((await ChatRoom.findById(g.data.roomId).lean())?.hiddenAt).toBeInstanceOf(Date);
+    as(guli);
+    expect((await chat.sendChatMessageAction(g.data.roomId, "?")).success).toBe(false);
   });
 });
 

@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { connectToDatabase } from "@/lib/db/connect";
 import { ChatMessage, ChatRoom } from "@/lib/db/models/chat.model";
-import { canEditRoomAvatar, canRead, canWrite, postChatMessage } from "@/lib/chat/core";
+import { canEditRoomAvatar, canRead, canWrite, postChatMessage, revealsDeleted } from "@/lib/chat/core";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getDownloadPresignedUrl, getUploadPresignedUrl, uploadBuffer } from "@/lib/storage/r2";
 import { User } from "@/lib/db/models/user.model";
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
     }
     const v = { userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName };
     await connectToDatabase();
-    const room = await ChatRoom.findById(roomId).select("kind groupId members onlyAdmins ownerId admins").lean();
+    const room = await ChatRoom.findById(roomId).select("kind groupId members onlyAdmins ownerId admins hiddenAt").lean();
     if (!room || !canRead(room, v)) return err("Suhbat topilmadi", 404);
     // Yozish huquqi yuklashdan OLDIN tekshiriladi (omborga keraksiz fayl tushmasin)
     if (!canWrite(room, v)) return err("Bu suhbatga yoza olmaysiz", 403);
@@ -144,7 +144,7 @@ async function videoNote(req: NextRequest, user: Viewer) {
   if (size > NOTE_MAX_BYTES) return err("Video juda katta (12 MB gacha)");
   const v = { userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName };
   await connectToDatabase();
-  const room = await ChatRoom.findById(roomId).select("kind groupId members onlyAdmins ownerId admins").lean();
+  const room = await ChatRoom.findById(roomId).select("kind groupId members onlyAdmins ownerId admins hiddenAt").lean();
   if (!room || !canRead(room, v)) return err("Suhbat topilmadi", 404);
   if (!canWrite(room, v)) return err("Bu suhbatga yoza olmaysiz", 403);
   const prefix = `chat/note/${roomId}/${user.userId}-`;
@@ -192,7 +192,7 @@ export async function GET(req: NextRequest) {
   if (roomParam) {
     if (!mongoose.isValidObjectId(roomParam)) return err("Topilmadi", 404);
     await connectToDatabase();
-    const room = await ChatRoom.findById(roomParam).select("kind groupId members avatar").lean();
+    const room = await ChatRoom.findById(roomParam).select("kind groupId members avatar hiddenAt").lean();
     const v = { userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName };
     if (!room?.avatar?.key || !canRead(room, v)) return err("Topilmadi", 404);
     const url = await getDownloadPresignedUrl({ key: room.avatar.key, expiresInSeconds: 3600 });
@@ -204,10 +204,12 @@ export async function GET(req: NextRequest) {
   await connectToDatabase();
   const msg = await ChatMessage.findById(id).select("roomId voice videoNote image file deletedAt").lean();
   const key = msg?.image?.key ?? msg?.voice?.key ?? msg?.videoNote?.key ?? msg?.file?.key;
-  if (!msg || !key || msg.deletedAt) return err("Topilmadi", 404);
-  const room = await ChatRoom.findById(msg.roomId).select("kind groupId members").lean();
+  if (!msg || !key) return err("Topilmadi", 404);
+  const room = await ChatRoom.findById(msg.roomId).select("kind groupId members hiddenAt").lean();
   const v = { userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName };
   if (!room || !canRead(room, v)) return err("Topilmadi", 404);
+  // O'chirilgan xabar fayli — faqat ustoz kuzatuvida
+  if (msg.deletedAt && !revealsDeleted(room, v)) return err("Topilmadi", 404);
   // Fayl — asl nomi bilan yuklab olinadi (brauzerda ochilmaydi)
   const url = await getDownloadPresignedUrl({ key, expiresInSeconds: 600, ...(msg.file?.key ? { downloadName: msg.file.name } : {}) });
   // Brauzer bir xil xabarni 5 daqiqa qayta so'ramasin (havola 10 daqiqa amal qiladi)

@@ -378,8 +378,8 @@ export async function leaveChatGroupAction(roomId: string): Promise<Result<{ lef
     if (!room || room.kind !== "custom" || !room.members.some((m) => String(m) === v.userId)) return fail("Guruh topilmadi");
     const rest = room.members.filter((m) => String(m) !== v.userId);
     if (rest.length === 0) {
-      await ChatMessage.deleteMany({ roomId: room._id });
-      await ChatRoom.deleteOne({ _id: room._id });
+      // Oxirgi a'zo chiqdi: guruh o'quvchilarga yo'qoladi, ustoz kuzatuvida 30 kun qoladi (keyin tozalanadi)
+      await ChatRoom.updateOne({ _id: room._id }, { $set: { hiddenAt: new Date() } });
       return { success: true, data: { left: true } };
     }
     // Egasi chiqsa — guruh avval adminga, admin bo'lmasa birinchi a'zoga o'tadi
@@ -507,6 +507,11 @@ export async function deleteChatGroupAction(roomId: string): Promise<Result<{ de
     const room = await ChatRoom.findById(roomId).lean();
     if (!room || room.kind !== "custom") return fail("Guruh topilmadi");
     if (String(room.ownerId) !== v.userId && v.role !== "mentor") return fail("Guruhni faqat egasi o'chira oladi");
+    if (v.role === "student") {
+      // O'quvchi o'chirgan guruh: a'zolarga yo'qoladi, ustoz kuzatuvida 30 kun qoladi (keyin tozalanadi)
+      await ChatRoom.updateOne({ _id: room._id }, { $set: { hiddenAt: new Date() } });
+      return { success: true, data: { deleted: true } };
+    }
     await ChatMessage.deleteMany({ roomId: room._id });
     await ChatRoom.deleteOne({ _id: room._id });
     if (v.role === "mentor") await AuditLog.create({ actorId: v.userId, action: "CHAT_DELETE_GROUP", details: { roomId: room._id, name: room.name } });
@@ -848,9 +853,11 @@ export async function deleteDirectChatAction(roomId: string): Promise<Result<{ d
     await connectToDatabase();
     const room = await ChatRoom.findById(roomId).lean();
     if (!room || room.kind !== "dm" || !room.members.some((m) => String(m) === v.userId)) return fail("Suhbat topilmadi");
-    const removed = await ChatMessage.deleteMany({ roomId: room._id });
+    // Ikkala tomonga yo'qoladi, lekin ustoz kuzatuvida 30 kun qoladi (xabarlar o'z muddatida o'chadi, xona — kunlik cron).
+    // Kalit almashtiriladi: yana yozishsa — yangi, toza suhbat ochiladi (eski xabarlar ularga qaytmaydi)
+    const removed = { deletedCount: await ChatMessage.countDocuments({ roomId: room._id }) };
     await ChatRead.deleteMany({ roomId: room._id });
-    await ChatRoom.deleteOne({ _id: room._id });
+    await ChatRoom.updateOne({ _id: room._id }, { $set: { hiddenAt: new Date(), dmKey: `${room.dmKey ?? "dm"}#del${Date.now()}` } });
     forgetClearedAt(String(room._id));
     // Xavfsizlik: kim, qaysi suhbatni o'chirgani qayd qilinadi (shikoyatlar AuditLog'da alohida saqlanadi)
     await AuditLog.create({ actorId: v.userId, action: "CHAT_DELETE_DM", details: { roomId: room._id, members: room.members, messages: removed.deletedCount ?? 0 } });

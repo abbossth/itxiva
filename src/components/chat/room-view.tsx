@@ -1246,7 +1246,7 @@ export function RoomView({
           </p>
           {(() => {
             const line = presenceLine(room, presence, now);
-            const body = typing.length ? (room.kind === "dm" ? <TypingText /> : <>{typing.join(", ")} <TypingText /></>) : room.watching ? "Kuzatuv rejimi — siz a'zo emassiz" : line?.text ?? room.subtitle;
+            const body = typing.length ? (room.kind === "dm" ? <TypingText /> : <>{typing.join(", ")} <TypingText /></>) : room.watching ? (room.hiddenByMembers ? "🗑 A'zolar o'chirgan — faqat sizga ko'rinadi" : "Kuzatuv rejimi — siz a'zo emassiz") : line?.text ?? room.subtitle;
             const cls = cn("block max-w-full truncate text-left text-xs", typing.length || line?.online ? "font-semibold text-teal-600 dark:text-teal-400" : "text-slate-500");
             return room.kind !== "dm" && !typing.length ? (
               <button type="button" onClick={() => setPeople(true)} className={cn(cls, "cursor-pointer hover:underline")} title="A'zolar va kim onlayn">
@@ -1940,6 +1940,8 @@ const Bubble = memo(function Bubble({
   onAction: (a: Action) => void;
 }) {
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Bosib turish menyuni ochdi: qo'yib yuborilgandagi «bosish» video/ovozni ishga tushirmasin */
+  const pressFired = useRef(false);
   const prefs = useChatPrefs();
   const cancelPress = () => {
     if (press.current) clearTimeout(press.current);
@@ -1956,7 +1958,18 @@ const Bubble = memo(function Bubble({
     },
     onTouchStart: (e: React.TouchEvent) => {
       const t = e.touches[0];
-      press.current = setTimeout(() => onAction({ t: "menu", m, x: t.clientX, y: t.clientY }), 450);
+      pressFired.current = false;
+      press.current = setTimeout(() => {
+        pressFired.current = true;
+        navigator.vibrate?.(10);
+        onAction({ t: "menu", m, x: t.clientX, y: t.clientY });
+      }, 450);
+    },
+    onClickCapture: (e: React.MouseEvent) => {
+      if (!pressFired.current) return;
+      pressFired.current = false;
+      e.preventDefault();
+      e.stopPropagation();
     },
     onTouchEnd: cancelPress,
     onTouchMove: cancelPress,
@@ -1970,6 +1983,7 @@ const Bubble = memo(function Bubble({
   };
   const stamp = (
     <span className={cn("ml-2 inline-flex translate-y-0.5 items-center gap-0.5 whitespace-nowrap text-[10px]", bare ? "text-slate-400" : mine ? "text-teal-100" : "text-slate-400")}>
+      {m.removed && <span className={cn("mr-1 font-semibold not-italic", mine ? "text-rose-200" : "text-rose-500")} title="A'zo o'chirgan — faqat kuzatuvda ko'rinadi">🗑 o&apos;chirilgan</span>}
       {m.edited && <span className="mr-0.5 italic">tahrirlandi</span>}
       {timeOf(m.at)}
       {mine &&
@@ -2020,7 +2034,8 @@ const Bubble = memo(function Bubble({
         <div
           {...handlers}
           className={cn(
-            "relative min-w-0 max-w-full select-text [overflow-wrap:anywhere]",
+            // Telefonda bosib turish — menyu (matnni belgilash va brauzer menyusi emas; nusxa — menyudagi «Nusxa olish»)
+            "relative min-w-0 max-w-full select-text [overflow-wrap:anywhere] [@media(hover:none)]:select-none [-webkit-touch-callout:none]",
             CHAT_FONT_CLASS[prefs.fontSize],
             bare
               ? "px-1"

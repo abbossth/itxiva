@@ -29,6 +29,36 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "chat-long-press-menu-2026-12-20",
+    date: "2026-12-20",
+    audience: "student",
+    badge: "Chat",
+    title: "Bosib turing — menyu chiqadi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "👆",
+        title: "Belgilash emas, menyu",
+        text: "Telefonda xabarni (matn, ovozli, video yoki fayl) bosib tursangiz, endi matn belgilanib qolmaydi — darhol menyu chiqadi: javob berish, reaksiya, uzatish, nusxa olish va boshqalar. Menyu ochilgach video yoki ovoz o'z-o'zidan ijro etilmaydi.",
+      },
+    ],
+  },
+  {
+    id: "mentor-chat-watch-keep-2026-12-20",
+    date: "2026-12-20",
+    audience: "mentor",
+    badge: "Chat",
+    title: "Kuzatuv: o'chirilgani ham 30 kun qoladi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🗑",
+        title: "O'quvchilar bilmaydi",
+        text: "O'quvchilar xabarni, shaxsiy suhbatni («ikkalamizdan o'chirish») yoki o'z guruhini o'chirsa — ularga yo'qoladi, lekin «Kuzatuv»da 30 kun qoladi: o'chirilgan xabar matni bilan «🗑 o'chirilgan» belgisida, o'chirilgan suhbat «A'zolar o'chirgan» deb ko'rinadi. Ular qayta yozishsa — yangi, toza suhbat ochiladi, eski xabarlar ularga qaytmaydi. Hammasi faqat 30 kun to'lganda bazadan o'chadi. Bu e'lon faqat ustozlarga ko'rinadi. Telefonda xabarni bosib turish endi belgilash emas, menyu ochadi.",
+      },
+    ],
+  },
+  {
     id: "mentor-chat-watch-sides-2026-12-20",
     date: "2026-12-20",
     audience: "mentor",

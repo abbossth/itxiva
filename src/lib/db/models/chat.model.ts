@@ -26,6 +26,8 @@ export interface IChatRoom {
   lastMessage?: { text: string; senderName: string } | null;
   /** Guruh rasmi (R2: chat/avatar/…); v — o'zgargan vaqt (brauzer keshi yangilansin) */
   avatar?: { key: string; v: number } | null;
+  /** O'quvchilar o'chirgan suhbat/guruh: ularga ko'rinmaydi, faqat ustoz kuzatuvida qoladi; 30 kundan keyin tozalanadi */
+  hiddenAt?: Date | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -43,6 +45,7 @@ const ChatRoomSchema = new Schema<IChatRoom>(
     lastMessageAt: { type: Date, default: null },
     lastMessage: { type: new Schema({ text: String, senderName: String }, { _id: false }), default: null },
     avatar: { type: new Schema({ key: String, v: Number }, { _id: false }), default: null },
+    hiddenAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

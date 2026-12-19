@@ -115,7 +115,7 @@ describe("chat: shaxsiy xabar va guruhlar", () => {
     expect(room!.members.map(String)).toEqual([String(vali._id)]);
     as(vali);
     await chat.leaveChatGroupAction(g.data.roomId);
-    expect(await ChatRoom.findById(g.data.roomId)).toBeNull(); // hech kim qolmadi — guruh o'chdi
+    expect((await ChatRoom.findById(g.data.roomId).lean())?.hiddenAt).toBeInstanceOf(Date); // hech kim qolmadi — guruh yashirildi (kuzatuvda 30 kun)
   });
 
   it("guruh nomi va a'zolarsiz guruh rad etiladi", async () => {
@@ -346,10 +346,11 @@ describe("chat: guruh boshqaruvi va xavfsizlik", () => {
     as(ali);
     await chat.leaveChatGroupAction(g.data.roomId);
     expect(String((await ChatRoom.findById(g.data.roomId).lean())!.ownerId)).toBe(String(vali._id));
-    // Egasi guruhni o'chiradi — xabarlar ham o'chadi
+    // Egasi (o'quvchi) guruhni o'chiradi — a'zolarga yo'qoladi, xabarlar ustoz kuzatuvida 30 kun qoladi
     as(vali);
     expect((await chat.deleteChatGroupAction(g.data.roomId)).success).toBe(true);
-    expect(await ChatMessage.countDocuments({ roomId: g.data.roomId })).toBe(0);
+    expect((await core.listRooms(v(guli))).some((r) => r.id === g.data.roomId)).toBe(false);
+    expect(await ChatMessage.countDocuments({ roomId: g.data.roomId })).toBeGreaterThan(0);
   });
 
   it("bloklangan odam shaxsiy xabar yoza olmaydi va guruhga qo'sha olmaydi; ustozni bloklab bo'lmaydi", async () => {
