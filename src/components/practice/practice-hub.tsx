@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { useToast } from "@/components/ui/toast";
 import { cn, formatDateTimeUz, formatDateUz } from "@/lib/utils";
-import { isLevelUnlocked, EXAM_CHOICE, EXAM_TEXT, EXAM_MINUTES, EXAM_PASS } from "@/lib/practice/engine";
+import { isLevelUnlocked, EXAM_CHOICE, EXAM_TEXT, EXAM_MINUTES, EXAM_PASS, TOPIC_MIN_ANSWERS } from "@/lib/practice/engine";
 import { practiceCoachAction, startPracticeAction } from "@/actions/practice.actions";
 import type { AdviceView, HubTopic, PracticeHub as Hub } from "@/lib/practice/views";
 import type { PracticeAttemptKind, PracticeLevel } from "@/lib/practice/types";
@@ -246,6 +246,8 @@ export function PracticeHub({ hub }: { hub: Hub }) {
           </div>
         )}
       </Card>
+
+      <ToFullCard hub={hub} onReview={() => start("review")} reviewBusy={isBusy("review")} onTopic={setSheet} />
 
       <TodayPlan hub={hub} start={start} isBusy={isBusy} onExam={() => setExamOpen(true)} />
 
@@ -796,6 +798,87 @@ function CoachCard({ enabled }: { enabled: boolean }) {
       <Button size="sm" variant="outline" onClick={load} isLoading={loading} disabled={!enabled} className="shrink-0 border-violet-300 text-violet-700 dark:text-violet-300 dark:border-violet-500/40">
         {loading ? "10–20 soniya…" : "Tahlil qilish"}
       </Button>
+    </Card>
+  );
+}
+
+/**
+ * 100% gacha nima qoldi: har mavzu ko'rsatkichi = to'g'ri javoblar ulushi × qamrov (kamida 10 ta savol). Biror savolning
+ * oxirgi javobi xato bo'lsa, mavzu 100 bo'lmaydi — shu xatolar va kam ishlangan mavzular aniq ko'rsatiladi.
+ */
+function ToFullCard({ hub, onReview, reviewBusy, onTopic }: { hub: Hub; onReview: () => void; reviewBusy: boolean; onTopic: (t: HubTopic) => void }) {
+  const [all, setAll] = useState(false);
+  const gaps = useMemo(
+    () =>
+      hub.chapters
+        .flatMap((c) => c.topics)
+        .filter((t) => t.score < 100)
+        .map((t) => ({ t, wrong: Math.max(0, t.answered - t.correct), need: Math.max(0, TOPIC_MIN_ANSWERS - t.answered) }))
+        .sort((a, b) => b.t.score - a.t.score),
+    [hub.chapters]
+  );
+  if (hub.seenQuestions === 0 || gaps.length === 0) return null;
+  const wrong = gaps.reduce((n, g) => n + g.wrong, 0);
+  const need = gaps.reduce((n, g) => n + g.need, 0);
+  const shown = all ? gaps : gaps.slice(0, 6);
+  return (
+    <Card className="p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="font-bold">100% gacha nima qoldi</h3>
+          <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
+            {wrong > 0 && (
+              <>
+                <b className="tabular-nums text-rose-600 dark:text-rose-400">{wrong} ta xato javob</b>ni qayta to&apos;g&apos;ri yeching
+              </>
+            )}
+            {wrong > 0 && need > 0 && " va "}
+            {need > 0 && (
+              <>
+                yana <b className="tabular-nums">{need} ta savol</b> yeching (har mavzuda kamida {TOPIC_MIN_ANSWERS} ta)
+              </>
+            )}
+            {" "}— {gaps.length} ta mavzu hali 100% emas.
+          </p>
+        </div>
+        {wrong > 0 && (
+          <Button onClick={onReview} isLoading={reviewBusy} disabled={hub.dueCount === 0} className="shrink-0 gap-1.5">
+            <RotateCcw className="h-4 w-4" /> Xatolarni tuzatish{hub.dueCount > 0 ? ` (${hub.dueCount})` : ""}
+          </Button>
+        )}
+      </div>
+      <ul className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
+        {shown.map(({ t, wrong: w, need: n }) => (
+          <li key={t.id} className="flex items-center gap-3 py-2">
+            <span className="text-lg" aria-hidden>
+              {t.emoji}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">{t.short}</span>
+              <span className="block text-xs text-slate-500">
+                {t.answered === 0
+                  ? "Hali boshlanmagan"
+                  : [w > 0 ? `${w} ta xato javob` : "", n > 0 ? `yana ${n} ta savol` : ""].filter(Boolean).join(" · ")}
+              </span>
+            </span>
+            <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-xs font-bold tabular-nums", scoreTone(t.score))}>{t.score}%</span>
+            {w > 0 && n === 0 ? (
+              <button type="button" onClick={onReview} disabled={hub.dueCount === 0 || reviewBusy} className="min-h-[32px] shrink-0 rounded-lg px-2 text-xs font-bold text-teal-700 hover:bg-teal-50 disabled:opacity-50 dark:text-teal-300 dark:hover:bg-teal-500/10">
+                Tuzatish
+              </button>
+            ) : (
+              <button type="button" onClick={() => onTopic(t)} className="min-h-[32px] shrink-0 rounded-lg px-2 text-xs font-bold text-teal-700 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-500/10">
+                Davom etish
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {gaps.length > 6 && (
+        <button type="button" onClick={() => setAll((v) => !v)} className="mt-1 min-h-[36px] w-full rounded-xl text-xs font-bold text-teal-700 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-500/10">
+          {all ? "Qisqartirish" : `Hammasini ko'rsatish (${gaps.length})`}
+        </button>
+      )}
     </Card>
   );
 }

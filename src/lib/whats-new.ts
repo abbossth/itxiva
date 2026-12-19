@@ -29,6 +29,22 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "practice-to-full-2026-12-19",
+    date: "2026-12-19",
+    audience: "student",
+    badge: "Testlar",
+    title: "100% gacha nima qolganini ko'ring",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎯",
+        title: "Aniq ro'yxat",
+        text: "«Testlar» bo'limida yangi «100% gacha nima qoldi» kartasi bor: qaysi mavzuda nechta xato javob qolgani yoki yana nechta savol yechish kerakligi. Mavzu 100% bo'lishi uchun undagi har bir savolga oxirgi javobingiz to'g'ri bo'lishi kerak — «Xatolarni tuzatish» tugmasi o'sha savollarni qayta beradi.",
+      },
+    ],
+    cta: { label: "Testlarni ochish", href: "/practice" },
+  },
+  {
     id: "mentor-bulk-exam-grading-2026-12-19",
     date: "2026-12-19",
     audience: "mentor",
