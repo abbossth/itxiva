@@ -316,6 +316,8 @@ export interface ChatMessageItem {
   videoNote: { duration: number } | null;
   /** Rasm: ko'rish manzili /api/chat/media?m=<id> */
   image: { width: number; height: number } | null;
+  /** Fayl: yuklab olish manzili /api/chat/media?m=<id> */
+  file: { name: string; size: number } | null;
   /** Stiker (emoji yoki animatsiyali premium "a:…") */
   sticker: string | null;
   /** GIF (o'z to'plamimiz, "g:…") */
@@ -363,6 +365,7 @@ export function toItem(m: {
   voice?: { duration: number } | null;
   videoNote?: { duration: number } | null;
   image?: { width: number; height: number } | null;
+  file?: { name: string; size: number } | null;
   sticker?: string | null;
   gif?: string | null;
   news?: string | null;
@@ -387,6 +390,7 @@ export function toItem(m: {
     voice: m.voice && !gone ? { duration: m.voice.duration } : null,
     videoNote: m.videoNote && !gone ? { duration: m.videoNote.duration } : null,
     image: m.image && !gone ? { width: m.image.width, height: m.image.height } : null,
+    file: m.file && !gone ? { name: m.file.name, size: m.file.size } : null,
     sticker: m.sticker && !gone ? m.sticker : null,
     gif: m.gif && !gone ? m.gif : null,
     senderStyle: null,
@@ -620,13 +624,14 @@ export async function loadChanged(roomId: Id, since: Date, minId?: mongoose.Type
 }
 
 /** Xabar tavsifi: ro'yxatda, iqtibosda va bildirishnomada */
-export function previewOf(m: { text?: string; voice?: unknown; videoNote?: unknown; image?: unknown; sticker?: string | null; gif?: string | null; news?: string | null }): string {
+export function previewOf(m: { text?: string; voice?: unknown; videoNote?: unknown; image?: unknown; file?: { name: string } | null; sticker?: string | null; gif?: string | null; news?: string | null }): string {
   if (m.news) return `📢 ${newsCard(m.news)?.title ?? "Yangilik"}`;
   if (m.gif) return `🎞️ GIF${gifOf(m.gif) ? ` · ${gifOf(m.gif)!.caption}` : ""}`;
   if (m.sticker) return `${premiumSticker(m.sticker)?.emoji ?? m.sticker} Stiker`;
   if (m.voice) return "🎤 Ovozli xabar";
   if (m.videoNote) return "📹 Video xabar";
   if (m.image) return m.text ? `🖼 ${m.text}` : "🖼 Rasm";
+  if (m.file) return m.text ? `📎 ${m.file.name} · ${m.text}` : `📎 ${m.file.name}`;
   return m.text ?? "";
 }
 
@@ -658,6 +663,7 @@ export async function postChatMessage(
     voice?: { key: string; mime: string; duration: number; size: number };
     videoNote?: { key: string; mime: string; duration: number; size: number };
     image?: { key: string; mime: string; width: number; height: number; size: number };
+    file?: { key: string; name: string; mime: string; size: number };
     sticker?: string;
     gif?: string;
     replyToId?: string | null;
@@ -687,7 +693,7 @@ export async function postChatMessage(
   let replyTo: { id: mongoose.Types.ObjectId; senderName: string; text: string } | null = null;
   let replyToUserId: string | null = null;
   if (body.replyToId && mongoose.isValidObjectId(body.replyToId)) {
-    const orig = await ChatMessage.findOne({ _id: oid(body.replyToId), roomId: room._id, deletedAt: null }).select("senderId senderName text voice videoNote image sticker gif").lean();
+    const orig = await ChatMessage.findOne({ _id: oid(body.replyToId), roomId: room._id, deletedAt: null }).select("senderId senderName text voice videoNote image file sticker gif").lean();
     if (orig) {
       replyTo = { id: orig._id, senderName: orig.senderName, text: previewOf(orig).slice(0, 120) };
       replyToUserId = String(orig.senderId);
@@ -704,6 +710,7 @@ export async function postChatMessage(
     voice: body.voice ?? null,
     videoNote: body.videoNote ?? null,
     image: body.image ?? null,
+    file: body.file ?? null,
     sticker: body.sticker && (isSticker(body.sticker) || isPremiumSticker(body.sticker)) ? body.sticker : null,
     gif: body.gif && isGif(body.gif) ? body.gif : null,
     replyTo,
@@ -776,6 +783,7 @@ export async function forwardChatMessage(messageId: string, roomIds: string[], v
     voice: orig.voice ?? undefined,
     videoNote: orig.videoNote ?? undefined,
     image: orig.image ?? undefined,
+    file: orig.file ?? undefined,
     sticker: orig.sticker ?? undefined,
     gif: orig.gif ?? undefined,
     forwardedFrom: orig.forwardedFrom || orig.senderName,

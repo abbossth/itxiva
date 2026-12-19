@@ -7,6 +7,9 @@ import { ChatMessage, ChatRoom } from "@/lib/db/models/chat.model";
 import { canEditRoomAvatar, canRead, canWrite, postChatMessage } from "@/lib/chat/core";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getDownloadPresignedUrl, getUploadPresignedUrl, uploadBuffer } from "@/lib/storage/r2";
+import { User } from "@/lib/db/models/user.model";
+import { isPremium } from "@/lib/premium";
+import { chatFileLimit, cleanFileName, fileExt, formatFileSize, isBlockedFile } from "@/lib/chat/files";
 
 // Chat media: ovozli xabar, rasm va dumaloq video xabar.
 // Dumaloq video (60 s gacha) server xotirasidan o'tmaydi: POST JSON {action:"note-sign"} → imzolangan havola, brauzer
@@ -15,6 +18,8 @@ import { getDownloadPresignedUrl, getUploadPresignedUrl, uploadBuffer } from "@/
 // GET ?m=<xabar id> — ruxsat tekshirilib, vaqtinchalik (10 daqiqalik) havolaga yo'naltiriladi.
 // Guruh rasmi: POST kind = "avatar" (file; bo'sh bo'lsa — o'chiriladi), GET ?room=<id> — chat/avatar/ ostida (o'chmaydi).
 // Fayllar chat/voice/ va chat/img/ ostida; 30 kundan keyin kunlik cron o'chiradi (xabarlar ham 30 kunda o'chadi).
+// Fayl (hujjat, arxiv, kod): kind = "file" — o'quvchi 2 MB, Premium 5 MB, ustoz 10 MB; chat/file/ ostida, 30 kunda o'chadi;
+// yuklab olinadi (brauzerda ochilmaydi — HTML/SVG sayt nomidan ishga tushmasin).
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -55,6 +60,19 @@ export async function POST(req: NextRequest) {
     if (!mongoose.isValidObjectId(roomId)) return err("Suhbat topilmadi", 404);
     if (kind === "avatar") return setAvatar(roomId, file, user);
     if (!(file instanceof Blob) || file.size === 0) return err("Fayl bo'sh");
+    // Fayl hajmi yuklashdan oldin tekshiriladi (o'quvchi — 2 MB, Premium — 5 MB, ustoz — 10 MB)
+    let fileLimit = 0;
+    if (kind === "file") {
+      await connectToDatabase();
+      const me = user.role === "student" ? await User.findById(user.userId).select("premiumUntil").lean() : null;
+      fileLimit = chatFileLimit(user.role, isPremium(me?.premiumUntil));
+      if (file.size > fileLimit)
+        return err(
+          user.role === "student" && fileLimit < chatFileLimit("student", true)
+            ? `Fayl juda katta: ${formatFileSize(fileLimit)} gacha (Premium bilan ${formatFileSize(chatFileLimit("student", true))} gacha)`
+            : `Fayl juda katta: ${formatFileSize(fileLimit)} gacha`
+        );
+    }
     const v = { userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName };
     await connectToDatabase();
     const room = await ChatRoom.findById(roomId).select("kind groupId members onlyAdmins ownerId admins").lean();
@@ -63,6 +81,20 @@ export async function POST(req: NextRequest) {
     if (!canWrite(room, v)) return err("Bu suhbatga yoza olmaysiz", 403);
     const body = Buffer.from(await file.arrayBuffer());
     const replyToId = String(form.get("replyTo") ?? "") || null;
+
+    if (kind === "file") {
+      const name = cleanFileName(file instanceof File ? file.name : String(form.get("name") ?? "fayl"));
+      if (isBlockedFile(name)) return err("Bu turdagi faylni (dastur, o'rnatuvchi) yuborib bo'lmaydi");
+      const ext = fileExt(name);
+      const mime = (file.type || "application/octet-stream").split(";")[0].trim().toLowerCase().slice(0, 100);
+      const caption = String(form.get("caption") ?? "").trim().slice(0, 1000);
+      const key = `chat/file/${roomId}/${Date.now()}-${crypto.randomBytes(9).toString("base64url")}${ext ? `.${ext}` : ""}`;
+      // Omborda brauzer ochmaydigan tur bilan saqlanadi (asl turi — xabarda)
+      await uploadBuffer({ key, body, contentType: "application/octet-stream" });
+      const r = await postChatMessage(roomId, v, { text: caption, file: { key, name, mime, size: file.size }, replyToId });
+      if (!r.ok) return err(r.error, 403);
+      return NextResponse.json({ success: true, data: r.item }, { headers: NO_STORE });
+    }
 
     if (kind === "image") {
       if (file.size > IMAGE_MAX_BYTES) return err("Rasm juda katta (4 MB gacha)");
@@ -170,13 +202,14 @@ export async function GET(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("m") ?? "";
   if (!mongoose.isValidObjectId(id)) return err("Topilmadi", 404);
   await connectToDatabase();
-  const msg = await ChatMessage.findById(id).select("roomId voice videoNote image deletedAt").lean();
-  const key = msg?.image?.key ?? msg?.voice?.key ?? msg?.videoNote?.key;
+  const msg = await ChatMessage.findById(id).select("roomId voice videoNote image file deletedAt").lean();
+  const key = msg?.image?.key ?? msg?.voice?.key ?? msg?.videoNote?.key ?? msg?.file?.key;
   if (!msg || !key || msg.deletedAt) return err("Topilmadi", 404);
   const room = await ChatRoom.findById(msg.roomId).select("kind groupId members").lean();
   const v = { userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName };
   if (!room || !canRead(room, v)) return err("Topilmadi", 404);
-  const url = await getDownloadPresignedUrl({ key, expiresInSeconds: 600 });
+  // Fayl — asl nomi bilan yuklab olinadi (brauzerda ochilmaydi)
+  const url = await getDownloadPresignedUrl({ key, expiresInSeconds: 600, ...(msg.file?.key ? { downloadName: msg.file.name } : {}) });
   // Brauzer bir xil xabarni 5 daqiqa qayta so'ramasin (havola 10 daqiqa amal qiladi)
   return NextResponse.redirect(url, { status: 302, headers: { "Cache-Control": "private, max-age=300" } });
 }

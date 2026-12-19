@@ -16,7 +16,9 @@ import {
   Eye,
   Flag,
   Forward,
-  ImagePlus,
+  Paperclip,
+  FileText,
+  Download,
   LogOut,
   Megaphone,
   Mic,
@@ -75,6 +77,7 @@ import { PASTE_MAX } from "@/components/anti-cheat/paste-limit";
 import { PREMIUM_REACTIONS, PREMIUM_REACTION_LIMIT, QUICK_REACTIONS, REACTION_GROUPS, isPremiumReaction, nextReactions } from "@/lib/chat/reactions";
 import { GIFS, PREMIUM_STICKERS, isGif, isPremiumSticker, premiumSticker, searchEmoji } from "@/lib/chat/media-catalog";
 import { bubbleOf } from "@/lib/premium";
+import { CHAT_FILE_MAX, chatFileLimit, formatFileSize, isBlockedFile } from "@/lib/chat/files";
 import { AnimatedEmoji, AnimatedSticker } from "./animated-sticker";
 import { ChatGif } from "./chat-gif";
 import { NewsPost } from "./news-post";
@@ -329,6 +332,7 @@ export function RoomView({
     return next;
   }, [media]);
   const [pending, setPending] = useState<PendingImage | null>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [lightbox, setLightbox] = useState<{ id: string; guard: boolean } | null>(null);
   const [rec, setRec] = useState<{ seconds: number } | null>(null);
   const [noting, setNoting] = useState(false);
@@ -833,6 +837,38 @@ export function RoomView({
     fd.set("caption", text.trim());
     if (await upload(fd)) {
       setPending(null);
+      setText("");
+    }
+  };
+
+  // ---- Fayl (hujjat, arxiv, kod): o'quvchi 2 MB, Premium 5 MB, ustoz 10 MB; 30 kundan keyin o'chadi ----
+  const pickAttachment = (file: File | null | undefined) => {
+    if (!file) return;
+    if (/^image\/(jpeg|png|webp|gif)$/.test(file.type)) return void pickImage(file);
+    void pickFile(file);
+  };
+  const pickFile = async (file: File) => {
+    if (isBlockedFile(file.name)) return toast.error("Bu turdagi faylni (dastur, o'rnatuvchi) yuborib bo'lmaydi");
+    const premium = role === "student" ? (await loadMedia()).premium : false;
+    const limit = chatFileLimit(role, premium);
+    if (file.size > limit) {
+      return toast.error(
+        role === "student" && !premium
+          ? `Fayl juda katta: ${formatFileSize(limit)} gacha (Premium bilan ${formatFileSize(CHAT_FILE_MAX.premium)} gacha)`
+          : `Fayl juda katta: ${formatFileSize(limit)} gacha`
+      );
+    }
+    if (file.size === 0) return toast.error("Fayl bo'sh");
+    setPendingFile(file);
+  };
+  const sendFile = async () => {
+    if (!pendingFile || sending) return;
+    const fd = new FormData();
+    fd.set("kind", "file");
+    fd.set("file", pendingFile, pendingFile.name);
+    fd.set("caption", text.trim());
+    if (await upload(fd)) {
+      setPendingFile(null);
       setText("");
     }
   };
@@ -1492,16 +1528,15 @@ export function RoomView({
                 }}
                 className="flex items-end gap-1"
               >
-                <ComposerIcon label="Rasm yuborish" onClick={() => fileRef.current?.click()}>
-                  <ImagePlus className="h-5 w-5" />
+                <ComposerIcon label="Rasm yoki fayl yuborish" onClick={() => fileRef.current?.click()}>
+                  <Paperclip className="h-5 w-5" />
                 </ComposerIcon>
                 <input
                   ref={fileRef}
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
                   className="hidden"
                   onChange={(e) => {
-                    void pickImage(e.target.files?.[0]);
+                    pickAttachment(e.target.files?.[0]);
                     e.target.value = "";
                   }}
                 />
@@ -1718,6 +1753,35 @@ export function RoomView({
         )}
       </Modal>
 
+      {/* Fayl yuborishdan oldin */}
+      <Modal isOpen={pendingFile !== null} onClose={() => setPendingFile(null)} title="Fayl yuborish" maxWidth="md">
+        {pendingFile && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-3 rounded-xl bg-slate-100 p-3 dark:bg-slate-800">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-teal-600 text-white">
+                <FileText className="h-5 w-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold">{pendingFile.name}</span>
+                <span className="block text-xs text-slate-500">{formatFileSize(pendingFile.size)} · 30 kundan keyin o&apos;chadi</span>
+              </span>
+            </div>
+            <input
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && void sendFile()}
+              maxLength={1000}
+              placeholder="Izoh (ixtiyoriy)"
+              aria-label="Fayl izohi"
+              className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+            />
+            <Button className="w-full" isLoading={sending} onClick={() => void sendFile()}>
+              <Send className="h-4 w-4" /> Yuborish
+            </Button>
+          </div>
+        )}
+      </Modal>
+
       {/* Rasmni katta ko'rish */}
       {lightbox && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4" onClick={() => setLightbox(null)} role="dialog" aria-label="Rasm">
@@ -1815,6 +1879,7 @@ function preview(m: ChatMessageItem): string {
   if (m.voice) return "🎤 Ovozli xabar";
   if (m.videoNote) return "📹 Video xabar";
   if (m.image) return m.text ? `🖼 ${m.text}` : "🖼 Rasm";
+  if (m.file) return m.text ? `📎 ${m.file.name} · ${m.text}` : `📎 ${m.file.name}`;
   return m.text;
 }
 
@@ -2036,6 +2101,33 @@ const Bubble = memo(function Bubble({
                 </ShotGuard>
               </button>
               <p className="whitespace-pre-wrap break-words px-2 pb-1 pt-1 text-right">
+                {m.text && (
+                  <span className="block text-left">
+                    <Linkified text={m.text} />
+                  </span>
+                )}
+                {stamp}
+              </p>
+            </div>
+          ) : m.file ? (
+            <div className="min-w-[200px] max-w-[280px]">
+              <a
+                href={`/api/chat/media?m=${m.id}`}
+                download={m.file.name}
+                onClick={(e) => e.stopPropagation()}
+                className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-black/5 dark:hover:bg-white/5"
+                aria-label={`Yuklab olish: ${m.file.name}`}
+              >
+                <span className={cn("relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full", mine ? "bg-white/25 text-white" : "bg-teal-600 text-white")}>
+                  <FileText className="h-5 w-5" />
+                  <Download className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full bg-white p-0.5 text-teal-700" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold">{m.file.name}</span>
+                  <span className={cn("block text-xs", mine ? "text-white/75" : "text-slate-500")}>{formatFileSize(m.file.size)}</span>
+                </span>
+              </a>
+              <p className="whitespace-pre-wrap break-words px-2 pb-1 text-right">
                 {m.text && (
                   <span className="block text-left">
                     <Linkified text={m.text} />

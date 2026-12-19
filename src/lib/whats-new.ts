@@ -29,6 +29,37 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "chat-files-2026-12-20",
+    date: "2026-12-20",
+    audience: "student",
+    badge: "Chat",
+    title: "Chatga fayl yuboring",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📎",
+        title: "Hujjat, arxiv, kod",
+        text: "Chatda 📎 tugmasini bosing: rasm tanlasangiz — rasm, boshqa fayl (PDF, Word, ZIP, .py, .html…) tanlasangiz — fayl bo'lib boradi. Hajmi 2 MB gacha, Premium bilan 5 MB gacha. Dastur fayllari (.exe, .apk…) yuborilmaydi. Fayllar xabarlar kabi 30 kundan keyin o'chadi — keraklisini yuklab oling.",
+      },
+    ],
+    cta: { label: "Chatni ochish", href: "/chat" },
+  },
+  {
+    id: "mentor-chat-files-2026-12-20",
+    date: "2026-12-20",
+    audience: "mentor",
+    badge: "Chat",
+    title: "Chatda fayl almashish",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📎",
+        title: "Fayllar — 30 kun",
+        text: "Chatdagi 📎 tugmasi endi istalgan faylni yuboradi: o'quvchi 2 MB gacha, Premium o'quvchi 5 MB gacha, ustoz 10 MB gacha. Dastur va o'rnatuvchi fayllar qabul qilinmaydi; fayl brauzerda ochilmaydi, asl nomi bilan yuklab olinadi. Xabar ham, fayl ham 30 kundan keyin bazadan va ombordan o'chadi.",
+      },
+    ],
+  },
+  {
     id: "live-prizes-chat-back-2026-12-20",
     date: "2026-12-20",
     audience: "student",

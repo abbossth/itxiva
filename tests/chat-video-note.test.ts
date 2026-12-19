@@ -58,3 +58,44 @@ describe("dumaloq video xabar va skrinshot himoyasi", () => {
     expect(await ChatMessage.countDocuments()).toBe(1);
   });
 });
+
+describe("chatga fayl yuborish", () => {
+  const send = (room: string, file: File, caption = "") => {
+    const fd = new FormData();
+    fd.set("room", room);
+    fd.set("kind", "file");
+    fd.set("file", file);
+    if (caption) fd.set("caption", caption);
+    return POST(new NextRequest("http://localhost/api/chat/media", { method: "POST", body: fd }));
+  };
+  const bytes = (n: number, name: string, type = "application/pdf") => new File([new Uint8Array(n)], name, { type });
+
+  it("o'quvchi 2 MB gacha, Premium 5 MB gacha; dastur fayli rad; nomi bilan yuklab olinadi; chat/file/ ostida", async () => {
+    const ali = await User.create({ login: "ali", fullName: "Ali", role: "student", passwordHash: "x" });
+    const vali = await User.create({ login: "vali", fullName: "Vali", role: "student", passwordHash: "x" });
+    const room = await ChatRoom.create({ kind: "dm", dmKey: core.dmKeyOf(String(ali._id), String(vali._id)), members: [ali._id, vali._id] });
+    const id = String(room._id);
+    const MB = 1024 * 1024;
+
+    actAs(sessionFor(ali));
+    const big = await send(id, bytes(3 * MB, "katta.pdf"));
+    expect(big.status).toBe(400);
+    expect((await big.json()).error).toMatch(/2 MB gacha \(Premium bilan 5 MB/);
+    expect((await send(id, bytes(1000, "virus.exe"))).status).toBe(400);
+    const ok = await (await send(id, bytes(MB, "../../loyiha.zip", "application/zip"), "mana")).json();
+    expect(ok).toMatchObject({ success: true, data: { file: { name: "loyiha.zip", size: MB }, text: "mana" } });
+    const saved = await ChatMessage.findById(ok.data.id).lean();
+    expect(saved?.file?.key).toMatch(new RegExp(`^chat/file/${id}/.+\\.zip$`));
+    expect(core.previewOf({ file: { name: "loyiha.zip" } })).toBe("📎 loyiha.zip");
+
+    // Premium — 5 MB gacha
+    await User.updateOne({ _id: ali._id }, { $set: { premiumUntil: new Date(Date.now() + 86_400_000) } });
+    expect((await send(id, bytes(4 * MB, "katta.pdf"))).status).toBe(200);
+    expect((await send(id, bytes(6 * MB, "juda-katta.pdf"))).status).toBe(400);
+
+    const r2 = await import("@/lib/storage/r2");
+    actAs(sessionFor(vali));
+    expect((await GET(new NextRequest(`http://localhost/api/chat/media?m=${ok.data.id}`))).status).toBe(302);
+    expect(vi.mocked(r2.getDownloadPresignedUrl)).toHaveBeenLastCalledWith(expect.objectContaining({ downloadName: "loyiha.zip" }));
+  });
+});

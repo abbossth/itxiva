@@ -63,6 +63,8 @@ export interface IChatMessage {
   videoNote?: { key: string; mime: string; duration: number; size: number } | null;
   /** Rasm: R2 kaliti, turi, o'lchamlari va hajmi */
   image?: { key: string; mime: string; width: number; height: number; size: number } | null;
+  /** Fayl (hujjat, arxiv, kod…): R2 kaliti, asl nomi, turi va hajmi — 30 kundan keyin ombordan o'chadi */
+  file?: { key: string; name: string; mime: string; size: number } | null;
   /** Stiker (STICKER_PACKS dagi kod yoki animatsiyali premium stiker "a:…") */
   sticker?: string | null;
   /** GIF (o'z to'plamimizdagi "g:…" kodi) */
@@ -99,6 +101,7 @@ const ChatMessageSchema = new Schema<IChatMessage>(
     voice: { type: new Schema({ key: String, mime: String, duration: Number, size: Number }, { _id: false }), default: null },
     videoNote: { type: new Schema({ key: String, mime: String, duration: Number, size: Number }, { _id: false }), default: null },
     image: { type: new Schema({ key: String, mime: String, width: Number, height: Number, size: Number }, { _id: false }), default: null },
+    file: { type: new Schema({ key: String, name: String, mime: String, size: Number }, { _id: false }), default: null },
     sticker: { type: String, default: null },
     gif: { type: String, default: null },
     news: { type: String, default: null },
