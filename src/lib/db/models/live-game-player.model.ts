@@ -357,6 +357,8 @@ const LiveGamePlayerSchema = new Schema<ILiveGamePlayer>(
 );
 
 LiveGamePlayerSchema.index({ gameId: 1, studentId: 1 }, { unique: true });
+// Kunlik kirishda ochilmay qolgan g'ildirak sovg'alari o'quvchi bo'yicha qidiriladi
+LiveGamePlayerSchema.index({ studentId: 1 });
 
 export const LiveGamePlayer: Model<ILiveGamePlayer> =
   mongoose.models.LiveGamePlayer || mongoose.model<ILiveGamePlayer>("LiveGamePlayer", LiveGamePlayerSchema);

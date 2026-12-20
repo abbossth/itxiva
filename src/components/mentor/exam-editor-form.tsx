@@ -18,7 +18,7 @@ import {
   Calendar,
   Users,
 } from "lucide-react";
-import { toDateTimeLocalValue } from "@/lib/utils";
+import { fromTashkentInputValue, toTashkentInputValue } from "@/lib/schedule";
 
 interface ExamEditorFormProps {
   groups: IGroupData[];
@@ -38,11 +38,11 @@ export function ExamEditorForm({ groups, initialExam, defaultQuarter = 1 }: Exam
   );
 
   const [startTime, setStartTime] = useState(() =>
-    toDateTimeLocalValue(initialExam?.startTime || new Date())
+    toTashkentInputValue(initialExam?.startTime || new Date())
   );
 
   const [endTime, setEndTime] = useState(() =>
-    toDateTimeLocalValue(initialExam?.endTime || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000))
+    toTashkentInputValue(initialExam?.endTime || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000))
   );
   const [durationMinutes, setDurationMinutes] = useState(initialExam?.durationMinutes || 60);
   const [maxAttempts, setMaxAttempts] = useState(initialExam?.maxAttempts || 1);
@@ -140,9 +140,10 @@ export function ExamEditorForm({ groups, initialExam, defaultQuarter = 1 }: Exam
       setError("Kamida bitta savol qo'shing");
       return;
     }
-    const startDate = new Date(startTime);
-    const endDate = new Date(endTime);
-    if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+    // Vaqtlar Toshkent vaqti bilan (qurilma vaqt mintaqasi noto'g'ri bo'lsa ham)
+    const startDate = fromTashkentInputValue(startTime);
+    const endDate = fromTashkentInputValue(endTime);
+    if (!startDate || !endDate) {
       setError("Boshlanish va tugash vaqtini to'g'ri kiriting");
       return;
     }
@@ -175,8 +176,8 @@ export function ExamEditorForm({ groups, initialExam, defaultQuarter = 1 }: Exam
         description,
         quarter,
         groupIds: selectedGroupIds,
-        startTime: new Date(startTime).toISOString(),
-        endTime: new Date(endTime).toISOString(),
+        startTime: startDate.toISOString(),
+        endTime: endDate.toISOString(),
         durationMinutes,
         maxAttempts,
         passingScore,

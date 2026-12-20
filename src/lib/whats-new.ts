@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-exam-time-tashkent-2026-12-20",
+    date: "2026-12-20",
+    audience: "mentor",
+    badge: "Imtihon",
+    title: "Imtihon vaqti — doim Toshkent vaqti",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🕘",
+        title: "Telefon soati xato bo'lsa ham",
+        text: "Imtihon tahrirlash oynasidagi «Boshlanish» va «Tugash» vaqtlari endi qurilmangiz vaqt mintaqasiga emas, har doim Toshkent vaqtiga qarab olinadi. E'lonlar, topshiriqlar va do'kon formalari shunday ishlardi, endi imtihon ham. Telefon yoki kompyuterda vaqt mintaqasi noto'g'ri tursa ham, imtihon aytilgan soatda ochilib yopiladi.",
+      },
+    ],
+  },
+  {
     id: "mentor-security-deps-2026-12-20",
     date: "2026-12-20",
     audience: "mentor",
