@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
     }
     const v = { userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName };
     await connectToDatabase();
-    const room = await ChatRoom.findById(roomId).select("kind groupId members onlyAdmins ownerId admins hiddenAt").lean();
+    const room = await ChatRoom.findById(roomId).select("kind groupId members onlyAdmins ownerId admins hiddenAt hiddenBy").lean();
     if (!room || !canRead(room, v)) return err("Suhbat topilmadi", 404);
     // Yozish huquqi yuklashdan OLDIN tekshiriladi (omborga keraksiz fayl tushmasin)
     if (!canWrite(room, v)) return err("Bu suhbatga yoza olmaysiz", 403);
@@ -144,7 +144,7 @@ async function videoNote(req: NextRequest, user: Viewer) {
   if (size > NOTE_MAX_BYTES) return err("Video juda katta (12 MB gacha)");
   const v = { userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName };
   await connectToDatabase();
-  const room = await ChatRoom.findById(roomId).select("kind groupId members onlyAdmins ownerId admins hiddenAt").lean();
+  const room = await ChatRoom.findById(roomId).select("kind groupId members onlyAdmins ownerId admins hiddenAt hiddenBy").lean();
   if (!room || !canRead(room, v)) return err("Suhbat topilmadi", 404);
   if (!canWrite(room, v)) return err("Bu suhbatga yoza olmaysiz", 403);
   const prefix = `chat/note/${roomId}/${user.userId}-`;
@@ -205,7 +205,7 @@ export async function GET(req: NextRequest) {
   const msg = await ChatMessage.findById(id).select("roomId voice videoNote image file deletedAt").lean();
   const key = msg?.image?.key ?? msg?.voice?.key ?? msg?.videoNote?.key ?? msg?.file?.key;
   if (!msg || !key) return err("Topilmadi", 404);
-  const room = await ChatRoom.findById(msg.roomId).select("kind groupId members hiddenAt").lean();
+  const room = await ChatRoom.findById(msg.roomId).select("kind groupId members hiddenAt hiddenBy").lean();
   const v = { userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName };
   if (!room || !canRead(room, v)) return err("Topilmadi", 404);
   // O'chirilgan xabar fayli — faqat ustoz kuzatuvida

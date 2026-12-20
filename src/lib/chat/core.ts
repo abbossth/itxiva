@@ -99,8 +99,10 @@ export function canMarkRead(room: Pick<IChatRoom, "kind" | "groupId" | "members"
 }
 
 /** Yoza oladimi (taqiq alohida tekshiriladi) */
-export function canWrite(room: Pick<IChatRoom, "kind" | "groupId" | "members" | "onlyAdmins" | "ownerId" | "admins">, v: ChatViewer): boolean {
+export function canWrite(room: Pick<IChatRoom, "kind" | "groupId" | "members" | "onlyAdmins" | "ownerId" | "admins"> & { hiddenAt?: Date | null }, v: ChatViewer): boolean {
   if (room.kind === "general" || room.kind === "group") return canRead(room, v);
+  // O'chirilgan suhbatga hech kim yoza olmaydi (yozilgani hech kimga ko'rinmas edi)
+  if (room.hiddenAt) return false;
   if (!isMember(room, v.userId)) return false;
   // «ITXiva» tizim suhbati — faqat o'qish uchun
   if (room.kind === "dm" && room.members.some(isSystemId)) return false;
@@ -196,7 +198,12 @@ export async function listRooms(v: ChatViewer, opts: { watch?: boolean; typing?:
   await syncNewsToChat().catch(() => {});
   let rooms: IChatRoom[];
   if (opts.watch && v.role === "mentor") {
-    rooms = await ChatRoom.find({ kind: { $in: ["custom", "dm"] }, members: { $ne: oid(v.userId) }, lastMessageAt: { $ne: null } })
+    // A'zo bo'lmagan suhbatlar + ustoz a'zo bo'lsa ham, boshqa a'zo o'chirib yuborgan suhbatlar
+    rooms = await ChatRoom.find({
+      kind: { $in: ["custom", "dm"] },
+      lastMessageAt: { $ne: null },
+      $or: [{ members: { $ne: oid(v.userId) } }, { hiddenAt: { $ne: null }, hiddenBy: { $ne: oid(v.userId) } }],
+    })
       .sort({ lastMessageAt: -1 })
       .limit(200)
       .lean();
@@ -369,8 +376,9 @@ export function isLegacySystemNote(text: string, createdAt?: Date): boolean {
 }
 
 /** Kuzatuv (ustoz a'zo bo'lmagan shaxsiy suhbat/guruh): o'chirilgan xabarlar ham matni bilan, «o'chirilgan» belgisi bilan */
-export function revealsDeleted(room: Pick<IChatRoom, "kind" | "members">, v: ChatViewer): boolean {
-  return v.role === "mentor" && (room.kind === "dm" || room.kind === "custom") && !isMember(room, v.userId);
+export function revealsDeleted(room: Pick<IChatRoom, "kind" | "members"> & { hiddenAt?: Date | null; hiddenBy?: unknown }, v: ChatViewer): boolean {
+  if (v.role !== "mentor" || (room.kind !== "dm" && room.kind !== "custom")) return false;
+  return !isMember(room, v.userId) || (Boolean(room.hiddenAt) && String(room.hiddenBy ?? "") !== v.userId);
 }
 
 export function toItem(m: {

@@ -28,6 +28,8 @@ export interface IChatRoom {
   avatar?: { key: string; v: number } | null;
   /** O'quvchilar o'chirgan suhbat/guruh: ularga ko'rinmaydi, faqat ustoz kuzatuvida qoladi; 30 kundan keyin tozalanadi */
   hiddenAt?: Date | null;
+  /** Kim o'chirgan: ustoz a'zo bo'lgan suhbatni o'quvchi o'chirsa ham, ustoz uni kuzatuvda ko'radi */
+  hiddenBy?: mongoose.Types.ObjectId | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -46,6 +48,7 @@ const ChatRoomSchema = new Schema<IChatRoom>(
     lastMessage: { type: new Schema({ text: String, senderName: String }, { _id: false }), default: null },
     avatar: { type: new Schema({ key: String, v: Number }, { _id: false }), default: null },
     hiddenAt: { type: Date, default: null },
+    hiddenBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
   },
   { timestamps: true }
 );

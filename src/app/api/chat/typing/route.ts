@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     const roomId = typeof body.room === "string" ? body.room : "";
     if (!mongoose.isValidObjectId(roomId)) return NextResponse.json({ success: false }, { status: 404 });
     await connectToDatabase();
-    const room = await ChatRoom.findById(roomId).select("kind groupId members hiddenAt").lean();
+    const room = await ChatRoom.findById(roomId).select("kind groupId members hiddenAt hiddenBy").lean();
     const v = { userId: user.userId, role: user.role, groupId: user.groupId ?? null, fullName: user.fullName };
     if (!room || !canWrite(room, v)) return NextResponse.json({ success: false }, { status: 404 });
     await setTyping(roomId, v, body.on !== false);

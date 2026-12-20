@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-chat-watch-own-dm-2026-12-20",
+    date: "2026-12-20",
+    audience: "mentor",
+    badge: "Chat",
+    title: "Siz bilan suhbatni o'chirsa ham — kuzatuvda",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "👀",
+        title: "Sizdan ham yashirib bo'lmaydi",
+        text: "O'quvchi siz bilan bo'lgan shaxsiy suhbatni yoki siz a'zo bo'lgan guruhni o'chirsa, u ro'yxatingizdan yo'qolib ketmaydi: «Kuzatuv»da «A'zolar o'chirgan» deb, o'chirilgan xabarlari bilan 30 kun turadi. O'zingiz o'chirgan suhbat esa kuzatuvga chiqmaydi. O'chirilgan suhbatga hech kim yoza olmaydi. Bundan tashqari, o'quvchi o'chirgan guruhlar endi uning «ko'pi bilan 10 ta guruh» limitiga hisoblanmaydi. Bu e'lon faqat ustozlarga ko'rinadi.",
+      },
+    ],
+  },
+  {
     id: "chat-long-press-menu-2026-12-20",
     date: "2026-12-20",
     audience: "student",

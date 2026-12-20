@@ -135,6 +135,37 @@ describe("chat: suhbatni o'chirish", () => {
     expect(await ChatMessage.countDocuments({ roomId: dm.data.roomId })).toBe(0);
   });
 
+  it("o'quvchi ustoz bilan suhbatni o'chirsa — ustoz uni kuzatuvda ko'radi; ustoz o'zi o'chirsa — ko'rmaydi", async () => {
+    const { ali, mentor, v } = await seed();
+    as(ali);
+    const dm = await chat.openDirectChatAction(String(mentor._id));
+    if (!dm.success) throw new Error(dm.error);
+    await chat.sendChatMessageAction(dm.data.roomId, "savol");
+    expect((await chat.deleteDirectChatAction(dm.data.roomId)).success).toBe(true);
+    expect((await core.listRooms(v(mentor))).some((r) => r.id === dm.data.roomId)).toBe(false);
+    expect((await core.listRooms(v(mentor), { watch: true })).find((r) => r.id === dm.data.roomId)).toMatchObject({ hiddenByMembers: true });
+    expect(core.revealsDeleted((await ChatRoom.findById(dm.data.roomId).lean())!, v(mentor))).toBe(true);
+
+    as(mentor);
+    const own = await chat.openDirectChatAction(String(ali._id));
+    if (!own.success) throw new Error(own.error);
+    await chat.sendChatMessageAction(own.data.roomId, "javob");
+    expect((await chat.deleteDirectChatAction(own.data.roomId)).success).toBe(true);
+    expect((await core.listRooms(v(mentor), { watch: true })).some((r) => r.id === own.data.roomId)).toBe(false);
+  });
+
+  it("o'chirilgan guruh egasining guruhlar limitiga hisoblanmaydi", async () => {
+    const { ali, vali } = await seed();
+    as(ali);
+    for (let i = 0; i < core.MAX_OWNED_GROUPS; i++) {
+      const g = await chat.createChatGroupAction(`Guruh ${i}`, [String(vali._id)]);
+      if (!g.success) throw new Error(g.error);
+      if (i === 0) expect((await chat.deleteChatGroupAction(g.data.roomId)).success).toBe(true);
+    }
+    expect((await chat.createChatGroupAction("oxirgi", [String(vali._id)])).success).toBe(true);
+    expect((await chat.createChatGroupAction("ortiqcha", [String(vali._id)])).success).toBe(false);
+  });
+
   it("guruhni faqat egasi hammadan o'chiradi; a'zo faqat chiqadi", async () => {
     const { ali, vali, guli } = await seed();
     as(ali);
