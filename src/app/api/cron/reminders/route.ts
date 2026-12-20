@@ -26,7 +26,17 @@ export async function GET(req: NextRequest) {
   try {
     await connectToDatabase();
     // Mentor yopishni unutgan davomat sessiyalari shu yerda yopiladi
-    const [lessons, closedSessions] = await Promise.all([sendLessonReminders(), closeExpiredSessions()]);
+    // Har qadam mustaqil: bittasi xato bersa ham qolganlari bajariladi
+    const [lessons, closedSessions] = await Promise.all([
+      sendLessonReminders().catch((error) => {
+        console.error("Lesson reminders cron error:", error);
+        return null;
+      }),
+      closeExpiredSessions().catch((error) => {
+        console.error("Close attendance sessions cron error:", error);
+        return null;
+      }),
+    ]);
     // Muddati o'tgan uyga vazifalar: topshirmaganlarga jarima (xatosi boshqa ishlarga ta'sir qilmaydi)
     const homeworkPenalties = await applyMissedHomeworkPenalties().catch((error) => {
       console.error("Homework penalty error:", error);

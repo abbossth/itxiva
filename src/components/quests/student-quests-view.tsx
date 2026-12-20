@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toDateKey } from "@/lib/schedule";
 import Link from "@/components/ui/link";
 import { BookOpen, Check, ChevronRight, Clock, Flame, LogIn, Send, ShieldCheck, Sparkles, Target, UserRoundCheck, Zap } from "lucide-react";
 import type { MilestoneView, StudentQuestCard, StudentQuestsData } from "@/actions/student-quest.actions";
@@ -26,9 +27,10 @@ function timeLeft(iso: string | null): string | null {
 }
 
 function shortDate(iso: string): string {
-  const d = new Date(iso);
+  // Toshkent sanasi (server va brauzer vaqt mintaqasi farq qilsa ham bir xil)
+  const [, m, d] = toDateKey(iso).split("-").map(Number);
   const months = ["yan", "fev", "mar", "apr", "may", "iyun", "iyul", "avg", "sen", "okt", "noy", "dek"];
-  return `${d.getDate()}-${months[d.getMonth()]}`;
+  return `${d}-${months[m - 1]}`;
 }
 
 function matches(card: StudentQuestCard, tab: Tab): boolean {

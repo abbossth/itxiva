@@ -29,6 +29,36 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-cron-steps-2026-12-20",
+    date: "2026-12-20",
+    audience: "mentor",
+    badge: "Tizim",
+    title: "Kunlik avtomatik ishlar bir-biriga bog'liq emas",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚙️",
+        title: "Bitta xato hammasini to'xtatmaydi",
+        text: "Har kuni avtomatik bajariladigan ishlar bor: uy vazifa eslatmalari, jarimalar, coin tiklash, chat fayllarini 30 kunda o'chirish, dars eslatmalari, jonli o'yinlarni yopish, tug'ilgan kunlar. Oldin ro'yxat boshidagi eslatmalardan biri xato bersa, keyingilarning hammasi o'sha kuni bajarilmay qolardi. Endi har biri alohida ishlaydi. Topshiriqlar va yutuqlar sahifasidagi sanalar ham endi har doim Toshkent vaqti bo'yicha chiqadi.",
+      },
+    ],
+  },
+  {
+    id: "student-quest-dates-2026-12-20",
+    date: "2026-12-20",
+    audience: "student",
+    badge: "Tuzatish",
+    title: "Topshiriq sanalari aniq",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📅",
+        title: "Toshkent vaqti bo'yicha",
+        text: "Topshiriqlar ro'yxatidagi sanalar va profildagi «dasturda …dan» yozuvi endi har doim Toshkent vaqti bo'yicha chiqadi. Oldin yarim tundan keyingi soatlarda bir kun oldingi sana ko'rinib qolishi mumkin edi.",
+      },
+    ],
+  },
+  {
     id: "mentor-exam-time-tashkent-2026-12-20",
     date: "2026-12-20",
     audience: "mentor",

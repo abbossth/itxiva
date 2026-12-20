@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "@/components/ui/link";
+import { toDateKey } from "@/lib/schedule";
 import { Check, Lock } from "lucide-react";
 import type { AchievementsData } from "@/actions/student-quest.actions";
 import { LevelBadge, XpBar, levelColor } from "@/components/gamification/level-badge";
@@ -30,7 +31,8 @@ function initials(name: string) {
 const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
 
 export function AchievementsView({ data }: { data: AchievementsData }) {
-  const joined = data.profile.joinedAt ? new Date(data.profile.joinedAt) : null;
+  // Toshkent sanasi: [oy, kun]
+  const joined = data.profile.joinedAt ? toDateKey(data.profile.joinedAt).split("-").slice(1).map(Number) : null;
   return (
     <div className="space-y-5 pb-12">
       <div>
@@ -54,7 +56,7 @@ export function AchievementsView({ data }: { data: AchievementsData }) {
               {[
                 data.profile.groupName && `${data.profile.groupName} guruh`,
                 data.profile.grade && `${data.profile.grade}-sinf`,
-                joined && `dasturda ${joined.getDate()}-${MONTHS[joined.getMonth()]}dan`,
+                joined && `dasturda ${joined[1]}-${MONTHS[joined[0] - 1]}dan`,
               ]
                 .filter(Boolean)
                 .join(" · ")}

@@ -23,7 +23,17 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const [homework, exams] = await Promise.all([sendHomeworkDueReminders(), notifyFinishedExams()]);
+    // Har qadam mustaqil: bittasi xato bersa ham qolganlari (jarimalar, coin tiklash, chat fayllarini o'chirish) bajariladi
+    const [homework, exams] = await Promise.all([
+      sendHomeworkDueReminders().catch((error) => {
+        console.error("Homework reminders cron error:", error);
+        return null;
+      }),
+      notifyFinishedExams().catch((error) => {
+        console.error("Finished exams cron error:", error);
+        return null;
+      }),
+    ]);
     // Gamifikatsiya xatosi boshqa eslatmalarga ta'sir qilmasin
     const gamification = await runGamificationCron().catch((error) => {
       console.error("Gamification cron error:", error);
@@ -65,7 +75,7 @@ export async function GET(req: NextRequest) {
       return null;
     });
     // Chat ovozli xabarlari va rasmlari: xabarlarning o'zi CHAT_MESSAGE_TTL_DAYS (30) kunda bazadan o'chadi (TTL), fayllari shu yerda
-    await ensureChatTtl();
+    await ensureChatTtl().catch((error) => console.error("Chat TTL index error:", error));
     const chatCutoff = new Date(Date.now() - CHAT_MESSAGE_TTL_DAYS * 86_400_000);
     const chatVoiceDeleted = await Promise.all([deleteObjectsOlderThan("chat/voice/", chatCutoff), deleteObjectsOlderThan("chat/img/", chatCutoff), deleteObjectsOlderThan("chat/note/", chatCutoff), deleteObjectsOlderThan("chat/file/", chatCutoff), deleteObjectsOlderThan("stories/", new Date(Date.now() - 2 * 86_400_000))])
       .then((n) => n.reduce((a, b) => a + b, 0))
