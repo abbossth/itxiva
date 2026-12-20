@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-security-deps-2026-12-20",
+    date: "2026-12-20",
+    audience: "mentor",
+    badge: "Xavfsizlik",
+    title: "Sayt dvigateli yangilandi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🛡",
+        title: "Xavfsizlik yangilanishi",
+        text: "Next.js (16.4.6), MongoDB drayveri va Zod yangilandi: ularda topilgan jiddiy zaifliklar yopildi, jumladan serverda begona kod ishga tushirishga olib kelishi mumkin bo'lgan xato. Sayt ishlashida hech narsa o'zgarmaydi.",
+      },
+    ],
+  },
+  {
     id: "mentor-chat-watch-own-dm-2026-12-20",
     date: "2026-12-20",
     audience: "mentor",
