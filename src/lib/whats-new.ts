@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-moved-penalty-refund-2026-12-21",
+    date: "2026-12-21",
+    audience: "mentor",
+    badge: "Jarima",
+    title: "Ko'chirilganlarning noto'g'ri jarimasini qaytarish",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "↩️",
+        title: "Bir bosishda",
+        text: "«Vazifa javoblari» sahifasida, agar topilsa, «Noto'g'ri vazifa jarimalari» kartochkasi chiqadi. Unda boshqa guruhdan ko'chirilgan o'quvchilarga, ular kelishidan oldin muddati o'tgan vazifalar uchun ilgari yozilgan jarimalar ko'rinadi. Avval ro'yxat ochiladi va hech narsa o'zgarmaydi. «Qaytarish» bosilsa, coin o'quvchiga qaytadi va unga xabar boradi. Guruhda bo'lib, keyin ketib, qaytib kelgan o'quvchining jarimasi to'g'ri hisoblanadi va ro'yxatga kirmaydi.",
+      },
+    ],
+  },
+  {
     id: "mentor-homework-penalty-moved-2026-12-21",
     date: "2026-12-21",
     audience: "mentor",

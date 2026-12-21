@@ -13,6 +13,8 @@ import { awardCoins, syncLevel } from "@/lib/gamification/award";
 import { notify } from "@/lib/notifications/notify";
 import { dayKey } from "@/lib/gamification/periods";
 import { compareUz } from "@/lib/sort-uz";
+import { Penalty } from "@/lib/db/models/penalty.model";
+import { findMovedHomeworkPenalties, type MovedPenaltyItem } from "@/lib/homework-penalties";
 
 // Mentor: o'quvchilarga qo'lda coin/XP berish va xato yozilgan coin/XP ni tuzatish.
 // Yozuv hech qachon o'chirilmaydi — summasi o'zgartiriladi (bekor qilish = 0). Aks holda mukofot kaliti bo'shab,
@@ -320,5 +322,52 @@ export async function voidCoinEntriesAction(input: { entryIds: string[]; reason:
     };
   } catch (err) {
     return errorOf(err, "Bekor qilib bo'lmadi");
+  }
+}
+
+/** Ko'chirilgan o'quvchilarga ilgari noto'g'ri yozilgan vazifa jarimalari — oldindan ko'rish (hech narsa o'zgarmaydi) */
+export async function previewMovedHomeworkPenaltiesAction(): Promise<Result<{ items: MovedPenaltyItem[] }>> {
+  try {
+    await requireMentor();
+    return { success: true, data: { items: await findMovedHomeworkPenalties() } };
+  } catch (err) {
+    return errorOf(err, "Ro'yxatni olib bo'lmadi");
+  }
+}
+
+/**
+ * Oldindan ko'rilgan jarimalarni qaytarish: faqat hozir ham ro'yxatda bo'lganlari (qayta hisoblanadi).
+ * Coin yozuvi bekor qilinadi (o'quvchiga coin qaytadi, xabar boradi), jarima hisobdan chiqadi.
+ */
+export async function refundMovedHomeworkPenaltiesAction(penaltyIds: string[]): Promise<Result<{ refunded: number; coins: number }>> {
+  try {
+    const mentor = await requireMentor();
+    const wanted = new Set((Array.isArray(penaltyIds) ? penaltyIds : []).filter((id) => typeof id === "string").slice(0, 500));
+    if (wanted.size === 0) return fail("Jarima tanlanmagan");
+    await connectToDatabase();
+    const items = (await findMovedHomeworkPenalties()).filter((i) => wanted.has(i.penaltyId));
+    if (items.length === 0) return fail("Qaytariladigan jarima qolmagan — sahifani yangilang");
+    const reason = "Guruhga ko'chirilishingizdan oldingi vazifa uchun jarima qaytarildi";
+    let refunded = 0;
+    let coins = 0;
+    for (const item of items) {
+      const p = await Penalty.findById(item.penaltyId).select("studentId refId").lean();
+      if (!p) continue;
+      const entry = await CoinLedger.findOne({ studentId: p.studentId, type: "penalty", referenceId: p.refId, amount: { $lt: 0 } }).select("_id").lean();
+      if (entry) {
+        const r = await changeEntry(mentor.userId, String(entry._id), 0, 0, reason);
+        if (!r.ok) continue;
+        coins += r.dCoin;
+      } else {
+        // Balans 0 bo'lgani uchun coin olinmagan jarima: faqat hisobdan chiqadi
+        await Penalty.updateOne({ _id: p._id }, { $set: { voidedAt: new Date() } });
+      }
+      refunded++;
+      revalidatePath(`/mentor/students/${item.studentId}`);
+    }
+    revalidatePath("/mentor/homework");
+    return { success: true, data: { refunded, coins }, message: `${refunded} ta jarima qaytarildi (+${coins} coin)` };
+  } catch (err) {
+    return errorOf(err, "Jarimalarni qaytarib bo'lmadi");
   }
 }

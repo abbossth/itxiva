@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "@/components/ui/link";
 import { ChevronRight, ClipboardCheck, FileText, Link2, PartyPopper, Search, Type } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
+import { MovedPenaltyFixCard } from "@/components/mentor/moved-penalty-fix-card";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -68,6 +69,8 @@ export function HomeworkInbox({
         backHref="/mentor/lessons"
         backLabel="Darslarga qaytish"
       />
+
+      <MovedPenaltyFixCard />
 
       <div className="flex flex-col sm:flex-row sm:items-center gap-2">
         <div role="tablist" className="inline-flex p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/60 w-fit">

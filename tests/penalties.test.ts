@@ -242,6 +242,44 @@ describe("topshirilmagan uyga vazifa", () => {
     expect(await Penalty.countDocuments({ studentId: guli._id })).toBe(2); // Guli guruhda edi: muddat + 1-oy
   });
 
+  it("ilgari noto'g'ri yozilgan jarimalar: ko'chirilganniki topiladi va qaytariladi, guruhda bo'lganlarniki — yo'q", async () => {
+    const { mentor, group, guli, ali } = await setup();
+    await User.updateOne({ _id: ali._id }, { $set: { totalCoins: 100, spendableBalance: 100 } });
+    const other = await Group.create({ name: "9-B", grade: 9 });
+    const vali = await User.create({ login: "vali", fullName: "vali", role: "student", passwordHash: "x", groupId: group._id, totalCoins: 100, spendableBalance: 100, createdAt: at("2026-09-01") });
+    const lesson = await homeworkLesson(group._id, at("2026-11-11", "16:30"));
+    const { AuditLog } = await import("@/lib/db/models/audit-log.model");
+    type Oid = import("mongoose").Types.ObjectId;
+    const move = (who: Oid, from: Oid, to: Oid, when: Date) =>
+      AuditLog.create({ actorId: mentor._id, action: "MOVE_STUDENT", targetUserId: who, details: { oldGroupId: from, newGroupId: String(to) }, createdAt: when });
+    // Ali muddat paytida 9-B da edi, keyin ko'chirildi; Vali 9-A da edi, ketib, qaytib keldi
+    await move(ali._id, other._id, group._id, at("2026-11-15", "10:00"));
+    await move(vali._id, group._id, other._id, at("2026-11-15", "10:00"));
+    await move(vali._id, other._id, group._id, at("2026-11-20", "10:00"));
+    // Eski xato holat: hammaga jarima yozilgan (muddat + 1-oy)
+    const hw = await import("@/lib/homework-penalties");
+    const due = { _id: lesson._id, title: lesson.title, dueAt: at("2026-11-11", "16:30") };
+    for (const u of [guli, ali, vali]) await hw.penalizeMissedHomework(u._id, due);
+    await hw.penalizeMissedHomework(ali._id, { _id: hw.monthlyHomeworkRef(lesson._id, 1), title: lesson.title, dueAt: at("2026-12-11", "17:00") }, "oylik");
+    expect(await coinsOf(ali._id)).toEqual([60, 60]);
+
+    const found = await hw.findMovedHomeworkPenalties(at("2026-12-12", "09:00"));
+    expect(found.map((f) => [f.studentName, f.monthly, f.amount])).toEqual([
+      ["ali", false, 20],
+      ["ali", true, 20],
+    ]);
+
+    actAs(sessionFor(mentor));
+    const { refundMovedHomeworkPenaltiesAction } = await import("@/actions/coin-admin.actions");
+    const r = await refundMovedHomeworkPenaltiesAction([...found.map((f) => f.penaltyId), "begona"]);
+    expect(r).toMatchObject({ success: true, data: { refunded: 2, coins: 40 } });
+    expect(await coinsOf(ali._id)).toEqual([100, 100]);
+    expect(await coinsOf(vali._id)).toEqual([80, 80]);
+    expect(await Penalty.countDocuments({ studentId: ali._id, voidedAt: { $ne: null } })).toBe(2);
+    expect(await hw.findMovedHomeworkPenalties(at("2026-12-12", "09:00"))).toEqual([]);
+    expect((await refundMovedHomeworkPenaltiesAction(found.map((f) => f.penaltyId))).success).toBe(false); // ikkinchi marta — hech narsa
+  });
+
   it("vazifa jarimasi davomatdan alohida: har safar bir xil 20 coin (oy ichida oshmaydi)", async () => {
     const { gid, group, guli } = await setup();
     await lessonDay(gid, "2026-11-09"); // davomat: −10

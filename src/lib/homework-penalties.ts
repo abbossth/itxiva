@@ -10,6 +10,8 @@ import { Penalty } from "@/lib/db/models/penalty.model";
 import { deductClamped, ensurePenalty } from "@/lib/penalties";
 import { notify } from "@/lib/notifications/notify";
 import { AuditLog } from "@/lib/db/models/audit-log.model";
+import { Group } from "@/lib/db/models/group.model";
+import { groupShortName } from "@/lib/group-name";
 
 // Uyga vazifani muddatida topshirmaganlarga jarima (har safar −45 coin), keyin topshirmaguncha har oy yana −45.
 // Har 5 daqiqalik cron (/api/cron/reminders) va kunlik cron chaqiradi. Bu fayl "use server" emas.
@@ -50,22 +52,102 @@ export async function penalizeMissedHomework(
   return true;
 }
 
+type MoveRow = { studentId: string; oldGroupId: string; newGroupId: string; at: Date };
+
+/** O'quvchilarning guruh almashtirishlari (AuditLog MOVE_STUDENT), vaqt bo'yicha o'sib boruvchi */
+async function loadMoves(filter: Record<string, unknown>): Promise<Map<string, MoveRow[]>> {
+  const rows = await AuditLog.find({ action: "MOVE_STUDENT", ...filter }).select("targetUserId details createdAt").sort({ createdAt: 1 }).lean();
+  const out = new Map<string, MoveRow[]>();
+  for (const r of rows) {
+    if (!r.targetUserId) continue;
+    const d = (r.details ?? {}) as { oldGroupId?: unknown; newGroupId?: unknown };
+    const id = String(r.targetUserId);
+    const list = out.get(id) ?? [];
+    list.push({ studentId: id, oldGroupId: d.oldGroupId ? String(d.oldGroupId) : "", newGroupId: d.newGroupId ? String(d.newGroupId) : "", at: new Date(r.createdAt) });
+    out.set(id, list);
+  }
+  return out;
+}
+
+/**
+ * Muddat paytida o'quvchi boshqa guruhda bo'lganmi: muddatdan keyingi birinchi ko'chirish qaysi guruhdan bo'lgan bo'lsa,
+ * muddat paytida o'sha guruhda edi. Muddatdan keyin ko'chirish bo'lmasa — o'shanda ham hozirgi guruhida edi.
+ */
+export function wasElsewhereAtDue(moves: MoveRow[] | undefined, groupId: string, dueAt: Date): boolean {
+  const first = moves?.find((m) => m.at.getTime() > dueAt.getTime());
+  return Boolean(first) && first!.oldGroupId !== groupId;
+}
+
 /**
  * Muddatdan KEYIN shu guruhga ko'chirilgan o'quvchilar: bu vazifa ularga berilmagan, jarima yo'q.
  * Ko'chirish vaqti AuditLog (MOVE_STUDENT) dan olinadi — eski ko'chirishlar uchun ham ishlaydi.
  */
 async function movedInAfter(groupId: unknown, dueAt: Date, studentIds: mongoose.Types.ObjectId[]): Promise<Set<string>> {
   if (studentIds.length === 0) return new Set();
+  const moves = await loadMoves({ targetUserId: { $in: studentIds }, createdAt: { $gt: dueAt } });
   const gid = String(groupId);
-  const moves = await AuditLog.find({
-    action: "MOVE_STUDENT",
-    targetUserId: { $in: studentIds },
-    createdAt: { $gt: dueAt },
-    "details.newGroupId": { $in: [gid, mongoose.isValidObjectId(gid) ? new mongoose.Types.ObjectId(gid) : gid] },
-  })
-    .select("targetUserId")
+  return new Set([...moves.keys()].filter((id) => wasElsewhereAtDue(moves.get(id), gid, dueAt)));
+}
+
+export interface MovedPenaltyItem {
+  penaltyId: string;
+  studentId: string;
+  studentName: string;
+  lessonTitle: string;
+  groupName: string;
+  /** Olingan coin (balans 0 bo'lgan bo'lsa — 0) */
+  amount: number;
+  monthly: boolean;
+  at: string;
+}
+
+/**
+ * Ilgari noto'g'ri yozilgan vazifa jarimalari: o'quvchi muddat paytida boshqa guruhda bo'lgan (keyin ko'chirilgan),
+ * lekin yangi guruhining vazifasi uchun jarima olgan. Hech narsani o'zgartirmaydi (oldindan ko'rish uchun).
+ */
+export async function findMovedHomeworkPenalties(now: Date = new Date()): Promise<MovedPenaltyItem[]> {
+  await connectToDatabase();
+  const moves = await loadMoves({});
+  if (moves.size === 0) return [];
+  const penalties = await Penalty.find({ kind: "homework", voidedAt: null, studentId: { $in: [...moves.keys()].map((id) => new mongoose.Types.ObjectId(id)) } })
+    .select("studentId refId applied createdAt")
     .lean();
-  return new Set(moves.map((m) => String(m.targetUserId)));
+  if (penalties.length === 0) return [];
+  const groupIds = [...new Set([...moves.values()].flat().map((m) => m.newGroupId).filter((g) => mongoose.isValidObjectId(g)))];
+  const lessons = await Lesson.find({ groupId: { $in: groupIds }, "homework.dueAt": { $ne: null } }).select("title groupId homework.dueAt").lean();
+  type L = (typeof lessons)[number];
+  const byRef = new Map<string, { lesson: L; monthly: boolean }>();
+  for (const l of lessons) {
+    byRef.set(String(l._id), { lesson: l, monthly: false });
+    const months = Math.min(36, monthsSince(new Date(l.homework!.dueAt!), now));
+    for (let k = 1; k <= months; k++) byRef.set(String(monthlyHomeworkRef(l._id, k)), { lesson: l, monthly: true });
+  }
+  const wrong = penalties.filter((p) => {
+    const hit = byRef.get(String(p.refId));
+    return hit && wasElsewhereAtDue(moves.get(String(p.studentId)), String(hit.lesson.groupId), new Date(hit.lesson.homework!.dueAt!));
+  });
+  if (wrong.length === 0) return [];
+  const [users, groups] = await Promise.all([
+    User.find({ _id: { $in: wrong.map((p) => p.studentId) } }).select("fullName").lean(),
+    Group.find({ _id: { $in: groupIds } }).select("name shortName grade").lean(),
+  ]);
+  const nameOf = new Map(users.map((u) => [String(u._id), u.fullName]));
+  const groupOf = new Map(groups.map((g) => [String(g._id), groupShortName(g)]));
+  return wrong
+    .map((p) => {
+      const hit = byRef.get(String(p.refId))!;
+      return {
+        penaltyId: String(p._id),
+        studentId: String(p.studentId),
+        studentName: nameOf.get(String(p.studentId)) ?? "?",
+        lessonTitle: hit.lesson.title,
+        groupName: groupOf.get(String(hit.lesson.groupId)) ?? "",
+        amount: p.applied ?? 0,
+        monthly: hit.monthly,
+        at: new Date(p.createdAt ?? now).toISOString(),
+      };
+    })
+    .sort((a, b) => a.studentName.localeCompare(b.studentName) || a.at.localeCompare(b.at));
 }
 
 /**
