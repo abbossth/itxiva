@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { finalizeExpiredAttempts } from "@/lib/exams/finalize";
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { sendLessonReminders } from "@/lib/notifications/scheduled";
 import { closeExpiredSessions } from "@/lib/attendance/core";
@@ -78,11 +79,16 @@ export async function GET(req: NextRequest) {
       return null;
     });
     // Ochiq imtihonni topshirmaganlarga: kuniga 3 marta (08:00, 13:00, 19:00) chatda va Telegram'da eslatma
+    // Imtihonni boshlab, brauzerni yopib ketganlarning vaqti tugagan urinishlari — oxirgi saqlangan javoblar bilan yakunlanadi
+    const examsFinalized = await finalizeExpiredAttempts({ startedAt: { $lt: new Date(Date.now() - 60_000) } }).catch((error) => {
+      console.error("Expired exam attempts cron error:", error);
+      return null;
+    });
     const examReminders = await remindPendingExams().catch((error) => {
       console.error("Exam reminder error:", error);
       return null;
     });
-    return NextResponse.json({ ok: true, examReminders, lessons, closedSessions, homeworkPenalties, liveGames, studentLobbies, dailyGame, birthdays, gamificationFixes, lessonDateFix, autoPublished });
+    return NextResponse.json({ ok: true, examsFinalized, examReminders, lessons, closedSessions, homeworkPenalties, liveGames, studentLobbies, dailyGame, birthdays, gamificationFixes, lessonDateFix, autoPublished });
   } catch (error) {
     console.error("Reminder cron error:", error);
     return NextResponse.json({ ok: false }, { status: 500 });

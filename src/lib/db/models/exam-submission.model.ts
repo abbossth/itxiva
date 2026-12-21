@@ -182,6 +182,8 @@ const ExamSubmissionSchema = new Schema<IExamSubmission>(
 
 ExamSubmissionSchema.index({ examId: 1, studentId: 1, attemptNumber: 1 }, { unique: true });
 ExamSubmissionSchema.index({ submittedAt: -1 });
+// Har 5 daqiqalik cron: vaqti tugagan, topshirilmagan urinishlar
+ExamSubmissionSchema.index({ startedAt: 1 }, { partialFilterExpression: { status: "in_progress" } });
 
 export const ExamSubmission: Model<IExamSubmission> =
   mongoose.models.ExamSubmission ||

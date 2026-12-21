@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-exam-auto-finalize-2026-12-21",
+    date: "2026-12-21",
+    audience: "mentor",
+    badge: "Imtihon",
+    title: "Tashlab ketilgan urinishlar o'zi yakunlanadi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⏱",
+        title: "Har 5 daqiqada",
+        text: "O'quvchi imtihonni boshlab, brauzerni yopib ketsa, vaqti tugagach urinishi 5 daqiqa ichida oxirgi saqlangan javoblar bilan o'zi yakunlanadi. Endi buning uchun sahifani kimdir ochishi shart emas. Natijalar ochiq bo'lsa, o'quvchi mukofotini darhol oladi. «Hamma topshirdi» hisobi ham aniqroq bo'ladi.",
+      },
+    ],
+  },
+  {
     id: "mentor-exam-publish-finalize-2026-12-21",
     date: "2026-12-21",
     audience: "mentor",

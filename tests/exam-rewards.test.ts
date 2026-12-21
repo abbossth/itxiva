@@ -93,6 +93,24 @@ describe("imtihon mukofoti", () => {
     expect(await balance(a._id)).toBe(200);
   });
 
+  it("natijalar ochiq imtihonda tashlab ketilgan urinishni cron yakunlaydi (hech kim ochmasa ham)", async () => {
+    const { a, examId } = await seed();
+    await Exam.updateOne({ _id: examId }, { $set: { isResultsPublished: true } });
+    actAs(sessionFor(a));
+    expect((await exams.startExamAttemptAction(examId)).success).toBe(true);
+    const exam = (await Exam.findById(examId).lean())!;
+    const answers = exam.questions.map((q, i) => ({ questionId: String(q._id), type: "single_choice", value: i < 7 ? "ha" : "yo'q" }));
+    expect((await exams.saveExamDraftAction({ examId, answers })).error ?? "ok").toBe("ok");
+    const { ExamSubmission } = await import("@/lib/db/models/exam-submission.model");
+    const { finalizeExpiredAttempts } = await import("@/lib/exams/finalize");
+    const filter = { startedAt: { $lt: new Date(Date.now() - 60_000) } };
+    expect(await finalizeExpiredAttempts(filter)).toBe(0); // hali vaqti bor
+    await ExamSubmission.updateOne({ examId, studentId: a._id }, { $set: { startedAt: new Date(Date.now() - 2 * 3_600_000) } });
+    expect(await finalizeExpiredAttempts({ startedAt: { $lt: new Date(Date.now() - 60_000) } })).toBe(1);
+    expect((await ExamSubmission.findOne({ examId, studentId: a._id }).lean())).toMatchObject({ status: "graded", totalScore: 70 });
+    expect(await balance(a._id)).toBe(100);
+  });
+
   it("natijalar ochiq bo'lsa — topshirganda darhol; mentor ballni 90+ ga oshirsa — farqi (+100)", async () => {
     const { mentor, a, examId, submit } = await seed();
     await Exam.updateOne({ _id: examId }, { $set: { isResultsPublished: true } });

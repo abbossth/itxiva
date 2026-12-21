@@ -4,10 +4,9 @@ import { notifyExamResults } from "@/lib/exams/results-notify";
 import { seededShuffle } from "@/lib/quiz-quality";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db/connect";
-import { Exam, IExam, IExamData, IExamQuestion } from "@/lib/db/models/exam.model";
+import { Exam, IExamData, IExamQuestion } from "@/lib/db/models/exam.model";
 import {
   ExamSubmission,
-  IExamSubmission,
   IExamAnswer,
   IExamSubmissionData,
   ExamSubmissionStatus,
@@ -22,8 +21,8 @@ import {
   examSaveDraftSchema,
   examGradeSchema,
 } from "@/lib/validations/exam.schema";
-import { autoGradeExam, isPassingScore } from "@/lib/grading";
-import { aiGradeExamSubmission, aiGradePending, pendingAiAnswers } from "@/lib/auto-grade";
+import { isPassingScore } from "@/lib/grading";
+import { aiGradePending } from "@/lib/auto-grade";
 import { getDownloadPresignedUrl } from "@/lib/storage/r2";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
@@ -35,6 +34,7 @@ import { notifyFinishedExams } from "@/lib/notifications/scheduled";
 import { MAX_EXAM_VIOLATIONS, shiftedStartForUnlock } from "@/lib/exam-proctoring";
 import { compareUz } from "@/lib/sort-uz";
 import { settleExamRewardsSafe } from "@/lib/exam-rewards";
+import { finalizeExpiredAttempts, finalizeSubmission, getAttemptDeadline, scheduleAiGrading, SUBMIT_GRACE_MS, type SubmittedExamAnswers } from "@/lib/exams/finalize";
 
 export type ActionState<T = unknown> = {
   success: boolean;
@@ -46,27 +46,11 @@ export type ActionState<T = unknown> = {
 
 const isObjectId = (id: unknown): id is string => typeof id === "string" && mongoose.isValidObjectId(id);
 
-// Vaqt tugaganidan keyin tarmoq kechikishi uchun beriladigan qo'shimcha muddat
-const SUBMIT_GRACE_MS = 60 * 1000;
-
-/**
- * Urinish uchun yakuniy muddat: boshlangan vaqt + davomiylik, lekin imtihon oynasi yopilishidan kech emas
- */
-function getAttemptDeadline(
-  startedAt: Date | string,
-  exam: { durationMinutes: number; endTime: Date | string }
-): number {
-  return Math.min(
-    new Date(startedAt).getTime() + exam.durationMinutes * 60 * 1000,
-    new Date(exam.endTime).getTime()
-  );
-}
 
 /**
  * passingScore foizda saqlanadi, shuning uchun ball foizga o'girib solishtiriladi
  */
 
-type SubmittedExamAnswers = Parameters<typeof autoGradeExam>[0]["submittedAnswers"];
 
 /**
  * O'quvchi faqat o'zi shu imtihon uchun yuklagan fayl kalitini biriktira oladi
@@ -84,71 +68,7 @@ function dropForeignFileKeys(
   );
 }
 
-/**
- * Javoblarni avtomatik baholab, urinishni yakunlaydi (saqlamaydi)
- */
-function finalizeSubmission(
-  submission: IExamSubmission,
-  exam: IExam,
-  submittedAnswers: SubmittedExamAnswers,
-  submittedAt: Date
-) {
-  const { answers, autoScore, maxScore, requiresManualGrading } = autoGradeExam({
-    questions: exam.questions,
-    submittedAnswers,
-  });
 
-  submission.answers = answers;
-  submission.totalScore = autoScore;
-  submission.maxScore = maxScore;
-  submission.status = requiresManualGrading ? "submitted" : "graded";
-  submission.submittedAt = submittedAt;
-  submission.isPassed = requiresManualGrading
-    ? false
-    : isPassingScore(autoScore, maxScore, exam.passingScore);
-
-  return { autoScore, maxScore, requiresManualGrading };
-}
-
-/**
- * Topshirilgan urinishda AI tekshiradigan ochiq javob bo'lsa, tekshiruvni javob qaytarilgandan keyin ishga tushiradi.
- * Natija: AI tekshiruvi rejalashtirildimi
- */
-function scheduleAiGrading(submission: IExamSubmission, exam: IExam): boolean {
-  if (submission.status !== "submitted") return false;
-  if (pendingAiAnswers(exam.questions, submission.toObject().answers).length === 0) return false;
-  const id = submission._id.toString();
-  after(() => aiGradeExamSubmission(id).catch((error) => console.error("Exam AI grading error:", error)));
-  return true;
-}
-
-/**
- * Vaqti tugagan, lekin topshirilmagan urinishlarni oxirgi saqlangan javoblar bilan yakunlaydi
- * (masalan, o'quvchi brauzerni yopib qo'ygan bo'lsa)
- */
-async function finalizeExpiredAttempts(filter: Record<string, unknown>): Promise<void> {
-  const stale = await ExamSubmission.find({ ...filter, status: "in_progress" });
-  if (stale.length === 0) return;
-
-  const examCache = new Map<string, IExam | null>();
-  for (const submission of stale) {
-    const examKey = submission.examId.toString();
-    if (!examCache.has(examKey)) {
-      examCache.set(examKey, await Exam.findById(submission.examId));
-    }
-    const exam = examCache.get(examKey);
-    if (!exam) continue;
-
-    const deadline = getAttemptDeadline(submission.startedAt, exam);
-    if (Date.now() <= deadline + SUBMIT_GRACE_MS) continue;
-
-    const savedAnswers = submission.toObject().answers as SubmittedExamAnswers;
-    finalizeSubmission(submission, exam, savedAnswers, new Date(deadline));
-    await submission.save();
-    scheduleAiGrading(submission, exam);
-    if (submission.status === "graded") await settleExamRewardsSafe(exam._id);
-  }
-}
 
 /**
  * O'quvchiga yuboriladigan urinish ma'lumoti: natijalar e'lon qilinmaguncha ball va to'g'ri/noto'g'ri belgilari yashiriladi
