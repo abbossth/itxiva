@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 // «Imtihon rejimi»: o'quvchi imtihon ishlayotganda sahifadagi boshqa narsalar (yangiliklar, e'lonlar, tabriklar,
 // chat oynasi, jonli o'yin taklifi, «Sayt yangilandi» tugmasi) chiqmaydi — imtihon tugagach chiqadi.
@@ -30,4 +30,13 @@ export function useExamBusy(): boolean {
     () => busy,
     () => false
   );
+}
+
+/** Komponent ochiq turganda — imtihon rejimi (imtihon, imtihon sinovi, namuna test): oynalar va «Sayt yangilandi» kutadi */
+export function useExamMode(on = true) {
+  useEffect(() => {
+    if (!on) return;
+    setExamBusy(true);
+    return () => setExamBusy(false);
+  }, [on]);
 }

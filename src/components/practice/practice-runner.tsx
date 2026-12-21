@@ -1,5 +1,7 @@
 "use client";
 
+import { runAction } from "@/lib/stale-action";
+import { useExamMode } from "@/lib/exam-focus";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, Brain, Check, Clock, Flag, Flame, Keyboard, Loader2, SkipForward, Volume2, VolumeX, X } from "lucide-react";
@@ -106,10 +108,10 @@ function DrillRunner({ view, onFinished }: { view: RunnerView; onFinished: (v: R
 
   const finish = useCallback(async () => {
     setFinishing(true);
-    const r = await finishPracticeAction(view.id);
-    if (!r.success || !r.data) {
+    const r = await runAction(() => finishPracticeAction(view.id), (m) => toast.error(m));
+    if (!r?.success || !r.data) {
       setFinishing(false);
-      toast.error(r.message || "Yakunlab bo'lmadi");
+      if (r) toast.error(r.message || "Yakunlab bo'lmadi");
       return;
     }
     onFinished(r.data);
@@ -123,11 +125,11 @@ function DrillRunner({ view, onFinished }: { view: RunnerView; onFinished: (v: R
       unlockSound();
       setSending(true);
       setPick(typeof answer === "number" ? answer : null);
-      const r = await answerPracticeAction(view.id, q.index, answer);
+      const r = await runAction(() => answerPracticeAction(view.id, q.index, answer), (m) => toast.error(m));
       setSending(false);
       setPick(null);
-      if (!r.success || !r.data) {
-        toast.error(r.message || "Javob saqlanmadi");
+      if (!r?.success || !r.data) {
+        if (r) toast.error(r.message || "Javob saqlanmadi");
         return;
       }
       const fb = r.data.feedback;
@@ -366,6 +368,8 @@ function praise(combo: number): string {
 // ---------------------------------------------------------------------------------------------
 
 function ExamRunner({ view, onFinished }: { view: RunnerView; onFinished: (v: RunnerView) => void }) {
+  // Imtihon sinovi davomida: e'lon, yangiliklar, tabriklar va «Sayt yangilandi» chiqmaydi — tugagach chiqadi
+  useExamMode();
   const { toast } = useToast();
   const router = useRouter();
   const [qs, setQs] = useState<RunnerQuestion[]>(view.questions);
@@ -420,11 +424,11 @@ function ExamRunner({ view, onFinished }: { view: RunnerView; onFinished: (v: Ru
     if (finishedRef.current) return;
     finishedRef.current = true;
     setFinishing(true);
-    const r = await finishPracticeAction(view.id);
-    if (!r.success || !r.data) {
+    const r = await runAction(() => finishPracticeAction(view.id), (m) => toast.error(m));
+    if (!r?.success || !r.data) {
       finishedRef.current = false;
       setFinishing(false);
-      toast.error(r.message || "Yakunlab bo'lmadi");
+      if (r) toast.error(r.message || "Yakunlab bo'lmadi");
       return;
     }
     onFinished(r.data);
@@ -448,11 +452,11 @@ function ExamRunner({ view, onFinished }: { view: RunnerView; onFinished: (v: Ru
     async (index: number, answer: number | string) => {
       setSaving(index);
       if (typeof answer === "number") setPick({ index, option: answer });
-      const r = await answerPracticeAction(view.id, index, answer);
+      const r = await runAction(() => answerPracticeAction(view.id, index, answer), (m) => toast.error(m));
       setSaving(null);
       setPick(null);
-      if (!r.success || !r.data) {
-        toast.error(r.message || "Javob saqlanmadi");
+      if (!r?.success || !r.data) {
+        if (r) toast.error(r.message || "Javob saqlanmadi");
         return false;
       }
       if (r.data.expired) {

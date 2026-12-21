@@ -9,6 +9,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { submitSampleAction } from "@/actions/sample.actions";
 import { cn } from "@/lib/utils";
+import { useExamMode } from "@/lib/exam-focus";
+import { runAction } from "@/lib/stale-action";
 // Faqat tur: samples.ts javoblarni saqlaydi va brauzerga tushmasligi kerak
 import type { SampleView } from "@/lib/practice/samples";
 
@@ -47,6 +49,8 @@ export function SampleRunner({
   attempts?: number;
   best?: number | null;
 }) {
+  // Namuna test davomida: e'lon, yangiliklar, tabriklar va «Sayt yangilandi» chiqmaydi — topshirgach chiqadi
+  useExamMode();
   const router = useRouter();
   const { toast } = useToast();
   const [draft, setDraft] = useState<Draft>(() => readDraft(sample));
@@ -78,11 +82,12 @@ export function SampleRunner({
 
   const submit = async () => {
     setBusy(true);
-    const r = await submitSampleAction(sample.id, draft.picks, draft.texts, elapsed);
-    if (!r.success || !r.data) {
+    const r = await runAction(() => submitSampleAction(sample.id, draft.picks, draft.texts, elapsed), (m) => toast.error(m));
+    if (!r?.success || !r.data) {
       setBusy(false);
       setConfirm(false);
-      return toast.error(r.message ?? "Topshirib bo'lmadi");
+      if (r) toast.error(r.message ?? "Topshirib bo'lmadi");
+      return;
     }
     sent.current = true;
     localStorage.removeItem(draftKey(sample.id));

@@ -29,6 +29,27 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-exam-quiet-practice-2026-12-21",
+    date: "2026-12-21",
+    audience: "mentor",
+    badge: "Imtihon",
+    title: "Imtihon paytida hech narsa xalaqit bermaydi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🤫",
+        title: "Imtihon rejimi kengaytirildi",
+        text: "O'quvchi imtihon ishlayotganda e'lonlar, yangiliklar, tabrik va jarima oynalari, chat va «Sayt yangilandi» tugmasi chiqmaydi. Ular imtihon tugagach chiqadi. Bu ilgari faqat platformadagi imtihonlarda edi, endi «Testlar»dagi imtihon sinovi va namuna testda ham ishlaydi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🛟",
+        title: "Sayt yangilansa ham javoblar yo'qolmaydi",
+        text: "Imtihon sinovi yoki namuna test paytida sayt yangilansa, o'quvchiga «Sayt yangilandi — javoblaringiz saqlangan» xabari chiqadi. Sahifa o'zi qayta ochiladi va o'quvchi qolgan joyidan davom etadi. Platformadagi imtihonlarga sayt yangilanishi umuman ta'sir qilmaydi.",
+      },
+    ],
+  },
+  {
     id: "mentor-announcement-until-ack-2026-12-21",
     date: "2026-12-21",
     audience: "mentor",
