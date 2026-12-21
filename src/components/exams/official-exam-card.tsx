@@ -113,7 +113,7 @@ export function OfficialExamCard({ view, className }: { view: OfficialExamView; 
 }
 
 /** Ustoz: platformadagi guruhlar grafigi */
-export function OfficialExamMentorCard({ rows }: { rows: OfficialExamView[] }) {
+export function OfficialExamMentorCard({ rows, unmatched = [] }: { rows: OfficialExamView[]; unmatched?: string[] }) {
   const now = useNow();
   if (rows.length === 0) return null;
   const first = rows[0];
@@ -163,6 +163,12 @@ export function OfficialExamMentorCard({ rows }: { rows: OfficialExamView[] }) {
           </tbody>
         </table>
       </div>
+      {unmatched.length > 0 && (
+        <p className="mt-3 rounded-2xl bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
+          <b>Grafikda topilmadi:</b> {unmatched.join(", ")}. Bu guruhlarda imtihon vaqti ko&apos;rinmaydi va eslatma bormaydi. Guruh nomi grafikdagi kod bilan bir
+          xil bo&apos;lishi kerak (masalan, XSH-25I0802), yoki bu guruh rasmiy imtihonda qatnashmaydi.
+        </p>
+      )}
     </section>
   );
 }

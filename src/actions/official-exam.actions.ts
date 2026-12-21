@@ -5,7 +5,7 @@ import { requireAuth, requireMentor } from "@/lib/auth/guards";
 import { connectToDatabase } from "@/lib/db/connect";
 import { Group } from "@/lib/db/models/group.model";
 import { officialViewFor, officialVisible, type OfficialExamView } from "@/lib/official-exam";
-import { officialExamGroups } from "@/lib/telegram/groups";
+import { officialExamGroups, officialUnmatchedGroups } from "@/lib/telegram/groups";
 
 /** O'quvchi: o'z guruhining rasmiy imtihon vaqti (grafikda bo'lsa, tugaguncha) */
 export async function getMyOfficialExam(): Promise<OfficialExamView | null> {
@@ -17,8 +17,9 @@ export async function getMyOfficialExam(): Promise<OfficialExamView | null> {
   return officialVisible(view) ? view : null;
 }
 
-/** Ustoz: platformadagi guruhlar grafigi */
-export async function getOfficialExamRows(): Promise<OfficialExamView[]> {
+/** Ustoz: platformadagi guruhlar grafigi va grafikda topilmagan guruhlar */
+export async function getOfficialExamRows(): Promise<{ rows: OfficialExamView[]; unmatched: string[] }> {
   await requireMentor();
-  return (await officialExamGroups()).map((r) => r.view);
+  const [rows, unmatched] = await Promise.all([officialExamGroups(), officialUnmatchedGroups()]);
+  return { rows: rows.map((r) => r.view), unmatched: rows.length ? unmatched : [] };
 }

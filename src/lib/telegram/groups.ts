@@ -397,6 +397,13 @@ export async function officialExamGroups(now = new Date()): Promise<{ group: Gro
     .sort((a, b) => a.view.startAt.localeCompare(b.view.startAt));
 }
 
+/** Grafikda topilmagan faol guruhlar (nomi grafikdagi koddan farq qiladi) — ustozga ogohlantirish */
+export async function officialUnmatchedGroups(): Promise<string[]> {
+  await connectToDatabase();
+  const { officialSlotFor } = await import("@/lib/official-exam");
+  return (await activeGroups()).filter((g) => !officialSlotFor(g.name)).map((g) => `${groupShortName(g)} (${g.name})`);
+}
+
 const officialHeader = (v: Pick<OfficialExamView, "groupLabel">) =>
   `🎓 <b>${escapeHtml(OFFICIAL_EXAM.title)}</b> — ${escapeHtml(v.groupLabel)} guruhi\n«${escapeHtml(OFFICIAL_EXAM.project)}» loyihasi`;
 

@@ -35,14 +35,14 @@ export default async function DashboardPage() {
       getMentorDashboard(),
       getActivePromos().catch(() => []),
       monthBirthdays().catch(() => []),
-      getOfficialExamRows().catch(() => []),
+      getOfficialExamRows().catch(() => ({ rows: [], unmatched: [] })),
     ]);
     return (
       <MentorDashboardView
         data={data}
         promos={
           <>
-            <OfficialExamMentorCard rows={official} />
+            <OfficialExamMentorCard rows={official.rows} unmatched={official.unmatched} />
             <MonthBirthdaysCard people={birthdays} month={Number(toDateKey().slice(5, 7))} />
             <PromoBoard promos={promos} role="mentor" />
           </>

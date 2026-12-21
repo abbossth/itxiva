@@ -65,7 +65,7 @@ export default async function MentorExamsPage({ searchParams }: { searchParams: 
         </div>
       </div>
 
-      <OfficialExamMentorCard rows={await getOfficialExamRows().catch(() => [])} />
+      <OfficialExamMentorCard {...await getOfficialExamRows().catch(() => ({ rows: [], unmatched: [] }))} />
       <PendingGradingCard />
       <Q1ExamsCard />
       <SeriesExamsCard />
