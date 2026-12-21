@@ -1205,6 +1205,8 @@ export async function togglePublishResultsAction(examId: string): Promise<Action
     await exam.save();
     // Natijalar ochilganda — o'tganlarga mukofot va har bir topshirganga «ITXiva» chatidan natijasi (bir marta)
     if (exam.isResultsPublished) {
+      // Brauzerni yopib ketganlarning vaqti tugagan urinishlari avval yakunlanadi — ular ham mukofot va natija xabarini olsin
+      await finalizeExpiredAttempts({ examId: exam._id });
       await settleExamRewardsSafe(exam._id);
       after(() => notifyExamResults(examId).catch((error) => console.error("Exam results notify error:", error)));
     }

@@ -76,6 +76,23 @@ describe("imtihon mukofoti", () => {
     expect(await CoinLedger.countDocuments({ type: "exam" })).toBe(2);
   });
 
+  it("brauzerni yopib ketgan (vaqti tugagan) urinish e'lon qilishda yakunlanadi va mukofot oladi", async () => {
+    const { mentor, a, examId } = await seed();
+    actAs(sessionFor(a));
+    expect((await exams.startExamAttemptAction(examId)).success).toBe(true);
+    const exam = (await Exam.findById(examId).lean())!;
+    const answers = exam.questions.map((q) => ({ questionId: String(q._id), type: "single_choice", value: "ha" }));
+    expect((await exams.saveExamDraftAction({ examId, answers })).error ?? "ok").toBe("ok");
+    const { ExamSubmission } = await import("@/lib/db/models/exam-submission.model");
+    // 30 daqiqalik urinish 2 soat oldin boshlangan — vaqti tugagan, o'quvchi qaytmadi
+    await ExamSubmission.updateOne({ examId, studentId: a._id }, { $set: { startedAt: new Date(Date.now() - 2 * 3_600_000) } });
+
+    actAs(sessionFor(mentor));
+    expect((await exams.togglePublishResultsAction(examId)).success).toBe(true);
+    expect((await ExamSubmission.findOne({ examId, studentId: a._id }).lean())?.status).not.toBe("in_progress");
+    expect(await balance(a._id)).toBe(200);
+  });
+
   it("natijalar ochiq bo'lsa — topshirganda darhol; mentor ballni 90+ ga oshirsa — farqi (+100)", async () => {
     const { mentor, a, examId, submit } = await seed();
     await Exam.updateOne({ _id: examId }, { $set: { isResultsPublished: true } });

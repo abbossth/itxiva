@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-exam-publish-finalize-2026-12-21",
+    date: "2026-12-21",
+    audience: "mentor",
+    badge: "Imtihon",
+    title: "Brauzerni yopib ketganlar ham natija oladi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📝",
+        title: "E'lon qilishda hammasi yakunlanadi",
+        text: "O'quvchi imtihonni boshlab, topshirmasdan brauzerni yopib ketsa, uning urinishi oldin kimdir ochib ko'rgandagina yakunlanardi. Natijalarni darhol ro'yxatdan e'lon qilsangiz, bunday o'quvchilar mukofot coini va «ITXiva» natija xabarini olmay qolardi. Endi «Natijalarni e'lon qilish» bosilganda vaqti tugagan urinishlar oxirgi saqlangan javoblar bilan avval yakunlanadi.",
+      },
+    ],
+  },
+  {
     id: "mentor-cron-steps-2026-12-20",
     date: "2026-12-20",
     audience: "mentor",
