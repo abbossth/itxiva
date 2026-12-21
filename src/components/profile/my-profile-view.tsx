@@ -14,7 +14,9 @@ import {
   GraduationCap,
   Lock,
   Percent,
+  Settings,
   Shield,
+  Sparkles,
   Trophy,
   User,
   Users,
@@ -22,7 +24,8 @@ import {
   Zap,
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { LessonTabPanel, LessonTabs, type LessonTabDef } from "@/components/lessons/lesson-tabs";
+import { LessonTabPanel, LessonTabs, selectLessonTab, type LessonTabDef } from "@/components/lessons/lesson-tabs";
+import { CharacterSvg } from "@/components/character/character-svg";
 import { PasswordForm } from "@/components/auth/password-form";
 import { TelegramSection } from "@/components/profile/telegram-section";
 import { CelebrationSetting } from "@/components/profile/celebration-setting";
@@ -160,6 +163,33 @@ export function MyProfileView({
                     </div>
                   </div>
                 )}
+              </div>
+              {/* Personaj va sozlamalar — profilning o'zidan bir bosishda (tablar ko'zdan qochsa ham) */}
+              <div className="flex shrink-0 items-center gap-3 sm:flex-col sm:items-stretch">
+                {character && (
+                  <button
+                    type="button"
+                    onClick={() => selectLessonTab("character")}
+                    className="group flex items-center gap-3 rounded-2xl border border-teal-500/25 bg-white/70 p-2 pr-3 text-left transition-colors hover:border-teal-500/60 hover:bg-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-500 dark:bg-slate-900/50 dark:hover:bg-slate-900 sm:flex-col sm:p-3 sm:pr-3 sm:text-center"
+                  >
+                    <span className="grid h-16 w-16 place-items-center overflow-hidden rounded-xl bg-teal-500/10 sm:h-24 sm:w-24" aria-hidden>
+                      <CharacterSvg look={character.look} size={84} still pedestal={false} />
+                    </span>
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-teal-700 dark:text-teal-300">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Personajni o&apos;zgartirish
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => selectLessonTab("settings")}
+                  className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/70 px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-teal-500/50 hover:text-teal-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-200 dark:hover:text-teal-300"
+                >
+                  <Settings className="h-3.5 w-3.5" />
+                  Sozlamalar
+                  {pendingReward > 0 && <span className="rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-slate-950">+{pendingReward}</span>}
+                </button>
               </div>
             </div>
           </section>

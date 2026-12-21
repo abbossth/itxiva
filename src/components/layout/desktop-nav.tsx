@@ -5,10 +5,12 @@ import { useEffect, useState } from "react";
 import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { SIDEBAR_COOKIE, isLinkActive, navLinksFor, type NavBadges } from "./nav-links";
+import { SIDEBAR_COOKIE, accountLinksFor, isLinkActive, navLinksFor, type NavBadges } from "./nav-links";
+import { AccountAvatar } from "./account-menu";
+import { selectLessonTab } from "@/components/lessons/lesson-tabs";
+import type { GameLook } from "@/lib/character/catalog";
 import { NavPending } from "./nav-pending";
 import { cn } from "@/lib/utils";
-import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { LevelBadge, XpBar, levelColor } from "@/components/gamification/level-badge";
 import type { LevelSummary } from "@/actions/gamification.actions";
@@ -31,9 +33,11 @@ interface DesktopNavProps {
   level?: LevelSummary | null;
   /** Gamifikatsiya sahifalari (Topshiriqlar, Yutuqlarim) menyuda ko'rinadimi */
   gamification?: boolean;
+  /** O'quvchi personaji — pastdagi kartada uning yuzi */
+  look?: GameLook | null;
 }
 
-export function DesktopNav({ user, badges: serverBadges = {}, defaultCollapsed = false, level = null, gamification = false }: DesktopNavProps) {
+export function DesktopNav({ user, badges: serverBadges = {}, defaultCollapsed = false, level = null, gamification = false, look = null }: DesktopNavProps) {
   const badges = useLiveBadges(serverBadges);
   const pathname = usePathname();
   const role = user.role;
@@ -227,17 +231,18 @@ export function DesktopNav({ user, badges: serverBadges = {}, defaultCollapsed =
         </Link>
       )}
 
-      {/* User profile summary block at bottom of sidebar */}
+      {/* Pastdagi hisob kartasi: o'quvchida personaj yuzi; ostida profil, personaj va sozlamalarga tez tugmalar */}
       <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800/80 mt-4">
         <Link
-          href="/profile"
+          href={role === "student" ? "/profile?tab=profile" : "/profile"}
+          onClick={() => role === "student" && pathname === "/profile" && selectLessonTab("profile")}
           title={collapsed ? user.fullName : undefined}
           className={cn(
             "flex items-center gap-3 rounded-2xl hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors group",
             collapsed ? "justify-center p-1.5" : "p-2.5"
           )}
         >
-          <Avatar name={user.fullName} size="sm" variant={role === "mentor" ? "gold" : "primary"} />
+          <AccountAvatar user={user} look={look} />
           {!collapsed && (
             <div className="flex flex-col min-w-0 flex-1">
               <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
@@ -252,6 +257,34 @@ export function DesktopNav({ user, badges: serverBadges = {}, defaultCollapsed =
             </div>
           )}
         </Link>
+        <div className={cn("mt-1.5 gap-1", collapsed ? "flex flex-col items-center" : "grid grid-cols-2")}>
+          {accountLinksFor(role)
+            .filter((l) => l.tab !== "profile" && l.href !== "/profile" && l.href !== "/mentor/audit")
+            .slice(0, 2)
+            .map((l) => {
+              // Profil tablari manzil so'rovida — bu yerda faol ko'rsatilmaydi (tab sahifaning o'zida ko'rinadi)
+              const active = !l.tab && !l.href.includes("?") && pathname === l.href;
+              return (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  onClick={() => l.tab && pathname === "/profile" && selectLessonTab(l.tab)}
+                  title={l.label}
+                  aria-label={l.label}
+                  className={cn(
+                    "flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border text-[11px] font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-500",
+                    collapsed ? "w-9" : "px-2",
+                    active
+                      ? "border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300"
+                      : "border-slate-200/80 text-slate-600 hover:border-teal-500/40 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-teal-950/30 dark:hover:text-teal-300"
+                  )}
+                >
+                  <l.icon className="h-3.5 w-3.5 shrink-0" />
+                  {!collapsed && <span className="truncate">{l.label.replace(" sozlamalari", "")}</span>}
+                </Link>
+              );
+            })}
+        </div>
       </div>
     </aside>
   );

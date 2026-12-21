@@ -29,6 +29,43 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-account-menu-2026-12-21",
+    date: "2026-12-21",
+    audience: "student",
+    badge: "Qulaylik",
+    title: "Personaj va sozlamalar — bir bosishda",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🧑‍🚀",
+        title: "Yuqoridagi rasmingizni bosing",
+        text: "Sahifa tepasidagi rasmingiz endi personajingizning yuzi. Uni bossangiz menyu ochiladi: «Mening profilim», «Personajim», «Sozlamalar» (ma'lumotlar, Telegram, parol) va «Chiqish». Telefonda ham, kompyuterda ham bir xil.",
+      },
+      {
+        art: "emoji",
+        emoji: "✨",
+        title: "Profilda ham tugmalar bor",
+        text: "Profil sahifasida personajingiz ko'rinib turadi: «Personajni o'zgartirish» va «Sozlamalar» tugmalari bilan. Kompyuterda chap menyuning pastida ham shu ikki tugma bor. Qidiruvda «personaj», «parol» yoki «telegram» deb yozsangiz ham topiladi.",
+      },
+    ],
+    cta: { label: "Personajimni ochish", href: "/profile?tab=character" },
+  },
+  {
+    id: "mentor-account-menu-2026-12-21",
+    date: "2026-12-21",
+    audience: "mentor",
+    badge: "Qulaylik",
+    title: "Hisob menyusi: sozlamalar bir bosishda",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚙️",
+        title: "Ismingizni bosing",
+        text: "Yuqori o'ng burchakdagi ismingizni bossangiz menyu ochiladi: «Profil va Telegram», «Platforma sozlamalari», «Telegram guruhlari», «Amallar tarixi» va «Chiqish». Chap menyuning pastida «Platforma» va «Telegram guruhlari» tugmalari ham bor. O'quvchilarda ham shunday menyu bor: personaj va sozlamalarini endi oson topishadi.",
+      },
+    ],
+  },
+  {
     id: "mentor-telegram-groups-2026-12-21",
     date: "2026-12-21",
     audience: "mentor",

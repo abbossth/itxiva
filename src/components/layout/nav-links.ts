@@ -24,6 +24,8 @@ import {
   Megaphone,
   MessagesSquare,
   Crown,
+  Sparkles,
+  Send,
   type LucideIcon,
 } from "lucide-react";
 
@@ -160,6 +162,35 @@ export const STUDENT_SECTIONS: { label: string; tabs: NavTab[] }[] = [
     ],
   },
 ];
+
+/**
+ * Hisob menyusi (sarlavhadagi avatar, mobil varaq, yon menyu pastidagi tugmalar va qidiruv): profil, personaj, sozlamalar —
+ * bir joyda, har ekrandan bir bosishda. `tab` — profil sahifasining ichki tabi (sahifa ochiq bo'lsa ham o'tadi).
+ */
+export interface AccountLink {
+  href: string;
+  label: string;
+  hint: string;
+  icon: LucideIcon;
+  tab?: string;
+  keywords: string;
+}
+
+export function accountLinksFor(role: "mentor" | "student"): AccountLink[] {
+  if (role === "student") {
+    return [
+      { href: "/profile?tab=profile", tab: "profile", label: "Mening profilim", hint: "Natijalar, baholar, tarix", icon: User, keywords: "profil natija baho tarix coin xp" },
+      { href: "/profile?tab=character", tab: "character", label: "Personajim", hint: "Kiyim, rang, kuch, harakatlar", icon: Sparkles, keywords: "personaj qahramon character kiyim skin rang kuch emote avatar" },
+      { href: "/profile?tab=settings", tab: "settings", label: "Sozlamalar", hint: "Ma'lumotlar, Telegram, parol", icon: Settings, keywords: "sozlama parol telegram malumot shaxsiy rasm bayram animatsiya" },
+    ];
+  }
+  return [
+    { href: "/profile", label: "Profil va Telegram", hint: "Ism, parol, bildirishnomalar", icon: User, keywords: "profil parol telegram bildirishnoma" },
+    { href: "/mentor/settings", label: "Platforma sozlamalari", hint: "Chorak, davomat, gamifikatsiya", icon: SlidersHorizontal, keywords: "sozlama platforma chorak davomat gamifikatsiya bezak arxiv" },
+    { href: "/mentor/settings?tab=telegram", label: "Telegram guruhlari", hint: "Bot qo'shilgan guruhlar", icon: Send, keywords: "telegram guruh bot eslatma" },
+    { href: "/mentor/audit", label: "Amallar tarixi", hint: "Kim, qachon, nima qildi", icon: ShieldCheck, keywords: "audit tarix amallar log" },
+  ];
+}
 
 /** Rol bo'yicha menyu havolalari; gamifikatsiya o'chiq bo'lsa uning sahifalari ko'rinmaydi */
 export function navLinksFor(role: "mentor" | "student", gamification: boolean): NavLink[] {

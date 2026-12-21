@@ -19,7 +19,8 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { navLinksFor, sectionsFor } from "./nav-links";
+import { accountLinksFor, navLinksFor, sectionsFor } from "./nav-links";
+import { selectLessonTab } from "@/components/lessons/lesson-tabs";
 import { cachedSearchIndex, loadSearchIndex } from "./search-index";
 import { logoutAction } from "@/actions/auth.actions";
 import { highlightRanges, queryTokens, rankItems, type SearchItem, type SearchKind } from "@/lib/search";
@@ -155,8 +156,17 @@ export function CommandPalette({
     const links = [...navLinksFor(role, gamification).filter((l) => !tabs.some((t) => t.href === l.href)), ...tabs];
     const actions = role === "mentor" ? MENTOR_ACTIONS : STUDENT_ACTIONS;
     const isDark = typeof document !== "undefined" && document.documentElement.classList.contains("dark");
+    // Hisob: profil, personaj, sozlamalar (parol, Telegram) — so'z bilan ham topiladi
+    const account = accountLinksFor(role);
+    const accountTab = (href: string, tab?: string) => () => {
+      router.push(href);
+      if (tab && window.location.pathname === "/profile") selectLessonTab(tab);
+    };
     return [
-      ...links.map((l): Entry => ({ id: l.href, title: l.label, group: "page", icon: l.icon, keywords: l.shortLabel, run: go(l.href) })),
+      ...account.map((l): Entry => ({ id: `acc:${l.href}`, title: l.label, subtitle: l.hint, group: "page", icon: l.icon, keywords: l.keywords, run: accountTab(l.href, l.tab) })),
+      ...links
+        .filter((l) => l.href !== "/profile" && !account.some((a) => a.href === l.href))
+        .map((l): Entry => ({ id: l.href, title: l.label, group: "page", icon: l.icon, keywords: l.shortLabel, run: go(l.href) })),
       ...actions.map((a): Entry => ({ id: `a:${a.href}`, title: a.label, group: "action", icon: Plus, keywords: a.keywords, run: go(a.href) })),
       {
         id: "theme",

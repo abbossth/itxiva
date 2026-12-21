@@ -116,7 +116,7 @@ export default async function DashboardLayout({
       )}
 
       {/* Sticky Top Header */}
-      <Header user={session} balance={balance} ambience={ambience ?? undefined} level={studentLevel} />
+      <Header user={session} balance={balance} ambience={ambience ?? undefined} level={studentLevel} look={levelState?.look ?? null} />
 
       {/* Main body with sticky desktop sidebar */}
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
@@ -125,6 +125,7 @@ export default async function DashboardLayout({
           badges={badges}
           defaultCollapsed={sidebarCollapsed}
           level={levelState?.summary}
+          look={levelState?.look ?? null}
           gamification={gamification}
         />
 
