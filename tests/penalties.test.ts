@@ -226,6 +226,22 @@ describe("topshirilmagan uyga vazifa", () => {
     expect(p?.reason).toBe("«HTML» uyga vazifasi muddatida topshirilmagani uchun (noyabrda 1-marta)");
   });
 
+  it("muddatdan keyin guruhga ko'chirilgan o'quvchiga bu vazifa uchun jarima (oylik ham) yo'q", async () => {
+    const { mentor, group, guli, ali } = await setup();
+    await User.updateOne({ _id: ali._id }, { $set: { totalCoins: 100, spendableBalance: 100 } });
+    await homeworkLesson(group._id, at("2026-11-11", "16:30"));
+    const { AuditLog } = await import("@/lib/db/models/audit-log.model");
+    // Ali 15-noyabrda boshqa guruhdan ko'chirildi (newGroupId — satr ko'rinishida, moveStudentAction kabi)
+    await AuditLog.create({ actorId: mentor._id, action: "MOVE_STUDENT", targetUserId: ali._id, details: { oldGroupId: null, newGroupId: group._id.toString() }, createdAt: at("2026-11-15", "10:00") });
+    // Kech ishlagan cron (muddatdan keyin, ko'chirishdan keyin)
+    expect(await applyMissedHomeworkPenalties(at("2026-11-16", "09:00"))).toEqual({ lessons: 1, penalized: 1 });
+    expect(await coinsOf(ali._id)).toEqual([100, 100]);
+    const { applyMonthlyHomeworkPenalties } = await import("@/lib/homework-penalties");
+    await applyMonthlyHomeworkPenalties(at("2026-12-12", "09:00"));
+    expect(await coinsOf(ali._id)).toEqual([100, 100]);
+    expect(await Penalty.countDocuments({ studentId: guli._id })).toBe(2); // Guli guruhda edi: muddat + 1-oy
+  });
+
   it("vazifa jarimasi davomatdan alohida: har safar bir xil 20 coin (oy ichida oshmaydi)", async () => {
     const { gid, group, guli } = await setup();
     await lessonDay(gid, "2026-11-09"); // davomat: −10

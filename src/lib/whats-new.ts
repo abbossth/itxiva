@@ -29,6 +29,36 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-homework-penalty-moved-2026-12-21",
+    date: "2026-12-21",
+    audience: "mentor",
+    badge: "Jarima",
+    title: "Ko'chirilgan o'quvchiga eski vazifa jarimasi yo'q",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🔀",
+        title: "Yangi guruhning eski vazifalari hisoblanmaydi",
+        text: "O'quvchini boshqa guruhga ko'chirsangiz, endi unga yangi guruhning u kelishidan oldin muddati o'tgan vazifalari uchun jarima yozilmaydi: na muddat jarimasi, na oylik −45. Oldin oylik jarima ko'chirilgan o'quvchiga ham tushardi. Ko'chirish vaqti amallar tarixidan olinadi, shuning uchun bu eski ko'chirishlarga ham amal qiladi. Ilgari noto'g'ri yozilgan jarima bo'lsa, uni guruh sahifasidagi «Xato coinlarni bekor qilish» yoki o'quvchi profilidagi coin yozuvini tuzatish orqali qaytarishingiz mumkin.",
+      },
+    ],
+  },
+  {
+    id: "student-homework-penalty-moved-2026-12-21",
+    date: "2026-12-21",
+    audience: "student",
+    badge: "Tuzatish",
+    title: "Guruh almashsa — eski vazifalar uchun jarima yo'q",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🔀",
+        title: "Adolatli jarima",
+        text: "Boshqa guruhga o'tkazilsangiz, yangi guruhning siz kelishingizdan oldin muddati o'tib ketgan uyga vazifalari uchun coin olinmaydi. Siz kelgandan keyin berilgan vazifalar odatdagidek hisoblanadi.",
+      },
+    ],
+  },
+  {
     id: "mentor-exam-auto-finalize-2026-12-21",
     date: "2026-12-21",
     audience: "mentor",

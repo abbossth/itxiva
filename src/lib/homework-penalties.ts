@@ -9,6 +9,7 @@ import { CoinLedger } from "@/lib/db/models/coin-ledger.model";
 import { Penalty } from "@/lib/db/models/penalty.model";
 import { deductClamped, ensurePenalty } from "@/lib/penalties";
 import { notify } from "@/lib/notifications/notify";
+import { AuditLog } from "@/lib/db/models/audit-log.model";
 
 // Uyga vazifani muddatida topshirmaganlarga jarima (har safar −45 coin), keyin topshirmaguncha har oy yana −45.
 // Har 5 daqiqalik cron (/api/cron/reminders) va kunlik cron chaqiradi. Bu fayl "use server" emas.
@@ -50,6 +51,24 @@ export async function penalizeMissedHomework(
 }
 
 /**
+ * Muddatdan KEYIN shu guruhga ko'chirilgan o'quvchilar: bu vazifa ularga berilmagan, jarima yo'q.
+ * Ko'chirish vaqti AuditLog (MOVE_STUDENT) dan olinadi — eski ko'chirishlar uchun ham ishlaydi.
+ */
+async function movedInAfter(groupId: unknown, dueAt: Date, studentIds: mongoose.Types.ObjectId[]): Promise<Set<string>> {
+  if (studentIds.length === 0) return new Set();
+  const gid = String(groupId);
+  const moves = await AuditLog.find({
+    action: "MOVE_STUDENT",
+    targetUserId: { $in: studentIds },
+    createdAt: { $gt: dueAt },
+    "details.newGroupId": { $in: [gid, mongoose.isValidObjectId(gid) ? new mongoose.Types.ObjectId(gid) : gid] },
+  })
+    .select("targetUserId")
+    .lean();
+  return new Set(moves.map((m) => String(m.targetUserId)));
+}
+
+/**
  * Muddati o'tgan vazifalar: guruhda hech narsa topshirmagan o'quvchilardan coin olinadi va xabar yuboriladi.
  * Muddatdan keyin topshirish mumkin, lekin olingan jarima qaytarilmaydi.
  * Har bir dars o'z muddati uchun bir marta ko'rib chiqiladi (`homeworkPenaltyDueAt`); bitta vazifa uchun
@@ -78,9 +97,10 @@ export async function applyMissedHomeworkPenalties(now: Date = new Date()): Prom
       HomeworkSubmission.find({ lessonId: lesson._id, offTopic: { $ne: true } }).select("studentId").lean(),
     ]);
     const done = new Set(submitted.map((s) => s.studentId.toString()));
+    const newcomers = await movedInAfter(lesson.groupId, dueAt, students.map((u) => u._id));
 
     for (const student of students) {
-      if (done.has(student._id.toString())) continue;
+      if (done.has(student._id.toString()) || newcomers.has(student._id.toString())) continue;
       if (await penalizeMissedHomework(student._id, { _id: lesson._id, title: lesson.title, dueAt })) penalized++;
     }
     await Lesson.updateOne({ _id: lesson._id }, { $set: { homeworkPenaltyDueAt: dueAt } });
@@ -125,8 +145,9 @@ export async function applyMonthlyHomeworkPenalties(now: Date = new Date()): Pro
       HomeworkSubmission.find({ lessonId: lesson._id, offTopic: { $ne: true } }).select("studentId").lean(),
     ]);
     const done = new Set(submitted.map((s) => s.studentId.toString()));
+    const newcomers = await movedInAfter(lesson.groupId, dueAt, students.map((u) => u._id));
     for (const student of students) {
-      if (done.has(student._id.toString())) continue;
+      if (done.has(student._id.toString()) || newcomers.has(student._id.toString())) continue;
       const ok = await penalizeMissedHomework(
         student._id,
         { _id: monthlyHomeworkRef(lesson._id, monthNo), title: lesson.title, dueAt: now },
