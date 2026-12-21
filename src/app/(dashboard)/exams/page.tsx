@@ -3,6 +3,8 @@ import { getCurrentUser } from "@/lib/auth/guards";
 import { getExamsForStudent } from "@/actions/exam.actions";
 import { ExamsListClient } from "@/components/exams/exams-list-client";
 import { GraduationCap } from "lucide-react";
+import { getMyOfficialExam } from "@/actions/official-exam.actions";
+import { OfficialExamCard } from "@/components/exams/official-exam-card";
 
 export const metadata = {
   title: "Imtihonlar — ITXiva",
@@ -20,7 +22,7 @@ export default async function StudentExamsPage() {
     redirect("/mentor/exams");
   }
 
-  const res = await getExamsForStudent();
+  const [res, official] = await Promise.all([getExamsForStudent(), getMyOfficialExam().catch(() => null)]);
   const data = res.data || { active: [], upcoming: [], past: [] };
 
   return (
@@ -40,6 +42,8 @@ export default async function StudentExamsPage() {
           </p>
         </div>
       </div>
+
+      {official && <OfficialExamCard view={official} />}
 
       <ExamsListClient
         active={data.active}

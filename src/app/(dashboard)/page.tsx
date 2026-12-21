@@ -18,6 +18,8 @@ import { loadPracticeHomeSummary } from "@/actions/practice.actions";
 import { PracticeHomeCard } from "@/components/practice/practice-home-card";
 import { ExamsHomeCard } from "@/components/dashboard/exams-home-card";
 import { examPrepSummary } from "@/lib/exam-prep-summary";
+import { getMyOfficialExam, getOfficialExamRows } from "@/actions/official-exam.actions";
+import { OfficialExamCard, OfficialExamMentorCard } from "@/components/exams/official-exam-card";
 
 export const metadata = {
   title: "Bosh sahifa — ITXiva",
@@ -29,12 +31,18 @@ export default async function DashboardPage() {
   if (session.role === "mentor") {
     // Kun davomida (AI limiti tiklangach) bajarilmay qolgan AI tekshiruvlari fonda qayta bajariladi — soatiga bir marta
     after(() => retryFailedAiWork().catch((error) => console.error("AI retry error:", error)));
-    const [data, promos, birthdays] = await Promise.all([getMentorDashboard(), getActivePromos().catch(() => []), monthBirthdays().catch(() => [])]);
+    const [data, promos, birthdays, official] = await Promise.all([
+      getMentorDashboard(),
+      getActivePromos().catch(() => []),
+      monthBirthdays().catch(() => []),
+      getOfficialExamRows().catch(() => []),
+    ]);
     return (
       <MentorDashboardView
         data={data}
         promos={
           <>
+            <OfficialExamMentorCard rows={official} />
             <MonthBirthdaysCard people={birthdays} month={Number(toDateKey().slice(5, 7))} />
             <PromoBoard promos={promos} role="mentor" />
           </>
@@ -42,7 +50,7 @@ export default async function DashboardPage() {
       />
     );
   }
-  const [data, stats, quests, promos, daily, birthdays, practice, examPrep] = await Promise.all([
+  const [data, stats, quests, promos, daily, birthdays, practice, examPrep, official] = await Promise.all([
     getStudentDashboard(),
     getStudentHomeStats(),
     getStudentQuestsData(),
@@ -51,6 +59,7 @@ export default async function DashboardPage() {
     todaysBirthdays().catch(() => []),
     loadPracticeHomeSummary().catch(() => null),
     examPrepSummary(session.userId, session.groupId, { practice: false }).catch(() => null),
+    getMyOfficialExam().catch(() => null),
   ]);
   const birthdayPeople = birthdays
     .filter((p) => p.id !== session.userId)
@@ -64,6 +73,7 @@ export default async function DashboardPage() {
       quests={quests}
       promos={
         <>
+          {official && <OfficialExamCard view={official} />}
           <BirthdaysCard people={birthdayPeople} />
           <InstallAppCard />
           <ExamsHomeCard exams={examPrep?.exams ?? null} />

@@ -29,6 +29,49 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-official-exam-2026-12-23",
+    date: "2026-12-21",
+    audience: "student",
+    badge: "Imtihon",
+    title: "Rasmiy imtihon — 23-dekabr, chorshanba",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎓",
+        title: "«Muhammad al-Xorazmiy vorislari» choraklik imtihoni",
+        text: "23-dekabr kuni 1-chorak rasmiy imtihoni bo'ladi. Imtihon boshlanishidan 1 soat oldin keling. Vaqt va xona: 8.10 — 10:00–12:00, 103-xona (09:00 gacha keling); 8.2 — 11:00–12:00, 103-xona (10:00 gacha); 9.3 — 12:00–13:00, 103-xona (11:00 gacha); 9.2 — 14:00–15:00, 101-xona (13:00 gacha); 11.1 — 15:30–16:30, 103-xona (14:30 gacha).",
+      },
+      {
+        art: "emoji",
+        emoji: "🎯",
+        title: "60% dan yuqori ball — shart",
+        text: "Imtihondan o'tish uchun 60% dan yuqori ball olish kerak — barcha o'quvchilar o'tishi shart. Bosh sahifada va «Imtihonlar» sahifasida sizning vaqtingiz, xonangiz va qancha vaqt qolgani ko'rinib turadi. Imtihon kuni ITXiva va Telegram guruhingiz yana eslatadi. «Testlar» bo'limida tayyorlanishda davom eting!",
+      },
+    ],
+    cta: { label: "Imtihon ma'lumoti", href: "/exams" },
+  },
+  {
+    id: "mentor-official-exam-2026-12-23",
+    date: "2026-12-21",
+    audience: "mentor",
+    badge: "Imtihon",
+    title: "Rasmiy imtihon grafigi platformada",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📋",
+        title: "23-dekabr grafigi",
+        text: "Maktab grafigi (34 guruh) platformaga kiritildi, guruh nomidan o'zi mos keladi. O'quvchining bosh sahifasi va «Imtihonlar» sahifasida uning vaqti, xonasi, kelish vaqti (1 soat oldin), o'tish bali (60% dan yuqori) va qolgan vaqt ko'rinadi. Sizda bosh sahifada va «Imtihonlar»da hamma guruhlaringiz jadvali turadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "📣",
+        title: "Avtomatik e'lon va chaqiruv",
+        text: "Telegram guruhlarga e'lon hozir ketadi, 22-dekabr 19:00 dan keyin «Ertaga imtihon», imtihon kuni har guruhga boshlanishdan 2 soat oldin «X gacha keling» chaqiruvi. Umumiy guruhga jadval keladi, ertalab 07:30 da «Bugun imtihon». Har o'quvchiga «ITXiva» xabari ham boradi: e'lon hozir, chaqiruv 2 soat oldin. Har xabar bir marta yuboriladi.",
+      },
+    ],
+  },
+  {
     id: "mentor-telegram-bot-health-2026-12-21",
     date: "2026-12-21",
     audience: "mentor",

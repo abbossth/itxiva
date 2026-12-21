@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { runOfficialExamJobs } from "@/lib/official-exam-jobs";
 import { finalizeExpiredAttempts } from "@/lib/exams/finalize";
 import { applyReadyPenalty } from "@/lib/practice/ready-penalty";
 import { runTelegramGroupJobs } from "@/lib/telegram/groups";
@@ -92,6 +93,11 @@ export async function GET(req: NextRequest) {
       return null;
     });
     // Telegram guruhlari: imtihon e'lon/eslatmalari, ustoz e'lonlari, vazifa muddati (guruhga mos)
+    // Rasmiy imtihon (maktab grafigi): guruhlarga e'lon va chaqiruv, o'quvchilarga «ITXiva» xabari
+    const officialExam = await runOfficialExamJobs().catch((error) => {
+      console.error("Official exam jobs error:", error);
+      return null;
+    });
     const telegramGroups = await runTelegramGroupJobs().catch((error) => {
       console.error("Telegram group jobs cron error:", error);
       return null;
@@ -100,7 +106,7 @@ export async function GET(req: NextRequest) {
       console.error("Exam reminder error:", error);
       return null;
     });
-    return NextResponse.json({ ok: true, telegramGroups, readyPenalty, examsFinalized, examReminders, lessons, closedSessions, homeworkPenalties, liveGames, studentLobbies, dailyGame, birthdays, gamificationFixes, lessonDateFix, autoPublished });
+    return NextResponse.json({ ok: true, officialExam, telegramGroups, readyPenalty, examsFinalized, examReminders, lessons, closedSessions, homeworkPenalties, liveGames, studentLobbies, dailyGame, birthdays, gamificationFixes, lessonDateFix, autoPublished });
   } catch (error) {
     console.error("Reminder cron error:", error);
     return NextResponse.json({ ok: false }, { status: 500 });

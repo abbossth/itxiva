@@ -10,6 +10,8 @@ import { groupShortName } from "@/lib/group-name";
 import { formatSchedule } from "@/lib/schedule";
 import { formatDateTimeUz, formatDateUz, formatTimeUz } from "@/lib/utils";
 import { escapeHtml, isTelegramConfigured, sendTelegramMessage, type MessageButton } from "./api";
+import { OFFICIAL_EXAM, officialDateLabel, officialExamText, officialViewFor, officialVisible, type OfficialExamView } from "@/lib/official-exam";
+import { addDaysToKey, dateFromKey } from "@/lib/schedule";
 
 // Telegram guruhlari: bot qo'shilganda nomidan aniqlanadi va guruhga mos xabarlar yuboriladi —
 // yangi imtihon, imtihondan 1 kun va 1 soat oldin eslatma, natijalar e'loni, ustoz e'lonlari, vazifa muddati.
@@ -222,6 +224,8 @@ export async function sendWelcome(chat: ITelegramChat): Promise<boolean> {
     const g = await Group.findById(chat.groupId).select("schedule").lean<{ schedule?: Parameters<typeof formatSchedule>[0] }>();
     lines.push("", `🗓 Dars jadvali: ${escapeHtml(formatSchedule(g?.schedule))}`);
   }
+  const official = await officialLines(chat, now);
+  if (official) lines.push("", official);
   const exams = chat.kind === "group" ? await upcomingExamsFor(chat.groupId, now) : chat.kind === "general" ? await upcomingExamsFor(null, now) : [];
   if (exams.length && chat.kind === "group") {
     lines.push("", "<b>Yaqin imtihonlar:</b>", ...exams.map((e) => `• ${escapeHtml(e.title)} — ${formatDateTimeUz(e.startTime)}`));
@@ -230,6 +234,17 @@ export async function sendWelcome(chat: ITelegramChat): Promise<boolean> {
   }
   lines.push("", "Buyruq: /imtihon — yaqin imtihonlar.");
   return sendTo(chat, lines.join("\n"), link("/", "ITXiva'ni ochish"));
+}
+
+/** Rasmiy imtihon bloki: guruh chatida — o'z vaqti, umumiyda — jadval */
+async function officialLines(chat: Pick<ITelegramChat, "kind" | "groupId">, now: Date): Promise<string | null> {
+  const rows = (await officialExamGroups(now)).filter((r) => new Date(r.view.startAt).getTime() > now.getTime());
+  if (chat.kind === "group" && chat.groupId) {
+    const mine = rows.find((r) => String(r.group._id) === String(chat.groupId));
+    return mine ? officialExamBlock(mine.view) : null;
+  }
+  if (chat.kind === "general" && rows.length) return `🎓 <b>${escapeHtml(OFFICIAL_EXAM.title)}</b> — ${officialDateLabel()}\n${officialTable(rows)}`;
+  return null;
 }
 
 /** Umumiy guruh uchun: «8.2 — 23-dek, 10:00 · Imtihon nomi» qatorlari */
@@ -248,8 +263,11 @@ export async function examListFor(chatId: string): Promise<string> {
   await connectToDatabase();
   const chat = await TelegramChat.findOne({ chatId }).lean();
   if (!chat || chat.status !== "active") return "Bot hali faollashtirilmagan — ustoz saytda tasdiqlashi kerak.";
+  const official = await officialLines(chat, new Date());
   const exams = chat.kind === "group" ? await upcomingExamsFor(chat.groupId, new Date()) : await upcomingExamsFor(null, new Date());
+  if (official && exams.length === 0) return official;
   if (exams.length === 0) return "📭 Yaqin kunlarda imtihon yo'q.";
+  if (official) return [official, "", chat.kind === "group" ? ["<b>Platformadagi imtihonlar:</b>", ...exams.map((e) => `• <b>${escapeHtml(e.title)}</b>\n${examWhen(e)}`)].join("\n\n") : ["<b>Platformadagi imtihonlar:</b>", ...(await examLinesByGroup(exams))].join("\n")].join("\n");
   if (chat.kind === "group") return ["<b>Yaqin imtihonlar:</b>", ...exams.map((e) => `• <b>${escapeHtml(e.title)}</b>\n${examWhen(e)}`)].join("\n\n");
   return ["<b>Yaqin imtihonlar:</b>", ...(await examLinesByGroup(exams))].join("\n");
 }
@@ -362,6 +380,64 @@ export async function announceExamResultsToGroups(examId: string): Promise<numbe
   for (const id of exam.groupIds) {
     for (const chat of byGroup.get(String(id)) ?? []) {
       if (await postOnce(`exam-results:${examId}`, chat, `🏁 <b>«${escapeHtml(exam.title)}» natijalari e'lon qilindi</b>\nO'z natijangizni saytda ko'ring.`, link(`/exams/${examId}/result`, "Natijani ko'rish"))) sent++;
+    }
+  }
+  return sent;
+}
+
+// ---------- Rasmiy imtihon (maktab grafigi) ----------
+
+/** Platformadagi guruhlar va ularning grafikdagi vaqti (imtihon tugaguncha) */
+export async function officialExamGroups(now = new Date()): Promise<{ group: GroupLite; view: OfficialExamView }[]> {
+  await connectToDatabase();
+  const groups = await activeGroups();
+  return groups
+    .map((group) => ({ group, view: officialViewFor(group) }))
+    .filter((x): x is { group: GroupLite; view: OfficialExamView } => officialVisible(x.view, now))
+    .sort((a, b) => a.view.startAt.localeCompare(b.view.startAt));
+}
+
+const officialHeader = (v: Pick<OfficialExamView, "groupLabel">) =>
+  `🎓 <b>${escapeHtml(OFFICIAL_EXAM.title)}</b> — ${escapeHtml(v.groupLabel)} guruhi\n«${escapeHtml(OFFICIAL_EXAM.project)}» loyihasi`;
+
+/** Guruh chatida /imtihon va salom uchun */
+export function officialExamBlock(v: OfficialExamView): string {
+  return `${officialHeader(v)}\n\n${officialExamText(v, true)}`;
+}
+
+function officialTable(rows: { view: OfficialExamView }[]): string {
+  return rows.map(({ view: v }) => `• <b>${escapeHtml(v.groupLabel)}</b>: ${v.start}–${v.end}, xona ${escapeHtml(v.room)} · kelish ${v.arriveBy} gacha`).join("\n");
+}
+
+/** Har 5 daqiqada: e'lon (darhol), kechqurun eslatma (oldingi kun 19:00), imtihon kuni — boshlanishdan 2 soat oldin chaqiruv */
+export async function runOfficialExamTelegram(now: Date = new Date()): Promise<number> {
+  if (!isTelegramConfigured()) return 0;
+  const rows = await officialExamGroups(now);
+  if (rows.length === 0) return 0;
+  const { general, byGroup } = await activeChats();
+  const id = OFFICIAL_EXAM.id;
+  const evening = dateFromKey(addDaysToKey(OFFICIAL_EXAM.date, -1), "19:00").getTime();
+  const pass = `\n\n❗️ O'tish uchun <b>${OFFICIAL_EXAM.passPct}% dan yuqori</b> ball kerak. Tayyorlaning va kechikmang!`;
+  let sent = 0;
+  const t = now.getTime();
+  for (const { group, view: v } of rows) {
+    const start = new Date(v.startAt).getTime();
+    if (t >= start) continue;
+    for (const chat of byGroup.get(String(group._id)) ?? []) {
+      if (await postOnce(`official:${id}:announce`, chat, `📢 ${officialExamBlock(v)}${pass}`, link("/exams", "Imtihon ma'lumoti"))) sent++;
+      if (t >= evening && start - t > 3 * HOUR && (await postOnce(`official:${id}:evening`, chat, `🌙 <b>Ertaga imtihon!</b>\n\n${officialExamBlock(v)}${pass}`))) sent++;
+      if (start - t <= 2 * HOUR && (await postOnce(`official:${id}:soon`, chat, `🔔 <b>Bugun imtihon — ${v.arriveBy} gacha keling!</b>\n\n${officialExamBlock(v)}${pass}`))) sent++;
+    }
+  }
+  const upcoming = rows.filter((r) => new Date(r.view.startAt).getTime() > t);
+  if (upcoming.length) {
+    const head = `🎓 <b>${escapeHtml(OFFICIAL_EXAM.title)}</b> — «${escapeHtml(OFFICIAL_EXAM.project)}» loyihasi\n📅 <b>${officialDateLabel()}</b>\n\n`;
+    const tail = `\n\nHar kim imtihonidan <b>1 soat oldin</b> kelsin. O'tish uchun <b>${OFFICIAL_EXAM.passPct}% dan yuqori</b> ball kerak.`;
+    const morning = dateFromKey(OFFICIAL_EXAM.date, "07:30").getTime();
+    for (const chat of general) {
+      if (await postOnce(`official:${id}:announce`, chat, `📢 ${head}${officialTable(upcoming)}${tail}`, link("/exams", "Imtihon ma'lumoti"))) sent++;
+      if (t >= evening && t < morning && (await postOnce(`official:${id}:evening`, chat, `🌙 <b>Ertaga imtihon!</b>\n${head}${officialTable(upcoming)}${tail}`))) sent++;
+      if (t >= morning && (await postOnce(`official:${id}:morning`, chat, `☀️ <b>Bugun imtihon!</b>\n${head}${officialTable(upcoming)}${tail}`))) sent++;
     }
   }
   return sent;

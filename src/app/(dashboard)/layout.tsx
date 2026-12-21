@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { OFFICIAL_EXAM } from "@/lib/official-exam";
 import { cookies } from "next/headers";
 import { unreadTotal } from "@/lib/chat/core";
 import { getCurrentUser } from "@/lib/auth/guards";
@@ -82,7 +83,9 @@ export default async function DashboardLayout({
   const myBirthday = session.role === "student" ? birthdays.find((p) => p.id === session.userId) : undefined;
   // Imtihon eslatmasi: yakuniy nazoratgacha 14 kun qolganidan boshlab o'quvchilarga har kuni
   const practice = session.role === "student" ? await getPracticeSettings().catch(() => null) : null;
-  const examDaysLeft = practice?.enabled ? daysUntil(practice.examDate) : null;
+  // Rasmiy imtihon sanasi (maktab grafigi) sozlamadagidan keyin bo'lsa — shu sanaga sanaladi
+  const examDate = practice ? (OFFICIAL_EXAM.date > practice.examDate ? OFFICIAL_EXAM.date : practice.examDate) : "";
+  const examDaysLeft = practice?.enabled ? daysUntil(examDate) : null;
   const birthday: BirthdayInfo = {
     dateKey: toDateKey(),
     me: myBirthday ? { name: myBirthday.name } : null,
@@ -159,7 +162,7 @@ export default async function DashboardLayout({
       {/* Platforma yangiliklari: yangi imkoniyat chiqqanda bir marta slaydlar bilan tushuntiriladi (lib/whats-new.ts) */}
       {/* O'quvchiga — o'quvchilarga tegishli, mentorga — mentorga tegishli o'zgarishlar */}
       <WhatsNewModal waitForLevelUp={Boolean(levelState?.levelUp)} />
-      {practice && examDaysLeft !== null && examDaysLeft <= 14 && <ExamReminder daysLeft={examDaysLeft} examDate={practice.examDate} todayKey={toDateKey()} />}
+      {practice && examDaysLeft !== null && examDaysLeft <= 14 && <ExamReminder daysLeft={examDaysLeft} examDate={examDate} todayKey={toDateKey()} />}
       </ExamQuiet>
       {/* O'quvchi: 100 belgidan uzun matnni nusxalab ham, yozish maydonlariga qo'yib ham bo'lmaydi */}
       {session.role === "student" && <PasteLimit />}
