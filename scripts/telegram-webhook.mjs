@@ -28,7 +28,7 @@ if (command === "set") {
     process.exit(1);
   }
   const url = `${baseUrl.replace(/\/$/, "")}/api/telegram/webhook`;
-  console.log(await call("setWebhook", { url, secret_token: secret, allowed_updates: ["message"], drop_pending_updates: true }));
+  console.log(await call("setWebhook", { url, secret_token: secret, allowed_updates: ["message", "my_chat_member"], drop_pending_updates: true }));
   console.log(
     await call("setMyCommands", {
       commands: [

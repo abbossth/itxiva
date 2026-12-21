@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Archive as ArchiveIcon, CalendarCheck, CalendarRange, Check, Palette, SlidersHorizontal, Sparkles, UserRoundPen, Wand2 } from "lucide-react";
+import { Archive as ArchiveIcon, CalendarCheck, CalendarRange, Check, Palette, Send, SlidersHorizontal, Sparkles, UserRoundPen, Wand2 } from "lucide-react";
+import { TelegramGroupsSettings } from "@/components/mentor/telegram-groups-settings";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -32,7 +33,7 @@ export function PlatformSettingsView({
   settings: AppSettingsData;
   yearOptions: string[];
   archive: ArchiveItem[];
-  initialTab?: "general" | "archive" | "gamification" | "ambience" | "attendance";
+  initialTab?: "general" | "archive" | "telegram" | "gamification" | "ambience" | "attendance";
 }) {
   const [tab, setTab] = useState<string>(initialTab);
   const router = useRouter();
@@ -89,11 +90,18 @@ export function PlatformSettingsView({
             <Wand2 className="w-4 h-4 mr-1.5" />
             Bezak
           </TabsTrigger>
+          <TabsTrigger value="telegram">
+            <Send className="w-4 h-4 mr-1.5" />
+            Telegram
+          </TabsTrigger>
           <TabsTrigger value="archive">
             <ArchiveIcon className="w-4 h-4 mr-1.5" />
             Arxiv{archive.length > 0 ? ` (${archive.length})` : ""}
           </TabsTrigger>
         </TabsList>
+        <TabsContent value="telegram">
+          <TelegramGroupsSettings />
+        </TabsContent>
         <TabsContent value="archive">
           <ArchiveView items={archive} />
         </TabsContent>

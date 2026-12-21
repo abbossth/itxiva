@@ -5,9 +5,15 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { User } from "@/lib/db/models/user.model";
 import { CoinLedger } from "@/lib/db/models/coin-ledger.model";
 import { TELEGRAM_LINK_REWARD, rewardTelegramLink, telegramRewardKey } from "@/lib/telegram/reward";
-import { requireAuth } from "@/lib/auth/guards";
+import { requireAuth, requireMentor } from "@/lib/auth/guards";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { getBotUsername, isTelegramConfigured } from "@/lib/telegram/api";
+import { callTelegram, getBotUsername, isTelegramConfigured } from "@/lib/telegram/api";
+import mongoose from "mongoose";
+import { Group } from "@/lib/db/models/group.model";
+import { AuditLog } from "@/lib/db/models/audit-log.model";
+import { TelegramChat } from "@/lib/db/models/telegram-chat.model";
+import { groupShortName } from "@/lib/group-name";
+import { listTelegramChats, sendWelcome, type TelegramChatRow } from "@/lib/telegram/groups";
 import { telegramCommunity, type TelegramCommunity } from "@/lib/telegram/community";
 import { createTelegramLinkToken, unlinkTelegram, LINK_TOKEN_TTL_MS } from "@/lib/telegram/link";
 import { isNotificationType, notificationsForRole } from "@/lib/notifications/types";
@@ -102,4 +108,80 @@ export async function setNotificationPrefAction(input: unknown): Promise<ActionR
     { $set: { notificationPrefs: { ...(user?.notificationPrefs ?? {}), [parsed.data.type]: parsed.data.enabled } } }
   );
   return { success: true };
+}
+
+// ---------- Telegram guruhlari (ustoz) ----------
+
+export interface TelegramGroupsOverview {
+  available: boolean;
+  botUsername: string | null;
+  chats: TelegramChatRow[];
+  groups: { id: string; label: string }[];
+}
+
+export async function getTelegramGroupsAction(): Promise<TelegramGroupsOverview> {
+  await requireMentor();
+  await connectToDatabase();
+  const groups = await Group.find({ isActive: { $ne: false } }).select("name shortName grade").sort({ grade: 1, name: 1 }).lean();
+  return {
+    available: isTelegramConfigured(),
+    botUsername: getBotUsername() || null,
+    chats: await listTelegramChats(),
+    groups: groups.map((g) => ({ id: String(g._id), label: groupShortName(g) })),
+  };
+}
+
+/** Guruhni tanlash (umumiy / o'quv guruhi) va faollashtirish: faollashganda — salom xabari */
+export async function setTelegramChatAction(input: { id: string; target: string; active: boolean }): Promise<ActionResult> {
+  const mentor = await requireMentor();
+  if (!mongoose.isValidObjectId(input?.id)) return { success: false, message: "Topilmadi" };
+  await connectToDatabase();
+  const chat = await TelegramChat.findById(input.id);
+  if (!chat || chat.status === "left") return { success: false, message: "Topilmadi" };
+  const target = String(input.target ?? "");
+  if (target === "general") {
+    chat.kind = "general";
+    chat.groupId = null;
+  } else if (mongoose.isValidObjectId(target) && (await Group.exists({ _id: target }))) {
+    chat.kind = "group";
+    chat.groupId = new mongoose.Types.ObjectId(target);
+  } else if (input.active) {
+    return { success: false, message: "Avval guruhni tanlang" };
+  } else {
+    chat.kind = "none";
+    chat.groupId = null;
+  }
+  const activating = input.active && chat.status !== "active";
+  chat.status = input.active ? "active" : "pending";
+  if (activating) chat.activatedAt = new Date();
+  await chat.save();
+  await AuditLog.create({ actorId: mentor.userId, action: "TELEGRAM_GROUP_SET", details: { chatId: chat.chatId, title: chat.title, kind: chat.kind, groupId: chat.groupId, active: input.active } });
+  if (activating) await sendWelcome(chat.toObject());
+  return { success: true, message: activating ? "Faollashtirildi — guruhga salom xabari yuborildi" : "Saqlandi" };
+}
+
+/** Sinov xabari: bot yoza oladimi */
+export async function testTelegramChatAction(id: string): Promise<ActionResult> {
+  await requireMentor();
+  if (!mongoose.isValidObjectId(id)) return { success: false, message: "Topilmadi" };
+  const rate = checkRateLimit(`tg_group_test_${id}`, 3, 60_000);
+  if (!rate.allowed) return { success: false, message: "Juda tez — birozdan keyin" };
+  await connectToDatabase();
+  const chat = await TelegramChat.findById(id).lean();
+  if (!chat || chat.status !== "active") return { success: false, message: "Avval faollashtiring" };
+  const ok = await sendWelcome(chat);
+  return ok ? { success: true, message: "Yuborildi" } : { success: false, message: "Yuborib bo'lmadi — bot guruhda bormi va yozishga ruxsati bormi?" };
+}
+
+/** Ro'yxatdan olib tashlash (bot guruhdan ham chiqadi) */
+export async function removeTelegramChatAction(id: string): Promise<ActionResult> {
+  const mentor = await requireMentor();
+  if (!mongoose.isValidObjectId(id)) return { success: false, message: "Topilmadi" };
+  await connectToDatabase();
+  const chat = await TelegramChat.findById(id).lean();
+  if (!chat) return { success: false, message: "Topilmadi" };
+  await callTelegram("leaveChat", { chat_id: chat.chatId });
+  await TelegramChat.updateOne({ _id: chat._id }, { $set: { status: "left" } });
+  await AuditLog.create({ actorId: mentor.userId, action: "TELEGRAM_GROUP_REMOVE", details: { chatId: chat.chatId, title: chat.title } });
+  return { success: true, message: "Bot guruhdan chiqdi" };
 }

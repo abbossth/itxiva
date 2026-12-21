@@ -62,6 +62,13 @@ if (enabled && !(globalThis as { __itxivaMaintenance?: boolean }).__itxivaMainte
     } catch (error) {
       console.error("Exam rewards on start error:", error);
     }
+    // Telegram guruhlari: webhook guruh hodisalarini (bot qo'shildi/chiqarildi) ham olsin
+    try {
+      const { ensureTelegramWebhookUpdates } = await import("@/lib/telegram/webhook-setup");
+      await ensureTelegramWebhookUpdates();
+    } catch (error) {
+      console.error("Telegram webhook setup error:", error);
+    }
   }, 20_000);
   t.unref?.();
 }

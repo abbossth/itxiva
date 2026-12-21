@@ -16,7 +16,11 @@ export interface TelegramResult {
   blocked: boolean;
   /** Juda ko'p so'rov: shuncha soniya kutish kerak */
   retryAfter?: number;
+  /** Guruh superguruhga aylangan: yangi chat id */
+  migrateTo?: string;
   description?: string;
+  /** Muvaffaqiyatli javob tanasi (masalan, getWebhookInfo) */
+  result?: unknown;
 }
 
 export async function callTelegram(method: string, body: Record<string, unknown>): Promise<TelegramResult> {
@@ -34,14 +38,16 @@ export async function callTelegram(method: string, body: Record<string, unknown>
     const data = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
       description?: string;
-      parameters?: { retry_after?: number };
+      result?: unknown;
+      parameters?: { retry_after?: number; migrate_to_chat_id?: number };
     };
-    if (data.ok) return { ok: true, blocked: false };
+    if (data.ok) return { ok: true, blocked: false, result: data.result };
     return {
       ok: false,
       // 403: bot bloklangan yoki foydalanuvchi hisobi o'chirilgan
       blocked: res.status === 403,
       retryAfter: data.parameters?.retry_after,
+      migrateTo: data.parameters?.migrate_to_chat_id ? String(data.parameters.migrate_to_chat_id) : undefined,
       description: data.description ?? `HTTP ${res.status}`,
     };
   } catch (error) {

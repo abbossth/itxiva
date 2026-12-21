@@ -29,6 +29,43 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-telegram-groups-2026-12-21",
+    date: "2026-12-21",
+    audience: "mentor",
+    badge: "Telegram",
+    title: "Bot endi Telegram guruhlarida ishlaydi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🤖",
+        title: "Guruhni o'zi aniqlaydi",
+        text: "ITXiva botini Telegram guruhlaringizga qo'shing. U guruh nomidan o'zi aniqlaydi: «8.2 | Dasturlash» — 8.2 guruhi, «Teacher Abbos | O'quvchilar» — umumiy guruh. Botni siz qo'shsangiz (saytda Telegram'ingiz ulangan bo'lsa), darhol ishga tushadi. Boshqa odam qo'shsa, «Sozlamalar → Telegram» bo'limida tasdiqlaysiz. U yerda guruhni qo'lda tanlash, sinov xabari yuborish va botni chiqarish ham mumkin.",
+      },
+      {
+        art: "emoji",
+        emoji: "📅",
+        title: "Nimalar keladi",
+        text: "Har guruhga o'z vaqti bilan: yangi imtihon e'loni, imtihondan 1 kun va 1 soat oldin eslatma, natijalar e'lon qilinganda xabar, uyga vazifa muddatiga 1 kun qolganda eslatma. E'lonlaringiz mos guruhlarga boradi, «hammaga» bo'lsa umumiy guruhga. Umumiy guruhga imtihonlar jamlangan holda keladi. Guruhda /imtihon buyrug'i yaqin imtihonlarni ko'rsatadi.",
+      },
+    ],
+    cta: { label: "Sozlamalarni ochish", href: "/mentor/settings?tab=telegram" },
+  },
+  {
+    id: "student-telegram-groups-2026-12-21",
+    date: "2026-12-21",
+    audience: "student",
+    badge: "Telegram",
+    title: "Telegram guruhingizda — imtihon eslatmalari",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🤖",
+        title: "ITXiva bot guruhda",
+        text: "Endi guruhingizning Telegram chatiga ITXiva bot imtihon kuni va vaqtini, 1 kun va 1 soat oldin eslatmalarni, natijalar e'lonini va uyga vazifa muddatini yozib turadi. Guruhda /imtihon deb yozsangiz, yaqin imtihonlarni ko'rsatadi.",
+      },
+    ],
+  },
+  {
     id: "student-ready-deadline-2026-12-21",
     date: "2026-12-21",
     audience: "student",

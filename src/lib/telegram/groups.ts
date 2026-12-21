@@ -1,0 +1,356 @@
+import mongoose from "mongoose";
+import { connectToDatabase } from "@/lib/db/connect";
+import { Group } from "@/lib/db/models/group.model";
+import { User } from "@/lib/db/models/user.model";
+import { Exam } from "@/lib/db/models/exam.model";
+import { Lesson } from "@/lib/db/models/lesson.model";
+import { Announcement } from "@/lib/db/models/announcement.model";
+import { TelegramChat, TelegramChatPost, type ITelegramChat, type TelegramChatKind } from "@/lib/db/models/telegram-chat.model";
+import { groupShortName } from "@/lib/group-name";
+import { formatSchedule } from "@/lib/schedule";
+import { formatDateTimeUz, formatDateUz, formatTimeUz } from "@/lib/utils";
+import { escapeHtml, isTelegramConfigured, sendTelegramMessage, type MessageButton } from "./api";
+
+// Telegram guruhlari: bot qo'shilganda nomidan aniqlanadi va guruhga mos xabarlar yuboriladi —
+// yangi imtihon, imtihondan 1 kun va 1 soat oldin eslatma, natijalar e'loni, ustoz e'lonlari, vazifa muddati.
+// Har xabar har chatga bir marta (TelegramChatPost kaliti). Har 5 daqiqalik cron (/api/cron/reminders) chaqiradi.
+
+const SITE = (process.env.NEXT_PUBLIC_APP_URL || "https://www.itxiva.uz").replace(/\/$/, "");
+const link = (path: string, text: string): MessageButton | null => (SITE.startsWith("https://") ? { text, url: `${SITE}${path}` } : null);
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+
+type Oid = mongoose.Types.ObjectId;
+type GroupLite = { _id: Oid; name: string; shortName?: string | null; grade: number; schedule?: unknown };
+
+// ---------- Aniqlash ----------
+
+/** Guruh nomidan: "8.2 | Dasturlash" → 8.2 guruhi; "Teacher Abbos | O'quvchilar" → umumiy; aks holda — aniqlanmadi */
+export function detectChatTarget(title: string, groups: GroupLite[]): { kind: TelegramChatKind; groupId: Oid | null } {
+  const t = title.replace(/[ʻʼ’‘`´]/g, "'").trim();
+  const m = t.match(/(?:^|[^\d.])(\d{1,2})\s*[.,]\s*(\d{1,2})(?![\d.])/);
+  if (m) {
+    const short = `${Number(m[1])}.${Number(m[2])}`;
+    const g = groups.find((x) => groupShortName(x) === short);
+    if (g) return { kind: "group", groupId: g._id };
+    return { kind: "none", groupId: null };
+  }
+  const low = t.toLowerCase();
+  if (low.includes("o'quvchilar") || low.includes("oquvchilar") || low.includes("teacher abbos")) return { kind: "general", groupId: null };
+  return { kind: "none", groupId: null };
+}
+
+async function activeGroups(): Promise<GroupLite[]> {
+  return Group.find({ isActive: { $ne: false } }).select("name shortName grade schedule").lean<GroupLite[]>();
+}
+
+/** Bot guruhga qo'shildi (yoki nomi o'zgardi): yozuv yaratiladi/yangilanadi; ustoz qo'shgan bo'lsa — darhol faol */
+export async function registerTelegramChat(input: { chatId: string; title: string; addedByTgId?: string | null; renamed?: boolean }): Promise<ITelegramChat> {
+  await connectToDatabase();
+  const target = detectChatTarget(input.title, await activeGroups());
+  const existing = await TelegramChat.findOne({ chatId: input.chatId }).lean();
+  const adder = input.addedByTgId ? await User.findOne({ "telegram.chatId": input.addedByTgId }).select("_id role").lean() : null;
+  const byMentor = adder?.role === "mentor";
+
+  if (existing && existing.status !== "left") {
+    // Nomi o'zgardi: aniqlash yangilanadi (holat saqlanadi). Qayta qo'shilmagan — faqat nom.
+    const set: Record<string, unknown> = { title: input.title };
+    if (input.renamed && target.kind !== "none") Object.assign(set, { kind: target.kind, groupId: target.groupId });
+    await TelegramChat.updateOne({ _id: existing._id }, { $set: set });
+    return (await TelegramChat.findById(existing._id).lean())!;
+  }
+  const status = byMentor && target.kind !== "none" ? "active" : "pending";
+  const doc = await TelegramChat.findOneAndUpdate(
+    { chatId: input.chatId },
+    {
+      $set: {
+        title: input.title,
+        kind: target.kind,
+        groupId: target.groupId,
+        status,
+        addedByTgId: input.addedByTgId ?? null,
+        addedByUserId: adder?._id ?? null,
+        activatedAt: status === "active" ? new Date() : null,
+        lastError: null,
+      },
+    },
+    { upsert: true, returnDocument: "after" }
+  ).lean();
+  // Bot qo'shilganda Telegram ikki hodisa yuboradi — salom bir marta (shu daqiqa ichida)
+  if (!(await claim(`hello:${input.chatId}:${Math.floor(Date.now() / 60_000)}`, input.chatId))) return doc!;
+  if (status === "active") await sendWelcome(doc!);
+  else
+    await sendTelegramMessage(
+      input.chatId,
+      target.kind === "none"
+        ? "👋 <b>ITXiva bot</b> qo'shildi. Guruh nomidan qaysi guruh ekanini aniqlay olmadim (masalan, «8.2 | Dasturlash»). Ustoz saytda guruhni tanlab tasdiqlaydi."
+        : `👋 <b>ITXiva bot</b> qo'shildi: <b>${escapeHtml(await targetLabel(doc!))}</b>. Xabarlar ustoz saytda tasdiqlagandan keyin keladi.`
+    );
+  return doc!;
+}
+
+export async function markChatLeft(chatId: string): Promise<void> {
+  await connectToDatabase();
+  await TelegramChat.updateOne({ chatId }, { $set: { status: "left" } });
+}
+
+/** Oddiy guruh superguruhga aylanganda chat id o'zgaradi */
+export async function migrateChat(fromId: string, toId: string): Promise<void> {
+  await connectToDatabase();
+  if (await TelegramChat.exists({ chatId: toId })) await TelegramChat.deleteOne({ chatId: fromId });
+  else await TelegramChat.updateOne({ chatId: fromId }, { $set: { chatId: toId } });
+}
+
+/** Kalitni band qilish (bir marta): band bo'lsa — false */
+async function claim(key: string, chatId: string): Promise<boolean> {
+  try {
+    await TelegramChatPost.create({ key, chatId, at: new Date() });
+    return true;
+  } catch (err) {
+    if ((err as { code?: number }).code === 11000) return false;
+    throw err;
+  }
+}
+
+async function targetLabel(chat: Pick<ITelegramChat, "kind" | "groupId">): Promise<string> {
+  if (chat.kind === "general") return "Umumiy guruh (barcha o'quvchilar)";
+  if (chat.kind === "group" && chat.groupId) {
+    const g = await Group.findById(chat.groupId).select("name shortName").lean();
+    return g ? `${groupShortName(g)} guruhi` : "Guruh";
+  }
+  return "Aniqlanmagan";
+}
+
+// ---------- Yuborish ----------
+
+/** Bitta chatga; superguruhga aylangan bo'lsa — yangi id ga ko'chiriladi, bot chiqarilgan bo'lsa — «chiqdi» */
+async function sendTo(chat: Pick<ITelegramChat, "chatId">, html: string, button?: MessageButton | null): Promise<boolean> {
+  let r = await sendTelegramMessage(chat.chatId, html, button);
+  if (!r.ok && r.migrateTo) {
+    await migrateChat(chat.chatId, r.migrateTo);
+    r = await sendTelegramMessage(r.migrateTo, html, button);
+  }
+  if (!r.ok) {
+    await TelegramChat.updateOne({ chatId: chat.chatId }, { $set: { lastError: (r.description ?? "xato").slice(0, 300), ...(r.blocked ? { status: "left" } : {}) } });
+  }
+  return r.ok;
+}
+
+/** Kalit bo'yicha bir marta: avval band qilinadi (parallel cron ham ikki marta yubormaydi), yuborilmasa — bo'shatiladi */
+async function postOnce(key: string, chat: ITelegramChat, html: string, button?: MessageButton | null): Promise<boolean> {
+  if (!(await claim(`${key}:${chat.chatId}`, chat.chatId))) return false;
+  const ok = await sendTo(chat, html, button);
+  if (!ok) await TelegramChatPost.deleteOne({ key: `${key}:${chat.chatId}` });
+  return ok;
+}
+
+async function activeChats(): Promise<{ general: ITelegramChat[]; byGroup: Map<string, ITelegramChat[]> }> {
+  const chats = await TelegramChat.find({ status: "active" }).lean();
+  const byGroup = new Map<string, ITelegramChat[]>();
+  for (const c of chats) if (c.kind === "group" && c.groupId) byGroup.set(String(c.groupId), [...(byGroup.get(String(c.groupId)) ?? []), c]);
+  return { general: chats.filter((c) => c.kind === "general"), byGroup };
+}
+
+// ---------- Xabar matnlari ----------
+
+type ExamLite = { _id: Oid; title: string; startTime: Date; endTime: Date; durationMinutes: number; groupIds: Oid[]; createdAt?: Date };
+
+const examWhen = (e: ExamLite) =>
+  `📅 ${formatDateUz(e.startTime)}, ${formatTimeUz(e.startTime)}–${formatTimeUz(e.endTime)} (Toshkent vaqti)\n⏱ Davomiyligi: ${e.durationMinutes} daqiqa`;
+
+async function upcomingExamsFor(groupId: Oid | null, now: Date): Promise<ExamLite[]> {
+  return Exam.find({ isPublished: true, endTime: { $gt: now }, ...(groupId ? { groupIds: groupId } : {}) })
+    .sort({ startTime: 1 })
+    .limit(groupId ? 5 : 20)
+    .select("title startTime endTime durationMinutes groupIds createdAt")
+    .lean<ExamLite[]>();
+}
+
+/** Faollashganda: nima keladi, guruh jadvali va yaqin imtihonlar */
+export async function sendWelcome(chat: ITelegramChat): Promise<boolean> {
+  const now = new Date();
+  const lines = [`✅ <b>ITXiva bot ulandi</b> — ${escapeHtml(await targetLabel(chat))}`, ""];
+  lines.push("Bu yerga keladi: imtihon kuni va vaqti (1 kun va 1 soat oldin eslatma), natijalar e'loni, ustoz e'lonlari, uyga vazifa muddati.");
+  if (chat.kind === "group" && chat.groupId) {
+    const g = await Group.findById(chat.groupId).select("schedule").lean<{ schedule?: Parameters<typeof formatSchedule>[0] }>();
+    lines.push("", `🗓 Dars jadvali: ${escapeHtml(formatSchedule(g?.schedule))}`);
+  }
+  const exams = chat.kind === "group" ? await upcomingExamsFor(chat.groupId, now) : chat.kind === "general" ? await upcomingExamsFor(null, now) : [];
+  if (exams.length && chat.kind === "group") {
+    lines.push("", "<b>Yaqin imtihonlar:</b>", ...exams.map((e) => `• ${escapeHtml(e.title)} — ${formatDateTimeUz(e.startTime)}`));
+  } else if (exams.length) {
+    lines.push("", "<b>Yaqin imtihonlar:</b>", ...(await examLinesByGroup(exams)));
+  }
+  lines.push("", "Buyruq: /imtihon — yaqin imtihonlar.");
+  return sendTo(chat, lines.join("\n"), link("/", "ITXiva'ni ochish"));
+}
+
+/** Umumiy guruh uchun: «8.2 — 23-dek, 10:00 · Imtihon nomi» qatorlari */
+async function examLinesByGroup(exams: ExamLite[]): Promise<string[]> {
+  const ids = [...new Set(exams.flatMap((e) => e.groupIds.map(String)))];
+  const groups = await Group.find({ _id: { $in: ids } }).select("name shortName").lean();
+  const short = new Map(groups.map((g) => [String(g._id), groupShortName(g)]));
+  return exams.map((e) => {
+    const names = e.groupIds.map((id) => short.get(String(id))).filter(Boolean).join(", ");
+    return `• <b>${escapeHtml(names || "—")}</b>: ${formatDateUz(e.startTime)}, ${formatTimeUz(e.startTime)}–${formatTimeUz(e.endTime)} · ${escapeHtml(e.title)}`;
+  });
+}
+
+/** Guruhdagi /imtihon buyrug'i */
+export async function examListFor(chatId: string): Promise<string> {
+  await connectToDatabase();
+  const chat = await TelegramChat.findOne({ chatId }).lean();
+  if (!chat || chat.status !== "active") return "Bot hali faollashtirilmagan — ustoz saytda tasdiqlashi kerak.";
+  const exams = chat.kind === "group" ? await upcomingExamsFor(chat.groupId, new Date()) : await upcomingExamsFor(null, new Date());
+  if (exams.length === 0) return "📭 Yaqin kunlarda imtihon yo'q.";
+  if (chat.kind === "group") return ["<b>Yaqin imtihonlar:</b>", ...exams.map((e) => `• <b>${escapeHtml(e.title)}</b>\n${examWhen(e)}`)].join("\n\n");
+  return ["<b>Yaqin imtihonlar:</b>", ...(await examLinesByGroup(exams))].join("\n");
+}
+
+// ---------- Cron ishlari ----------
+
+export interface TelegramGroupJobsResult {
+  sent: number;
+}
+
+/** Har 5 daqiqada: imtihon e'loni va eslatmalari, ustoz e'lonlari, vazifa muddati */
+export async function runTelegramGroupJobs(now: Date = new Date()): Promise<TelegramGroupJobsResult | null> {
+  if (!isTelegramConfigured()) return null;
+  await connectToDatabase();
+  const { general, byGroup } = await activeChats();
+  if (general.length === 0 && byGroup.size === 0) return { sent: 0 };
+  let sent = 0;
+  const chatsOf = (groupIds: Oid[]) => groupIds.flatMap((id) => byGroup.get(String(id)) ?? []);
+
+  // 1) Imtihonlar: yangi e'lon (faollashgandan keyin yaratilgan), 1 kun va 1 soat oldin
+  const exams = await Exam.find({ isPublished: true, startTime: { $gt: now, $lte: new Date(now.getTime() + 30 * DAY) } })
+    .select("title startTime endTime durationMinutes groupIds createdAt")
+    .lean<ExamLite[]>();
+  const generalNew: ExamLite[] = [];
+  const generalDay: ExamLite[] = [];
+  for (const e of exams) {
+    const left = new Date(e.startTime).getTime() - now.getTime();
+    for (const chat of chatsOf(e.groupIds)) {
+      const fresh = chat.activatedAt && e.createdAt && new Date(e.createdAt) > new Date(chat.activatedAt);
+      if (left > DAY && fresh) {
+        if (await postOnce(`exam-new:${e._id}`, chat, `📝 <b>Yangi imtihon: ${escapeHtml(e.title)}</b>\n${examWhen(e)}`, link(`/exams/${e._id}`, "Imtihonni ochish"))) sent++;
+      } else if (left <= DAY && left > HOUR) {
+        if (await postOnce(`exam-day:${e._id}`, chat, `⏰ <b>Ertaga imtihon: ${escapeHtml(e.title)}</b>\n${examWhen(e)}\n\nTayyorlaning — «Testlar» bo'limida mashq qiling.`, link("/practice", "Testlarni ochish"))) sent++;
+      } else if (left <= HOUR) {
+        if (await postOnce(`exam-hour:${e._id}`, chat, `🔔 <b>1 soatdan keyin imtihon: ${escapeHtml(e.title)}</b>\n${examWhen(e)}\n\nInternet va zaryadni tekshiring. Omad!`, link(`/exams/${e._id}`, "Imtihonni ochish"))) sent++;
+      }
+    }
+    for (const chat of general) {
+      const fresh = chat.activatedAt && e.createdAt && new Date(e.createdAt) > new Date(chat.activatedAt);
+      if (left > DAY && fresh) generalNew.push(e);
+      else if (left <= DAY && left > HOUR) generalDay.push(e);
+    }
+  }
+  // Umumiy guruhga — bitta jamlangan xabar (har imtihon bir marta kiradi)
+  for (const chat of general) {
+    for (const [kind, list, head] of [
+      ["exam-new", generalNew, "📝 <b>Yangi imtihonlar</b>"],
+      ["exam-day", generalDay, "⏰ <b>Ertangi imtihonlar</b>"],
+    ] as const) {
+      const fresh: ExamLite[] = [];
+      for (const e of list) {
+        if (await claim(`${kind}:${e._id}:${chat.chatId}`, chat.chatId)) fresh.push(e);
+      }
+      if (fresh.length === 0) continue;
+      const ok = await sendTo(chat, [head, "", ...(await examLinesByGroup(fresh))].join("\n"), link("/exams", "Imtihonlar"));
+      if (ok) sent++;
+      else await TelegramChatPost.deleteMany({ key: { $in: fresh.map((e) => `${kind}:${e._id}:${chat.chatId}`) } });
+    }
+  }
+
+  // 2) Ustoz e'lonlari: «hammaga» — umumiy guruhga (u bo'lmasa — har guruhga), guruh/sinf bo'yicha — o'sha guruhlarga
+  const anns = await Announcement.find({ status: "published", startsAt: { $lte: now, $gte: new Date(now.getTime() - 3 * DAY) }, $or: [{ endsAt: null }, { endsAt: { $gt: now } }] })
+    .select("title body audience groupIds grades startsAt publishedAt")
+    .lean();
+  if (anns.length) {
+    const groups = await activeGroups();
+    for (const a of anns) {
+      const at = new Date(Math.max(new Date(a.startsAt).getTime(), a.publishedAt ? new Date(a.publishedAt).getTime() : 0));
+      const targets =
+        a.audience === "all"
+          ? general.length
+            ? general
+            : [...byGroup.values()].flat()
+          : chatsOf(groups.filter((g) => (a.audience === "groups" ? (a.groupIds ?? []).some((id) => String(id) === String(g._id)) : (a.grades ?? []).includes(g.grade))).map((g) => g._id));
+      const body = a.body.length > 1500 ? `${a.body.slice(0, 1500)}…` : a.body;
+      for (const chat of targets) {
+        if (!chat.activatedAt || at <= new Date(chat.activatedAt)) continue;
+        if (await postOnce(`ann:${a._id}`, chat, `📢 <b>${escapeHtml(a.title)}</b>${body ? `\n\n${escapeHtml(body)}` : ""}`, link("/", "Saytda ko'rish"))) sent++;
+      }
+    }
+  }
+
+  // 3) Uyga vazifa: muddatiga 24 soat qolganda guruhga eslatma
+  if (byGroup.size) {
+    const lessons = await Lesson.find({
+      isPublished: true,
+      "homework.isEnabled": true,
+      groupId: { $in: [...byGroup.keys()].map((id) => new mongoose.Types.ObjectId(id)) },
+      "homework.dueAt": { $gt: now, $lte: new Date(now.getTime() + DAY) },
+    })
+      .select("title groupId homework.dueAt")
+      .lean();
+    for (const l of lessons) {
+      for (const chat of byGroup.get(String(l.groupId)) ?? []) {
+        if (await postOnce(`hw-due:${l._id}:${new Date(l.homework!.dueAt!).getTime()}`, chat, `📚 <b>Uyga vazifa muddati yaqin</b>\n«${escapeHtml(l.title)}» — ${formatDateTimeUz(l.homework!.dueAt!)} gacha topshiring.`, link(`/lessons/${l._id}`, "Vazifani ochish"))) sent++;
+      }
+    }
+  }
+  return { sent };
+}
+
+/** Imtihon natijalari e'lon qilinganda — imtihon guruhlarining chatlariga (ballarsiz) */
+export async function announceExamResultsToGroups(examId: string): Promise<number> {
+  if (!isTelegramConfigured() || !mongoose.isValidObjectId(examId)) return 0;
+  await connectToDatabase();
+  const exam = await Exam.findById(examId).select("title groupIds").lean();
+  if (!exam) return 0;
+  const { byGroup } = await activeChats();
+  let sent = 0;
+  for (const id of exam.groupIds) {
+    for (const chat of byGroup.get(String(id)) ?? []) {
+      if (await postOnce(`exam-results:${examId}`, chat, `🏁 <b>«${escapeHtml(exam.title)}» natijalari e'lon qilindi</b>\nO'z natijangizni saytda ko'ring.`, link(`/exams/${examId}/result`, "Natijani ko'rish"))) sent++;
+    }
+  }
+  return sent;
+}
+
+// ---------- Ustoz uchun ----------
+
+export interface TelegramChatRow {
+  id: string;
+  title: string;
+  kind: TelegramChatKind;
+  groupId: string | null;
+  label: string;
+  status: ITelegramChat["status"];
+  addedByMentor: boolean;
+  lastError: string | null;
+  createdAt: string;
+}
+
+export async function listTelegramChats(): Promise<TelegramChatRow[]> {
+  await connectToDatabase();
+  const chats = await TelegramChat.find({ status: { $ne: "left" } }).sort({ kind: 1, title: 1 }).lean();
+  const out: TelegramChatRow[] = [];
+  for (const c of chats) {
+    const adder = c.addedByUserId ? await User.findById(c.addedByUserId).select("role").lean() : null;
+    out.push({
+      id: String(c._id),
+      title: c.title,
+      kind: c.kind,
+      groupId: c.groupId ? String(c.groupId) : null,
+      label: await targetLabel(c),
+      status: c.status,
+      addedByMentor: adder?.role === "mentor",
+      lastError: c.lastError,
+      createdAt: new Date(c.createdAt).toISOString(),
+    });
+  }
+  return out;
+}

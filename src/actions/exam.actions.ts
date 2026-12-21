@@ -1,6 +1,7 @@
 "use server";
 
 import { notifyExamResults } from "@/lib/exams/results-notify";
+import { announceExamResultsToGroups } from "@/lib/telegram/groups";
 import { seededShuffle } from "@/lib/quiz-quality";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db/connect";
@@ -1129,6 +1130,7 @@ export async function togglePublishResultsAction(examId: string): Promise<Action
       await finalizeExpiredAttempts({ examId: exam._id });
       await settleExamRewardsSafe(exam._id);
       after(() => notifyExamResults(examId).catch((error) => console.error("Exam results notify error:", error)));
+      after(() => announceExamResultsToGroups(examId).catch((error) => console.error("Exam results Telegram groups error:", error)));
     }
 
     revalidatePath("/mentor/exams");

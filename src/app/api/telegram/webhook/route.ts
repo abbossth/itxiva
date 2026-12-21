@@ -4,13 +4,63 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { User } from "@/lib/db/models/user.model";
 import { escapeHtml, sendTelegramMessage } from "@/lib/telegram/api";
 import { consumeTelegramLinkToken } from "@/lib/telegram/link";
+import { examListFor, markChatLeft, migrateChat, registerTelegramChat } from "@/lib/telegram/groups";
 
+interface TgChat {
+  id: number;
+  type: string;
+  title?: string;
+}
+interface TgUser {
+  id: number;
+  is_bot?: boolean;
+  username?: string;
+}
 interface TelegramUpdate {
   message?: {
     text?: string;
-    chat?: { id: number; type: string };
-    from?: { username?: string };
+    chat?: TgChat;
+    from?: TgUser;
+    new_chat_members?: TgUser[];
+    left_chat_member?: TgUser;
+    new_chat_title?: string;
+    group_chat_created?: boolean;
+    supergroup_chat_created?: boolean;
+    migrate_to_chat_id?: number;
   };
+  my_chat_member?: {
+    chat: TgChat;
+    from: TgUser;
+    new_chat_member: { status: string; user: TgUser };
+  };
+}
+
+const isGroup = (c?: TgChat) => c?.type === "group" || c?.type === "supergroup";
+const botId = () => Number((process.env.TELEGRAM_BOT_TOKEN ?? "").split(":")[0]) || 0;
+
+/** Guruh hodisalari: bot qo'shildi/chiqarildi, nom o'zgardi, superguruhga aylandi, /imtihon. true — ishlov berildi */
+async function handleGroupUpdate(update: TelegramUpdate): Promise<boolean> {
+  const mcm = update.my_chat_member;
+  if (mcm && isGroup(mcm.chat)) {
+    const st = mcm.new_chat_member.status;
+    if (st === "left" || st === "kicked") await markChatLeft(String(mcm.chat.id));
+    else if (st === "member" || st === "administrator") await registerTelegramChat({ chatId: String(mcm.chat.id), title: mcm.chat.title ?? "", addedByTgId: String(mcm.from.id) });
+    return true;
+  }
+  const m = update.message;
+  if (!m || !isGroup(m.chat)) return false;
+  const chatId = String(m.chat!.id);
+  const me = botId();
+  if (m.migrate_to_chat_id) await migrateChat(chatId, String(m.migrate_to_chat_id));
+  else if (m.new_chat_members?.some((u) => u.id === me) || m.group_chat_created || m.supergroup_chat_created)
+    await registerTelegramChat({ chatId, title: m.chat!.title ?? "", addedByTgId: m.from ? String(m.from.id) : null });
+  else if (m.left_chat_member?.id === me) await markChatLeft(chatId);
+  else if (m.new_chat_title) await registerTelegramChat({ chatId, title: m.new_chat_title, renamed: true });
+  else if (m.text) {
+    const command = m.text.trim().split(/\s+/)[0].split("@")[0].toLowerCase();
+    if (command === "/imtihon" || command === "/imtihonlar") await sendTelegramMessage(chatId, await examListFor(chatId));
+  }
+  return true;
 }
 
 const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://itxiva.uz").replace(/\/$/, "");
@@ -46,6 +96,13 @@ export async function POST(req: NextRequest) {
   try {
     update = (await req.json()) as TelegramUpdate;
   } catch {
+    return NextResponse.json({ ok: true });
+  }
+
+  try {
+    if (await handleGroupUpdate(update)) return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Telegram group update error:", error);
     return NextResponse.json({ ok: true });
   }
 
