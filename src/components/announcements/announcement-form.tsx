@@ -363,7 +363,7 @@ export function AnnouncementForm({
           footer={
             <div className="flex justify-end">
               <span className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-slate-900 dark:bg-white px-4 text-sm font-black text-white dark:text-slate-900">
-                <Check className="h-4 w-4" /> Tushunarli
+                <Check className="h-4 w-4" /> Tushundim
               </span>
             </div>
           }

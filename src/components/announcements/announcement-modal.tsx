@@ -18,17 +18,19 @@ import { fireConfetti, prefersReducedMotion } from "@/lib/confetti";
 import { openResolvedUrl } from "@/lib/open-tab";
 
 /**
- * Mentor e'loni: o'quvchi platformaga kirganda modal oynada chiqadi va "Tushunarli" bosilguncha har kirishda
- * ko'rsatiladi. Bir nechta bo'lsa — navbat bilan. Yangi daraja yoki mukofot oynasi ochiq bo'lsa, u yopilishini kutadi.
+ * Mentor e'loni: o'quvchi platformaga kirganda modal oynada chiqadi va "Tushundim" bosilguncha har kirishda
+ * (sahifa yangilanganda ham) ko'rsatiladi; tashqarisini bosish yoki Escape — faqat shu safarga yopadi. Bir nechta bo'lsa — navbat bilan. Yangi daraja yoki mukofot oynasi ochiq bo'lsa, u yopilishini kutadi.
  */
 export function AnnouncementModal({ waitForLevelUp, effects }: { waitForLevelUp: boolean; effects: boolean }) {
   const [item, setItem] = useState<StudentAnnouncement | null>(null);
   const blocked = useRef(waitForLevelUp);
   const loading = useRef(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  // Tashqarisi yoki Escape bilan yopilgan: shu ochilishda qayta chiqmaydi, sahifa yangilanganda — yana chiqadi
+  const snoozed = useRef(false);
 
   const load = useCallback(async () => {
-    if (loading.current || blocked.current || overlayBusy("announcement")) return;
+    if (loading.current || blocked.current || snoozed.current || overlayBusy("announcement")) return;
     loading.current = true;
     try {
       const next = await getPendingAnnouncement();
@@ -80,6 +82,14 @@ export function AnnouncementModal({ waitForLevelUp, effects }: { waitForLevelUp:
     }
   }, [item, effects]);
 
+  // Vaqtincha yopish: «Tushundim» bosilmaguncha e'lon yopilgan hisoblanmaydi
+  const snooze = useCallback(() => {
+    if (!item) return;
+    snoozed.current = true;
+    setItem(null);
+    releaseOverlay("announcement");
+  }, [item]);
+
   const dismiss = useCallback(() => {
     if (!item) return;
     setItem(null);
@@ -91,16 +101,16 @@ export function AnnouncementModal({ waitForLevelUp, effects }: { waitForLevelUp:
 
   useEffect(() => {
     if (!item) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && dismiss();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && snooze();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [item, dismiss]);
+  }, [item, snooze]);
 
   if (!item) return null;
 
   return createPortal(
     <div className="fixed inset-0 z-[72] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="announcement-title">
-      <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm animate-in fade-in" onClick={dismiss} aria-hidden />
+      <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm animate-in fade-in" onClick={snooze} aria-hidden />
       <div className="pointer-events-none relative flex min-h-full items-center justify-center p-4">
         <div className="reward-pop pointer-events-auto relative w-full max-w-lg">
           <AnnouncementCard
@@ -133,7 +143,7 @@ export function AnnouncementModal({ waitForLevelUp, effects }: { waitForLevelUp:
                     </>
                   ) : (
                     <>
-                      <Check className="h-4 w-4" /> Tushunarli
+                      <Check className="h-4 w-4" /> Tushundim
                     </>
                   )}
                 </button>

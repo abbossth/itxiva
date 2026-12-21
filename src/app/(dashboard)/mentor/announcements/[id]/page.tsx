@@ -27,7 +27,7 @@ export default async function AnnouncementStatsPage({ params }: { params: Promis
   const tiles = [
     { label: "Auditoriya", value: t.audience, hint: a.audienceLabel },
     { label: "Ko'rdi", value: t.seen, hint: `${pct(t.seen, t.audience)}% · jami ${t.views} marta ochildi`, bar: pct(t.seen, t.audience) },
-    { label: "Tushundi", value: t.dismissed, hint: `${pct(t.dismissed, t.audience)}% "Tushunarli" bosdi`, bar: pct(t.dismissed, t.audience) },
+    { label: "Tushundi", value: t.dismissed, hint: `${pct(t.dismissed, t.audience)}% «Tushundim» bosdi`, bar: pct(t.dismissed, t.audience) },
     { label: "Bosdi", value: t.clicked, hint: "havola, fayl yoki rasmni ochdi", bar: pct(t.clicked, t.audience) },
   ];
 

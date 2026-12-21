@@ -29,6 +29,21 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-announcement-until-ack-2026-12-21",
+    date: "2026-12-21",
+    audience: "mentor",
+    badge: "E'lonlar",
+    title: "E'lon «Tushundim» bosilguncha chiqaveradi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📌",
+        title: "Tashqarini bosish — o'tkazib yuborish emas",
+        text: "Ilgari o'quvchi e'lon oynasining tashqarisini bosgan yoki Escape bosgan bo'lsa ham e'lon «o'qildi» deb yozilardi va boshqa chiqmasdi. Endi faqat «Tushundim» tugmasi e'lonni yopadi. Tashqarini bosish oynani shu safarga yopadi, sahifa yangilanganda e'lon yana chiqadi. E'lon statistikasidagi «Tushundi» soni endi aniq.",
+      },
+    ],
+  },
+  {
     id: "student-official-exam-2026-12-23",
     date: "2026-12-21",
     audience: "student",
