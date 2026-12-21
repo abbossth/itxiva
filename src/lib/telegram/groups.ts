@@ -89,7 +89,47 @@ export async function registerTelegramChat(input: { chatId: string; title: strin
   return doc!;
 }
 
+const knownChats = new Set<string>();
+
+/**
+ * Guruhdagi oddiy xabar yoki /ulash: bot qo'shilgani haqidagi hodisa saytga yetmagan bo'lsa ham guruh ro'yxatga olinadi.
+ * /ulash — ustoz yozsa, kutayotgan (yoki yangi) guruh darhol faollashadi. Javob: o'zgarish bo'ldimi.
+ */
+export async function ensureChatFromMessage(input: { chatId: string; title: string; fromTgId: string | null; command?: boolean }): Promise<boolean> {
+  if (!input.command && knownChats.has(input.chatId)) return false;
+  await connectToDatabase();
+  const existing = await TelegramChat.findOne({ chatId: input.chatId }).select("status kind").lean();
+  if (!existing || existing.status === "left") {
+    await registerTelegramChat({ chatId: input.chatId, title: input.title, addedByTgId: input.fromTgId });
+    knownChats.add(input.chatId);
+    return true;
+  }
+  knownChats.add(input.chatId);
+  if (!input.command) return false;
+  const adder = input.fromTgId ? await User.findOne({ "telegram.chatId": input.fromTgId }).select("_id role").lean() : null;
+  if (adder?.role !== "mentor") {
+    await sendTelegramMessage(input.chatId, "Guruhni faqat ustoz ulaydi (saytda Telegram'i ulangan bo'lishi kerak).");
+    return false;
+  }
+  if (existing.status === "active") {
+    await sendTelegramMessage(input.chatId, "✅ Bu guruh allaqachon ulangan.");
+    return false;
+  }
+  if (existing.kind === "none") {
+    await sendTelegramMessage(input.chatId, "Guruh nomidan qaysi guruh ekanini aniqlay olmadim. Saytda «Sozlamalar → Telegram» bo'limida guruhni tanlang.");
+    return false;
+  }
+  const doc = await TelegramChat.findOneAndUpdate(
+    { chatId: input.chatId, status: "pending" },
+    { $set: { status: "active", activatedAt: new Date(), addedByTgId: input.fromTgId, addedByUserId: adder._id, title: input.title } },
+    { returnDocument: "after" }
+  ).lean();
+  if (doc) await sendWelcome(doc);
+  return Boolean(doc);
+}
+
 export async function markChatLeft(chatId: string): Promise<void> {
+  knownChats.delete(chatId);
   await connectToDatabase();
   await TelegramChat.updateOne({ chatId }, { $set: { status: "left" } });
 }
@@ -159,7 +199,14 @@ const examWhen = (e: ExamLite) =>
   `📅 ${formatDateUz(e.startTime)}, ${formatTimeUz(e.startTime)}–${formatTimeUz(e.endTime)} (Toshkent vaqti)\n⏱ Davomiyligi: ${e.durationMinutes} daqiqa`;
 
 async function upcomingExamsFor(groupId: Oid | null, now: Date): Promise<ExamLite[]> {
-  return Exam.find({ isPublished: true, endTime: { $gt: now }, ...(groupId ? { groupIds: groupId } : {}) })
+  // Faqat rasmiy imtihonlar; hali boshlanmagan yoki hozir ketayotgani (uzoq ochiq oynalar «yaqin» emas)
+  return Exam.find({
+    isPublished: true,
+    isOfficial: true,
+    endTime: { $gt: now },
+    startTime: { $gt: new Date(now.getTime() - 12 * 3_600_000) },
+    ...(groupId ? { groupIds: groupId } : {}),
+  })
     .sort({ startTime: 1 })
     .limit(groupId ? 5 : 20)
     .select("title startTime endTime durationMinutes groupIds createdAt")
@@ -170,7 +217,7 @@ async function upcomingExamsFor(groupId: Oid | null, now: Date): Promise<ExamLit
 export async function sendWelcome(chat: ITelegramChat): Promise<boolean> {
   const now = new Date();
   const lines = [`✅ <b>ITXiva bot ulandi</b> — ${escapeHtml(await targetLabel(chat))}`, ""];
-  lines.push("Bu yerga keladi: imtihon kuni va vaqti (1 kun va 1 soat oldin eslatma), natijalar e'loni, ustoz e'lonlari, uyga vazifa muddati.");
+  lines.push("Bu yerga keladi: rasmiy imtihon kuni va vaqti (1 kun va 1 soat oldin eslatma), natijalar e'loni, ustoz e'lonlari, uyga vazifa muddati.");
   if (chat.kind === "group" && chat.groupId) {
     const g = await Group.findById(chat.groupId).select("schedule").lean<{ schedule?: Parameters<typeof formatSchedule>[0] }>();
     lines.push("", `🗓 Dars jadvali: ${escapeHtml(formatSchedule(g?.schedule))}`);
@@ -223,7 +270,7 @@ export async function runTelegramGroupJobs(now: Date = new Date()): Promise<Tele
   const chatsOf = (groupIds: Oid[]) => groupIds.flatMap((id) => byGroup.get(String(id)) ?? []);
 
   // 1) Imtihonlar: yangi e'lon (faollashgandan keyin yaratilgan), 1 kun va 1 soat oldin
-  const exams = await Exam.find({ isPublished: true, startTime: { $gt: now, $lte: new Date(now.getTime() + 30 * DAY) } })
+  const exams = await Exam.find({ isPublished: true, isOfficial: true, startTime: { $gt: now, $lte: new Date(now.getTime() + 30 * DAY) } })
     .select("title startTime endTime durationMinutes groupIds createdAt")
     .lean<ExamLite[]>();
   const generalNew: ExamLite[] = [];
@@ -308,8 +355,8 @@ export async function runTelegramGroupJobs(now: Date = new Date()): Promise<Tele
 export async function announceExamResultsToGroups(examId: string): Promise<number> {
   if (!isTelegramConfigured() || !mongoose.isValidObjectId(examId)) return 0;
   await connectToDatabase();
-  const exam = await Exam.findById(examId).select("title groupIds").lean();
-  if (!exam) return 0;
+  const exam = await Exam.findById(examId).select("title groupIds isOfficial").lean();
+  if (!exam?.isOfficial) return 0;
   const { byGroup } = await activeChats();
   let sent = 0;
   for (const id of exam.groupIds) {

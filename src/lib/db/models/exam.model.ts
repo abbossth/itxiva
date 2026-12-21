@@ -33,6 +33,8 @@ export interface IExamData {
   passingScore: number;
   isPublished: boolean;
   isResultsPublished: boolean;
+  /** Rasmiy (haqiqiy) imtihon: faqat shular Telegram guruhlarga e'lon qilinadi va eslatiladi; mashq imtihonlari — yo'q */
+  isOfficial?: boolean;
   /** Mentorga "imtihon yakunlandi" xabari yuborilgan vaqt (ikki marta yuborilmasligi uchun) */
   finishedNotifiedAt?: Date | string | null;
   /** Natijalar e'lon qilinganda o'quvchilarga «ITXiva» xabari yuborilgan vaqt (qayta yuborilmasin) */
@@ -150,6 +152,10 @@ const ExamSchema = new Schema<IExam>(
       index: true,
     },
     isResultsPublished: {
+      type: Boolean,
+      default: false,
+    },
+    isOfficial: {
       type: Boolean,
       default: false,
     },

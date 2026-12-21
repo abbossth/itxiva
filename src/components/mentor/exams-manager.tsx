@@ -454,6 +454,11 @@ function ExamRow({
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
             {badge}
+            {exam.isOfficial && (
+              <span title="Telegram guruhlarga e'lon qilinadi va eslatiladi" className="rounded-lg bg-violet-500/15 px-2 py-0.5 text-[11px] font-bold text-violet-700 dark:text-violet-300">
+                Rasmiy
+              </span>
+            )}
             {exam.isResultsPublished && (
               <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 className="h-3 w-3" /> Natijalar ochiq

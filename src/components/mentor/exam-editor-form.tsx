@@ -48,6 +48,7 @@ export function ExamEditorForm({ groups, initialExam, defaultQuarter = 1 }: Exam
   const [maxAttempts, setMaxAttempts] = useState(initialExam?.maxAttempts || 1);
   const [passingScore, setPassingScore] = useState(initialExam?.passingScore || 60);
   const [isPublished, setIsPublished] = useState(initialExam?.isPublished || false);
+  const [isOfficial, setIsOfficial] = useState(initialExam?.isOfficial === true);
 
   const [questions, setQuestions] = useState<IExamQuestion[]>(() => {
     if (initialExam?.questions?.length) {
@@ -182,6 +183,7 @@ export function ExamEditorForm({ groups, initialExam, defaultQuarter = 1 }: Exam
         maxAttempts,
         passingScore,
         isPublished,
+        isOfficial,
         isResultsPublished: initialExam?.isResultsPublished || false,
         questions,
       };
@@ -361,6 +363,21 @@ export function ExamEditorForm({ groups, initialExam, defaultQuarter = 1 }: Exam
           />
           <label htmlFor="isPublished" className="text-xs font-medium text-slate-700 dark:text-slate-300">
             E&apos;lon qilingan (o&apos;quvchilar ro&apos;yxatida ko&apos;rinadi)
+          </label>
+        </div>
+
+        {/* Rasmiy imtihon: faqat shular Telegram guruhlarga e'lon qilinadi va eslatiladi */}
+        <div className="flex items-start gap-2">
+          <input
+            type="checkbox"
+            id="isOfficial"
+            checked={isOfficial}
+            onChange={(e) => setIsOfficial(e.target.checked)}
+            className="mt-0.5 w-4 h-4 rounded text-teal-600 focus:ring-teal-500 border-slate-300"
+          />
+          <label htmlFor="isOfficial" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+            Rasmiy imtihon — Telegram guruhlarga e&apos;lon qilinadi, 1 kun va 1 soat oldin eslatiladi, natijasi ham yoziladi
+            <span className="block font-normal text-slate-500 dark:text-slate-400">Mashq imtihonlarida belgilamang — ular guruhlarga yuborilmaydi.</span>
           </label>
         </div>
       </Card>

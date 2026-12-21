@@ -77,6 +77,7 @@ const ACTIONS: Record<string, { label: string; tone: AuditTone; category: AuditC
   MOVE_STUDENT: { label: "O'quvchi boshqa guruhga ko'chirildi", tone: "teal", category: "students" },
   TELEGRAM_GROUP_SET: { label: "Telegram guruhi sozlandi", tone: "teal", category: "groups" },
   TELEGRAM_GROUP_REMOVE: { label: "Bot Telegram guruhidan chiqarildi", tone: "warning", category: "groups" },
+  TELEGRAM_WEBHOOK_FIX: { label: "Telegram bot webhooki yangilandi", tone: "teal", category: "groups" },
   DELETE_STUDENT: { label: "O'quvchi o'chirildi", tone: "danger", category: "students" },
   EXPORT_CREDENTIALS: { label: "Login-parollar yuklab olindi", tone: "warning", category: "students" },
   EXPORT_CREDENTIALS_DENIED: { label: "Login-parollarni yuklash rad etildi", tone: "danger", category: "students" },

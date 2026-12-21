@@ -29,6 +29,34 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-telegram-bot-health-2026-12-21",
+    date: "2026-12-21",
+    audience: "mentor",
+    badge: "Telegram",
+    title: "Telegram: faqat rasmiy imtihonlar, /ulash va «Bot holati»",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🩺",
+        title: "Bot holati va tuzatish",
+        text: "«Sozlamalar → Telegram» bo'limida endi «Bot holati» kartasi bor. U webhook qayerga ulangani, guruh hodisalarini olish-olmasligi, Telegram'ning oxirgi xatosi va oxirgi guruh hodisasini ko'rsatadi. Muammo bo'lsa, «Tuzatish» tugmasi bir bosishda to'g'rilaydi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🔗",
+        title: "Guruhda /ulash",
+        text: "Bot guruhda turgan bo'lsa-yu, saytda ko'rinmasa, guruhda /ulash deb yozing. Bot guruhni nomidan aniqlab, darhol ro'yxatga oladi. Siz yozgan bo'lsangiz, darhol faollashtiradi. Guruhdagi istalgan xabar ham guruhni ro'yxatga oladi, lekin faollashtirish faqat siz orqali bo'ladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🎓",
+        title: "Faqat rasmiy imtihonlar",
+        text: "Telegram guruhlarga endi faqat «Rasmiy imtihon» deb belgilangan imtihonlar e'lon qilinadi va eslatiladi. Mashq imtihonlari yuborilmaydi. Haqiqiy imtihonni tahrirlash sahifasida «Rasmiy imtihon» katagini belgilang, ro'yxatda u binafsha «Rasmiy» belgisi bilan ko'rinadi. /imtihon buyrug'i ham o'tib ketgan imtihonlarni endi ko'rsatmaydi.",
+      },
+    ],
+    cta: { label: "Bot holatini ko'rish", href: "/mentor/settings?tab=telegram" },
+  },
+  {
     id: "student-account-menu-2026-12-21",
     date: "2026-12-21",
     audience: "student",

@@ -4,7 +4,8 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { User } from "@/lib/db/models/user.model";
 import { escapeHtml, sendTelegramMessage } from "@/lib/telegram/api";
 import { consumeTelegramLinkToken } from "@/lib/telegram/link";
-import { examListFor, markChatLeft, migrateChat, registerTelegramChat } from "@/lib/telegram/groups";
+import { ensureChatFromMessage, examListFor, markChatLeft, migrateChat, registerTelegramChat } from "@/lib/telegram/groups";
+import { recordGroupError, recordGroupEvent } from "@/lib/telegram/diagnostics";
 
 interface TgChat {
   id: number;
@@ -43,6 +44,7 @@ async function handleGroupUpdate(update: TelegramUpdate): Promise<boolean> {
   const mcm = update.my_chat_member;
   if (mcm && isGroup(mcm.chat)) {
     const st = mcm.new_chat_member.status;
+    recordGroupEvent(`«${mcm.chat.title ?? mcm.chat.id}»: bot holati — ${st}`);
     if (st === "left" || st === "kicked") await markChatLeft(String(mcm.chat.id));
     else if (st === "member" || st === "administrator") await registerTelegramChat({ chatId: String(mcm.chat.id), title: mcm.chat.title ?? "", addedByTgId: String(mcm.from.id) });
     return true;
@@ -51,13 +53,16 @@ async function handleGroupUpdate(update: TelegramUpdate): Promise<boolean> {
   if (!m || !isGroup(m.chat)) return false;
   const chatId = String(m.chat!.id);
   const me = botId();
+  recordGroupEvent(`«${m.chat!.title ?? chatId}»: ${m.new_chat_members ? "yangi a'zo" : m.text ? "xabar" : "xizmat xabari"}`);
   if (m.migrate_to_chat_id) await migrateChat(chatId, String(m.migrate_to_chat_id));
   else if (m.new_chat_members?.some((u) => u.id === me) || m.group_chat_created || m.supergroup_chat_created)
     await registerTelegramChat({ chatId, title: m.chat!.title ?? "", addedByTgId: m.from ? String(m.from.id) : null });
   else if (m.left_chat_member?.id === me) await markChatLeft(chatId);
   else if (m.new_chat_title) await registerTelegramChat({ chatId, title: m.new_chat_title, renamed: true });
-  else if (m.text) {
-    const command = m.text.trim().split(/\s+/)[0].split("@")[0].toLowerCase();
+  else {
+    const command = (m.text ?? "").trim().split(/\s+/)[0].split("@")[0].toLowerCase();
+    // Bot qo'shilgani haqidagi hodisa yetmagan bo'lsa — birinchi xabarda ro'yxatga olinadi; /ulash — ustoz faollashtiradi
+    await ensureChatFromMessage({ chatId, title: m.chat!.title ?? "", fromTgId: m.from && !m.from.is_bot ? String(m.from.id) : null, command: command === "/ulash" });
     if (command === "/imtihon" || command === "/imtihonlar") await sendTelegramMessage(chatId, await examListFor(chatId));
   }
   return true;
@@ -103,6 +108,7 @@ export async function POST(req: NextRequest) {
     if (await handleGroupUpdate(update)) return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("Telegram group update error:", error);
+    recordGroupError(error);
     return NextResponse.json({ ok: true });
   }
 

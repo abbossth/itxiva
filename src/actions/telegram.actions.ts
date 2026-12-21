@@ -15,6 +15,7 @@ import { TelegramChat } from "@/lib/db/models/telegram-chat.model";
 import { groupShortName } from "@/lib/group-name";
 import { listTelegramChats, sendWelcome, type TelegramChatRow } from "@/lib/telegram/groups";
 import { telegramCommunity, type TelegramCommunity } from "@/lib/telegram/community";
+import { fixTelegramWebhook, getTelegramDiagnostics, type TelegramDiagnostics } from "@/lib/telegram/diagnostics";
 import { createTelegramLinkToken, unlinkTelegram, LINK_TOKEN_TTL_MS } from "@/lib/telegram/link";
 import { isNotificationType, notificationsForRole } from "@/lib/notifications/types";
 import { ActionResult } from "./auth.actions";
@@ -184,4 +185,21 @@ export async function removeTelegramChatAction(id: string): Promise<ActionResult
   await TelegramChat.updateOne({ _id: chat._id }, { $set: { status: "left" } });
   await AuditLog.create({ actorId: mentor.userId, action: "TELEGRAM_GROUP_REMOVE", details: { chatId: chat.chatId, title: chat.title } });
   return { success: true, message: "Bot guruhdan chiqdi" };
+}
+
+/** Bot holati: webhook, hodisalar, oxirgi xato (sababni loglarsiz ko'rish uchun) */
+export async function getTelegramDiagnosticsAction(): Promise<TelegramDiagnostics> {
+  await requireMentor();
+  return getTelegramDiagnostics();
+}
+
+/** Webhook'ni to'g'rilash: shu sayt manzili va guruh hodisalari (my_chat_member) */
+export async function fixTelegramWebhookAction(): Promise<ActionResult> {
+  const mentor = await requireMentor();
+  const r = await fixTelegramWebhook();
+  if (r.ok) {
+    await connectToDatabase();
+    await AuditLog.create({ actorId: mentor.userId, action: "TELEGRAM_WEBHOOK_FIX", details: {} });
+  }
+  return { success: r.ok, message: r.message };
 }

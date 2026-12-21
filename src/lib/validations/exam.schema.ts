@@ -46,6 +46,7 @@ export const examUpsertSchema = z
     passingScore: z.coerce.number().min(0).max(100).default(60),
     isPublished: z.boolean().default(false),
     isResultsPublished: z.boolean().default(false),
+    isOfficial: z.boolean().default(false),
     questions: z.array(examQuestionSchema).min(1, "Kamida bitta savol bo'lishi kerak"),
   })
   .refine(

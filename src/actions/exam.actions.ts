@@ -888,6 +888,7 @@ export async function getExamsForMentor(): Promise<
         passingScore: exam.passingScore,
         isPublished: exam.isPublished,
         isResultsPublished: exam.isResultsPublished,
+        isOfficial: exam.isOfficial === true,
         questions: [],
         questionCount: questionCount.get(eId) ?? 0,
         createdAt: exam.createdAt?.toString(),
@@ -939,6 +940,7 @@ export async function getExamByIdForMentor(
       passingScore: exam.passingScore,
       isPublished: exam.isPublished,
       isResultsPublished: exam.isResultsPublished,
+      isOfficial: exam.isOfficial === true,
       questions: exam.questions.map((q) => ({
         _id: q._id?.toString(),
         type: q.type,

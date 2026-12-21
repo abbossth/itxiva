@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Send, Trash2, Users } from "lucide-react";
+import { AlertTriangle, CheckCircle2, RefreshCw, Send, Trash2, Users, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import {
+  fixTelegramWebhookAction,
+  getTelegramDiagnosticsAction,
   getTelegramGroupsAction,
   removeTelegramChatAction,
   setTelegramChatAction,
@@ -13,7 +15,8 @@ import {
   type TelegramGroupsOverview,
 } from "@/actions/telegram.actions";
 import type { TelegramChatRow } from "@/lib/telegram/groups";
-import { cn } from "@/lib/utils";
+import type { TelegramDiagnostics } from "@/lib/telegram/diagnostics";
+import { cn, formatDateTimeUz } from "@/lib/utils";
 
 // Mentor: bot qo'shilgan Telegram guruhlari. Nomidan aniqlanadi ("8.2 | Dasturlash", "Teacher Abbos | O'quvchilar");
 // ustoz qo'shgan bo'lsa — o'zi faollashadi, aks holda shu yerda tasdiqlanadi. Guruhni qo'lda ham tanlash mumkin.
@@ -64,8 +67,16 @@ export function TelegramGroupsSettings() {
         </div>
       </section>
 
+      <BotHealth />
+
       {data.chats.length === 0 ? (
-        <section className={cn(card, "text-sm text-slate-500")}>Hali birorta guruhga qo&apos;shilmagan.</section>
+        <section className={cn(card, "text-sm text-slate-600 dark:text-slate-400 space-y-1")}>
+          <p className="font-semibold text-slate-800 dark:text-slate-200">Hali birorta guruh ro&apos;yxatda yo&apos;q.</p>
+          <p>
+            Bot guruhda bo&apos;lsa-yu, bu yerda ko&apos;rinmasa: yuqoridagi «Bot holati»ni tekshiring, keyin guruhda <b>/ulash</b> deb yozing. Bot guruhni
+            darhol ro&apos;yxatga oladi va siz yozgan bo&apos;lsangiz, darhol faollashtiradi.
+          </p>
+        </section>
       ) : (
         <section className={cn(card, "space-y-3")}>
           {data.chats.map((c) => (
@@ -145,5 +156,100 @@ function ChatRow({
         )}
       </div>
     </div>
+  );
+}
+
+/** Bot holati: webhook guruh hodisalarini oladimi, oxirgi xato; muammo bo'lsa — bir bosishda tuzatish */
+function BotHealth() {
+  const { toast } = useToast();
+  const [d, setD] = useState<TelegramDiagnostics | null>(null);
+  const [busy, setBusy] = useState(false);
+  const check = useCallback(async () => {
+    setBusy(true);
+    try {
+      setD(await getTelegramDiagnosticsAction());
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+  useEffect(() => {
+    void getTelegramDiagnosticsAction().then(setD);
+  }, []);
+
+  const fix = async () => {
+    setBusy(true);
+    const r = await fixTelegramWebhookAction();
+    setBusy(false);
+    if (r.success) toast.success(r.message ?? "Tuzatildi");
+    else toast.error(r.message ?? "Xato");
+    await check();
+  };
+
+  if (!d) return <section className={cn(card, "text-sm text-slate-500")}>Bot holati tekshirilmoqda…</section>;
+  const ok = d.problems.length === 0;
+  const canFix = d.configured && d.secretSet && Boolean(d.webhook) && (d.webhook?.missingUpdates.length || !d.webhook?.url || d.problems.some((p) => p.startsWith("Webhook")));
+  return (
+    <section className={cn(card, "space-y-3 text-sm")}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-100">
+          {ok ? <CheckCircle2 className="h-5 w-5 text-emerald-500" /> : <AlertTriangle className="h-5 w-5 text-amber-500" />}
+          Bot holati: {ok ? "hammasi joyida" : "muammo bor"}
+        </p>
+        <div className="flex gap-2">
+          {canFix && (
+            <Button size="sm" onClick={fix} disabled={busy} className="gap-1.5">
+              <Wrench className="h-4 w-4" />
+              Tuzatish
+            </Button>
+          )}
+          <Button size="sm" variant="outline" onClick={check} disabled={busy} className="gap-1.5">
+            <RefreshCw className={cn("h-4 w-4", busy && "animate-spin")} />
+            Tekshirish
+          </Button>
+        </div>
+      </div>
+      {!ok && (
+        <ul className="list-disc space-y-1 pl-5 text-amber-700 dark:text-amber-300">
+          {d.problems.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
+      <dl className="grid gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400 sm:grid-cols-[auto_1fr]">
+        {d.bot && (
+          <>
+            <dt className="font-semibold">Bot</dt>
+            <dd>@{d.bot.username}{d.bot.readsAllGroupMessages ? " · guruhdagi hamma xabarlarni ko'radi" : " · guruhda faqat buyruqlarni ko'radi (admin bo'lsa — hammasini)"}</dd>
+          </>
+        )}
+        {d.webhook && (
+          <>
+            <dt className="font-semibold">Webhook</dt>
+            <dd className="break-all">{d.webhook.url ?? "o'rnatilmagan"}</dd>
+            <dt className="font-semibold">Hodisalar</dt>
+            <dd>{d.webhook.allowedUpdates.length ? d.webhook.allowedUpdates.join(", ") : "hammasi"}{d.webhook.pending > 0 ? ` · navbatda ${d.webhook.pending} ta` : ""}</dd>
+            {d.webhook.lastError && (
+              <>
+                <dt className="font-semibold">Oxirgi xato</dt>
+                <dd>
+                  {d.webhook.lastError}
+                  {d.webhook.lastErrorAt ? ` (${formatDateTimeUz(d.webhook.lastErrorAt)})` : ""}
+                </dd>
+              </>
+            )}
+          </>
+        )}
+        <dt className="font-semibold">Oxirgi guruh hodisasi</dt>
+        <dd>{d.lastGroupEvent ? `${d.lastGroupEvent.text} (${formatDateTimeUz(d.lastGroupEvent.at)})` : "server ishga tushgandan beri yo'q"}</dd>
+        {d.lastGroupError && (
+          <>
+            <dt className="font-semibold text-rose-600">Ishlov xatosi</dt>
+            <dd className="text-rose-600">
+              {d.lastGroupError.text} ({formatDateTimeUz(d.lastGroupError.at)})
+            </dd>
+          </>
+        )}
+      </dl>
+    </section>
   );
 }
