@@ -13,7 +13,8 @@ import {
 import { Group } from "@/lib/db/models/group.model";
 import { CoinLedger } from "@/lib/db/models/coin-ledger.model";
 import { awardCoins } from "@/lib/gamification/award";
-import { maybeAwardReadyBonus, READY_TIERS, readyTiersFor } from "./ready-bonus";
+import { maybeAwardReadyBonus, READY_TIERS, readyTiersFor, readyTiersOpen } from "./ready-bonus";
+import { READY_PENALTY, readyPenaltyPending } from "./ready-tiers";
 import { dateFromKey, toDateKey, addDaysToKey } from "@/lib/schedule";
 import { courseForGrade, findTopic, getPracticeCourse, LEVEL_LABELS, topicsByChapter } from "./courses";
 import {
@@ -269,6 +270,8 @@ export async function getHub(studentId: Id, course: PracticeCourse, now = new Da
     chapters,
     readiness: ready100,
     readyTiers,
+    readyOpen: readyTiersOpen(),
+    readyPenalty: readyPenaltyPending() && ready100 < READY_PENALTY.pct ? { pct: READY_PENALTY.pct, coin: READY_PENALTY.coin, deadline: READY_PENALTY.deadline.toISOString() } : null,
     totalQuestions: counts.total,
     seenQuestions: seen,
     accuracy: accuracyPct(correct, seen),

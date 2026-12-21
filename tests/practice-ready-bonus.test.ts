@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { actAs, clearDb, guardsMock, sessionFor, startDb, stopDb } from "./helpers";
 
 vi.mock("@/lib/auth/guards", () => guardsMock);
@@ -38,7 +38,15 @@ async function progress(studentId: mongoose.Types.ObjectId, wrongIn?: string, sh
 
 const owedOf = (rows: { name: string; owed: number; given: number; readiness: number }[], name: string) => rows.find((r) => r.name === name);
 
+// Bosqich mukofotlari 2026-12-21 23:59 gacha — testlar qaysi kuni ishlamasin, vaqt qo'lda beriladi (faqat Date)
+const setNow = (iso: string) => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(iso));
+};
+afterEach(() => vi.useRealTimers());
+
 describe("1-chorak imtihoniga tayyorlik bonusi: 30% +100, 50% +200, 70% +300, 100% +500", () => {
+  beforeEach(() => setNow("2026-12-21T12:00:00+05:00"));
   it("bosqichlar va jami 1100; oldin 250 olganga farqi va o'tgan bosqichlar; bir marta; avtomatik; chorak 2 da yo'q", async () => {
     expect(READY_TIERS.map((t) => [t.pct, t.coin])).toEqual([[30, 100], [50, 200], [70, 300], [100, 500]]);
     expect(READY_TOTAL).toBe(1100);
@@ -102,5 +110,69 @@ describe("1-chorak imtihoniga tayyorlik bonusi: 30% +100, 50% +200, 70% +300, 10
     expect((await actions.readyBonusPreviewAction()).data!.quarterOk).toBe(false);
     await actions.readyBonusApplyAction();
     expect(await CoinLedger.countDocuments({ studentId: olim._id })).toBe(0);
+  });
+});
+
+describe("muddatdan keyin (2026-12-21 23:59 dan so'ng): faqat 100% — +250 coin va +100 XP", () => {
+  it("30/50/70% berilmaydi; 100% ga yetganga 250+100 XP bir marta; oldin olganlarga qayta yo'q; eski 250 ga farq yo'q", async () => {
+    setNow("2026-12-22T00:00:30+05:00");
+    const g = await Group.create({ name: "8-A", grade: 8 });
+    const mk = (login: string) => User.create({ login, fullName: login, role: "student", passwordHash: "x", groupId: g._id });
+    const [ali, soli, vali, hasan] = await Promise.all([mk("ali"), mk("soli"), mk("vali"), mk("hasan")]);
+    await progress(ali._id);
+    await progress(soli._id, undefined, 0.75); // 70% dan ko'p, lekin 100% emas
+    await progress(vali._id);
+    await awardCoins({ studentId: vali._id, coin: 250, xp: 100, type: "bonus", description: "eski", idempotencyKey: readyBonusKey(vali._id) });
+    // Hasan muddatgacha 30% va 50% ni olgan, keyin 100% ga yetdi
+    await progress(hasan._id);
+    for (const pct of [30, 50]) await awardCoins({ studentId: hasan._id, coin: pct === 30 ? 100 : 200, xp: 0, type: "bonus", description: "bosqich", idempotencyKey: `exam-ready:q1:p${pct}:${hasan._id}` });
+
+    expect(await maybeAwardReadyBonus(soli._id, "cs8")).toBe(0);
+    expect(await maybeAwardReadyBonus(ali._id, "cs8")).toBe(250);
+    expect(await maybeAwardReadyBonus(ali._id, "cs8")).toBe(0);
+    expect(await User.findById(ali._id).lean()).toMatchObject({ spendableBalance: 250, xp: 100 });
+    expect(await maybeAwardReadyBonus(vali._id, "cs8")).toBe(0);
+    expect(await maybeAwardReadyBonus(hasan._id, "cs8")).toBe(250);
+    expect(await User.findById(hasan._id).lean()).toMatchObject({ spendableBalance: 550, xp: 100 });
+
+    // «Testlar»da: olinganlari va 100%; muddat tugagani
+    const hub = await getHub(hasan._id, getPracticeCourse("cs8"));
+    expect(hub.readyOpen).toBe(false);
+    expect(hub.readyTiers!.map((t) => [t.pct, t.got])).toEqual([[30, true], [50, true], [100, true]]);
+    const soliHub = await getHub(soli._id, getPracticeCourse("cs8"));
+    expect(soliHub.readyTiers).toEqual([{ pct: 100, coin: 250, got: false }]);
+  });
+});
+
+describe("22-dekabr 23:59: tayyorligi 70% dan past bo'lganlarga −300 coin (bir marta)", () => {
+  it("muddatgacha — faqat ogohlantirish va ro'yxat; keyin bir marta, balans manfiyga tushmaydi, ITXiva xabari", async () => {
+    const { applyReadyPenalty, readyPenaltyView, readyPenaltyKey } = await import("@/lib/practice/ready-penalty");
+    const { ChatMessage } = await import("@/lib/db/models/chat.model");
+    setNow("2026-12-22T20:00:00+05:00");
+    const g = await Group.create({ name: "8-A", grade: 8 });
+    const mk = (login: string, coins: number) =>
+      User.create({ login, fullName: login, role: "student", passwordHash: "x", groupId: g._id, totalCoins: coins, spendableBalance: coins });
+    const [ali, soli, kam] = await Promise.all([mk("ali", 1000), mk("soli", 1000), mk("kam", 120)]);
+    await progress(ali._id, undefined, 0.75); // 70% dan yuqori
+    await progress(soli._id, undefined, 0.55); // ~55%
+    await progress(kam._id, undefined, 0.1);
+
+    expect(await applyReadyPenalty()).toBeNull(); // hali muddat bor
+    const pre = await readyPenaltyView();
+    expect(pre.applied).toBeNull();
+    expect(pre.rows.map((r) => [r.name, r.coin])).toEqual([["kam", 120], ["soli", 300]]);
+    expect((await getHub(soli._id, getPracticeCourse("cs8"))).readyPenalty).toMatchObject({ pct: 70, coin: 300 });
+    expect((await getHub(ali._id, getPracticeCourse("cs8"))).readyPenalty).toBeNull();
+
+    setNow("2026-12-23T00:03:00+05:00");
+    expect(await applyReadyPenalty()).toEqual({ students: 2, coins: 420 });
+    expect(await applyReadyPenalty()).toBeNull(); // ikkinchi marta — yo'q
+    expect(await User.findById(soli._id).lean()).toMatchObject({ spendableBalance: 700 });
+    expect(await User.findById(kam._id).lean()).toMatchObject({ spendableBalance: 0 });
+    expect((await User.findById(ali._id).lean())?.spendableBalance).toBeGreaterThanOrEqual(1000);
+    expect(await CoinLedger.findOne({ idempotencyKey: readyPenaltyKey(kam._id) }).lean()).toMatchObject({ amount: -120, type: "penalty" });
+    expect(await ChatMessage.countDocuments({ text: /tayyorligingiz/ })).toBe(2);
+    expect((await readyPenaltyView()).applied).toMatchObject({ students: 2, coins: 420 });
+    expect((await getHub(soli._id, getPracticeCourse("cs8"))).readyPenalty).toBeNull();
   });
 });

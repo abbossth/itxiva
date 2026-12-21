@@ -45,7 +45,10 @@ export function ReadyBonusCard() {
         <div className="min-w-0">
           <p className="text-sm font-black text-amber-900 dark:text-amber-100">🎯 1-chorak imtihoniga tayyorlik bonusi: {tiersText} coin</p>
           <p className="text-xs text-amber-800/80 dark:text-amber-200/80">
-            Har bosqich bir marta, 100% da yana +100 XP. Hozir {p.rows.length} ta o&apos;quvchi kamida 30% tayyor
+            {p.tiers.length > 1
+              ? "Har bosqich bir marta, 100% da yana +100 XP. 30/50/70% bosqichlari 21-dekabr 23:59 gacha, keyin faqat 100% (+250 coin, +100 XP). "
+              : "Bosqich mukofotlari muddati tugadi: endi faqat 100% ga yetganlarga +250 coin va +100 XP (bir marta). "}
+            Hozir {p.rows.length} ta o&apos;quvchi kamida 30% tayyor
             {p.pending > 0 ? `, ${p.pending} tasiga jami ${p.pendingCoins} coin hali berilmagan` : " — hammasiga berilgan"}. O&apos;quvchi «Testlar»ni
             ochganda yoki mashqni yakunlaganda o&apos;zi oladi; tugma — hammasiga hoziroq.
           </p>

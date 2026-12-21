@@ -57,6 +57,10 @@ export interface PracticeHub {
   readiness: number;
   /** Tayyorlik bosqichlari mukofoti (30/50/70/100%): olinganmi */
   readyTiers?: { pct: number; coin: number; got: boolean }[];
+  /** 30/50/70/100% bosqich mukofotlari hali ochiqmi (muddatdan keyin — faqat 100%) */
+  readyOpen?: boolean;
+  /** Ogohlantirish: muddatgacha tayyorlik shu foizga yetmasa — jarima (faqat hozir pastda bo'lsa) */
+  readyPenalty?: { pct: number; coin: number; deadline: string } | null;
   totalQuestions: number;
   /** Kamida bir marta ishlangan turli savollar */
   seenQuestions: number;

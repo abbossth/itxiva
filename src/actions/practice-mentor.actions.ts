@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { applyReadyBonus, type ReadyBonusResult } from "@/lib/practice/ready-bonus";
+import { readyPenaltyView, type ReadyPenaltyView } from "@/lib/practice/ready-penalty";
 import { requireMentor } from "@/lib/auth/guards";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { cachedAi, aiCacheKey } from "@/lib/ai/cache";
@@ -205,6 +206,17 @@ export async function readyBonusApplyAction(): Promise<ActionResult<ReadyBonusRe
     const data = await applyReadyBonus(mentor.userId, { dryRun: false });
     revalidatePath("/mentor/practice");
     return { success: true, data };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+// ---------- 22-dekabr 23:59: tayyorligi 70% dan past bo'lganlarga −300 coin (avtomatik; bu yerda — oldindan ko'rish) ----------
+
+export async function readyPenaltyPreviewAction(): Promise<ActionResult<ReadyPenaltyView>> {
+  await requireMentor();
+  try {
+    return { success: true, data: await readyPenaltyView() };
   } catch (error) {
     return fail(error);
   }

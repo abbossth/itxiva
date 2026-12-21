@@ -8,6 +8,7 @@ import { loadSampleGroupResults } from "@/actions/sample.actions";
 import { SampleGroupResults } from "@/components/practice/sample/sample-mentor";
 import { Card } from "@/components/ui/card";
 import { ReadyBonusCard } from "@/components/practice/ready-bonus-card";
+import { ReadyPenaltyCard } from "@/components/practice/ready-penalty-card";
 
 export const metadata = {
   title: "Testlar statistikasi — ITXiva",
@@ -32,6 +33,7 @@ export default async function MentorPracticePage({ searchParams }: { searchParam
         }
       />
       <ReadyBonusCard />
+      <ReadyPenaltyCard />
       {!current ? (
         <Card className="p-8 text-center text-slate-500">8, 9, 10 yoki 11-sinf guruhlari yo&apos;q</Card>
       ) : stats?.success && stats.data ? (

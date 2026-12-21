@@ -224,8 +224,13 @@ export function PracticeHub({ hub }: { hub: Hub }) {
         </div>
         {hub.readyTiers && hub.readyTiers.length > 0 && (
           <div className="border-t border-white/10 px-5 pb-5 pt-4 sm:px-6">
-            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-teal-100/80">Tayyorlik mukofotlari</p>
-            <div className="grid grid-cols-4 gap-2">
+            <p className="mb-1 text-xs font-bold uppercase tracking-wider text-teal-100/80">Tayyorlik mukofotlari</p>
+            <p className="mb-2 text-xs text-teal-50/80">
+              {hub.readyOpen !== false
+                ? "30%, 50%, 70% va 100% mukofotlari — 21-dekabr soat 23:59 gacha. Keyin faqat 100% uchun: +250 coin va +100 XP."
+                : "Bosqich mukofotlari muddati tugadi. 100% tayyorlikka yetsangiz: +250 coin va +100 XP (bir marta)."}
+            </p>
+            <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${hub.readyTiers.length}, minmax(0, 1fr))` }}>
               {hub.readyTiers.map((t) => {
                 const reached = t.got || hub.readiness >= t.pct;
                 return (
@@ -246,6 +251,22 @@ export function PracticeHub({ hub }: { hub: Hub }) {
           </div>
         )}
       </Card>
+
+      {hub.readyPenalty && (
+        <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-50 p-4 dark:border-rose-500/40 dark:bg-rose-500/10">
+          <span className="text-2xl leading-none" aria-hidden>
+            ⚠️
+          </span>
+          <div className="min-w-0 text-sm">
+            <p className="font-black text-rose-900 dark:text-rose-100">
+              22-dekabr soat 23:59 gacha tayyorlik {hub.readyPenalty.pct}% ga yetmasa — −{hub.readyPenalty.coin} coin jarima
+            </p>
+            <p className="text-rose-800/90 dark:text-rose-200/90">
+              Hozir sizda {hub.readiness}%. Yetishmayotgan mavzularni pastdagi ro&apos;yxatdan ishlang — har mavzu tayyorlikni oshiradi.
+            </p>
+          </div>
+        </div>
+      )}
 
       <ToFullCard hub={hub} onReview={() => start("review")} reviewBusy={isBusy("review")} onTopic={setSheet} />
 

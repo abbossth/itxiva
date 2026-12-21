@@ -29,6 +29,43 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-ready-deadline-2026-12-21",
+    date: "2026-12-21",
+    audience: "student",
+    badge: "Testlar",
+    title: "Testlar: bugun va ertaga — muhim muddatlar",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⏰",
+        title: "Bugun 23:59 gacha — bosqich mukofotlari",
+        text: "«Testlar» bo'limidagi tayyorlik mukofotlari (30% — +100, 50% — +200, 70% — +300, 100% — +500 coin va +100 XP) bugun, 21-dekabr soat 23:59 gacha beriladi. Undan keyin faqat 100% tayyorlikka yetganlar +250 coin va +100 XP oladi.",
+      },
+      {
+        art: "emoji",
+        emoji: "⚠️",
+        title: "Ertaga 23:59 — 70% dan past bo'lsa −300 coin",
+        text: "22-dekabr soat 23:59 da tayyorligi 70% dan past bo'lgan o'quvchilardan −300 coin jarima olinadi. Balansingizda kamroq bo'lsa, bori olinadi. Tayyorligingizni «Testlar» bo'limida ko'rasiz, u yerda nima qolgani ham yozilgan. Hali vaqt bor — ishlang!",
+      },
+    ],
+    cta: { label: "Testlarni ochish", href: "/practice" },
+  },
+  {
+    id: "mentor-ready-deadline-2026-12-21",
+    date: "2026-12-21",
+    audience: "mentor",
+    badge: "Testlar",
+    title: "Tayyorlik: mukofot muddati va −300 jarima",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚖️",
+        title: "Avtomatik ishlaydi",
+        text: "30/50/70/100% bosqich mukofotlari 21-dekabr 23:59 gacha beriladi. Undan keyin faqat 100% ga yetganlarga +250 coin va +100 XP (bir marta, 100% ni olganlarga qayta berilmaydi). 22-dekabr 23:59 dan keyin tayyorligi 70% dan past o'quvchilardan avtomatik −300 coin olinadi (bir marta; balans yetmasa — bori) va har biriga «ITXiva» chatidan sababi boradi. «Testlar» sahifasidagi qizil kartochkada hozir kimlarga tushishini ko'rasiz. O'quvchilar ham ogohlantirishni ko'rib turibdi.",
+      },
+    ],
+  },
+  {
     id: "mentor-moved-penalty-refund-2026-12-21",
     date: "2026-12-21",
     audience: "mentor",
