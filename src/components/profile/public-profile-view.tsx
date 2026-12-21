@@ -15,10 +15,12 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { PremiumName } from "@/components/premium/premium-name";
 import { TitleTags, titleRing } from "@/components/premium/title-tag";
-import { LevelBadge } from "@/components/gamification/level-badge";
+import { XpBar, levelColor } from "@/components/gamification/level-badge";
+import { ProfilePrivacyEditor } from "@/components/profile/profile-privacy-editor";
+import { PROFILE_FIELDS, type ProfileField } from "@/lib/profile-privacy";
 import { CharacterSvg } from "@/components/character/character-svg";
 import { presenceText, useNow } from "@/components/chat/chat-ui";
-import { formatDateUz } from "@/lib/utils";
+import { formatDateUz, formatNumberUz } from "@/lib/utils";
 
 const RARITY_TEXT = { common: "text-slate-400", rare: "text-sky-600 dark:text-sky-400", epic: "text-fuchsia-600 dark:text-fuchsia-400", legendary: "text-amber-600 dark:text-amber-400" } as const;
 import { cn } from "@/lib/utils";
@@ -30,13 +32,16 @@ const TIER_CLS = {
 } as const;
 const TIER_ICON = { bronze: "🥉", silver: "🥈", gold: "🥇" } as const;
 
-/** Boshqa o'quvchining profili: faqat ommaviy ma'lumotlar, obuna, «Xabar yozish» va sovg'alar */
+/** O'quvchi (yoki ustoz) profili: o'quvchi o'zi tanlagan ma'lumotlar, obuna, «Xabar yozish», yutuqlar va sovg'alar.
+ *  Egasiga — shu yerning o'zida «Profilim ko'rinishi» sozlamalari; yashirilgan bo'limlar «faqat siz» belgisi bilan */
 export function PublicProfileView({ p, viewerIsMentor = false }: { p: PublicProfile; viewerIsMentor?: boolean }) {
   const router = useRouter();
   const { toast } = useToast();
   const now = useNow(30_000);
   const [busy, setBusy] = useState(false);
   const [follow, setFollow] = useState({ on: p.viewerFollows, n: p.followers, busy: false });
+  const hidden = new Set<ProfileField>(p.hiddenFields);
+  const lock = (k: ProfileField) => (hidden.has(k) ? <PrivateTag mentor={!p.isMe} /> : null);
   const write = async () => {
     setBusy(true);
     const r = await openDirectChatAction(p.id);
@@ -55,36 +60,96 @@ export function PublicProfileView({ p, viewerIsMentor = false }: { p: PublicProf
     if (r.data.following) toast.success(`${p.name.split(" ")[0]}ga obuna bo'ldingiz — storislari sizga ham ko'rinadi`);
   };
   const presence = p.online ? "onlayn" : p.lastActiveAt ? presenceText(p.lastActiveAt, now) : null;
+  const showFollows = p.followers >= 0;
   const stats: { label: string; value: number | string; hint: string }[] = [
-    { label: "Obunachi", value: follow.n, hint: "Unga obuna bo'lganlar" },
-    { label: "Obuna", value: p.following, hint: "U obuna bo'lganlar" },
+    ...(showFollows
+      ? [
+          { label: "Obunachi", value: follow.n, hint: "Unga obuna bo'lganlar" },
+          { label: "Obuna", value: p.following, hint: "U obuna bo'lganlar" },
+        ]
+      : []),
     ...(p.level ? [{ label: "Daraja", value: p.level.level, hint: p.level.name }] : []),
-    { label: "Sovg'a", value: p.gifts.total, hint: "Olingan sovg'alar" },
-    ...(p.role === "student" ? [{ label: "Nishon", value: p.badges.length, hint: "Yutuq nishonlari" }] : []),
+    ...(p.gifts.total > 0 || p.isMe ? [{ label: "Sovg'a", value: p.gifts.total, hint: "Olingan sovg'alar" }] : []),
+    ...(p.role === "student" && p.badges.length > 0 ? [{ label: "Nishon", value: p.badges.length, hint: "Yutuq nishonlari" }] : []),
   ];
+  const accent = p.level ? levelColor(p.level.level) : "#14b8a6";
+  const tiles = [
+    p.progress && p.level && {
+      key: "level" as const,
+      icon: "⚡",
+      title: `${p.level.level}-daraja · ${p.level.name}`,
+      body: (
+        <>
+          <XpBar percent={p.progress.percent} className="mt-2 h-2" />
+          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+            {formatNumberUz(p.progress.xp)} XP{p.progress.nextName ? ` · ${p.progress.nextName}gacha ${formatNumberUz(p.progress.toNext)} XP` : " · eng yuqori daraja"}
+          </p>
+        </>
+      ),
+      wide: true,
+    },
+    p.streak && {
+      key: "streak" as const,
+      icon: "🔥",
+      title: `${p.streak.current} kun`,
+      body: <p className="text-[11px] text-slate-500 dark:text-slate-400">Kirish seriyasi · eng uzuni {p.streak.best} kun</p>,
+    },
+    p.rank && {
+      key: "rank" as const,
+      icon: p.rank.place <= 3 ? ["🥇", "🥈", "🥉"][p.rank.place - 1] : "🏆",
+      title: `${p.rank.place}-o'rin`,
+      body: <p className="text-[11px] text-slate-500 dark:text-slate-400">Guruhda {p.rank.of} o&apos;quvchidan</p>,
+    },
+    p.readiness !== null && {
+      key: "readiness" as const,
+      icon: "📚",
+      title: `${p.readiness}%`,
+      body: (
+        <>
+          <XpBar percent={p.readiness} className="mt-1 h-1.5" />
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Testlarga tayyorlik</p>
+        </>
+      ),
+    },
+  ].filter(Boolean) as { key: ProfileField; icon: string; title: string; body: React.ReactNode; wide?: boolean }[];
+
   return (
     <div className="mx-auto max-w-2xl space-y-4 pb-12 animate-in fade-in">
       <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-800/80 dark:bg-surface">
-        <div aria-hidden className="h-24 bg-gradient-to-br from-teal-500/25 via-sky-400/10 to-amber-400/25 sm:h-28" />
+        <div
+          aria-hidden
+          className="relative h-28 sm:h-32"
+          style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${accent} 35%, transparent), color-mix(in srgb, ${accent} 8%, transparent) 55%, rgba(251,191,36,0.25))` }}
+        >
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_120%,rgba(255,255,255,0.35),transparent_45%)] dark:bg-[radial-gradient(circle_at_20%_120%,rgba(255,255,255,0.08),transparent_45%)]" />
+          {p.look && (
+            <div className="absolute -bottom-3 right-3 hidden sm:block" title={`${p.name} personaji`}>
+              <CharacterSvg look={p.look} size={130} pedestal={false} />
+            </div>
+          )}
+        </div>
         <div className="-mt-12 px-5 pb-5 sm:px-6">
           <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-end sm:text-left">
             <span className={cn("relative shrink-0 rounded-full ring-4 ring-white dark:ring-slate-900", titleRing(p.title), p.hasStory && "outline outline-2 outline-offset-2 outline-fuchsia-500")}>
               <Avatar src={p.photoUrl ?? undefined} name={p.name} size="xl" />
               {p.online && <span className="absolute bottom-1 right-1 h-4 w-4 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" aria-label="Onlayn" />}
             </span>
-            <div className="min-w-0 flex-1 space-y-1">
+            <div className="min-w-0 flex-1 space-y-1 sm:pr-32">
               <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-slate-100 sm:text-2xl">
                 <PremiumName name={p.name} style={p.style} />
               </h1>
               <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-400 sm:justify-start sm:text-sm">
                 {p.role === "mentor" ? (
                   <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Ustoz</span>
-                ) : (
-                  <span className="font-semibold">{p.group ? `${p.group} guruhi${p.grade ? ` · ${p.grade}-sinf` : ""}` : "Guruhsiz"}</span>
-                )}
+                ) : p.group ? (
+                  <span className="inline-flex items-center gap-1 font-semibold">
+                    {p.group} guruhi{p.grade ? ` · ${p.grade}-sinf` : ""}
+                    {lock("group")}
+                  </span>
+                ) : null}
                 {presence && (
                   <>
-                    <span aria-hidden className="text-slate-300">•</span>
+                    {(p.role === "mentor" || p.group) && <span aria-hidden className="text-slate-300">•</span>}
                     <span className={cn(p.online && "font-semibold text-emerald-600 dark:text-emerald-400")}>{presence}</span>
                   </>
                 )}
@@ -100,14 +165,24 @@ export function PublicProfileView({ p, viewerIsMentor = false }: { p: PublicProf
             </div>
           </div>
 
-          <dl className="mt-5 grid gap-1.5 sm:gap-2" style={{ gridTemplateColumns: `repeat(${stats.length}, minmax(0, 1fr))` }}>
-            {stats.map((s) => (
-              <div key={s.label} title={s.hint} className="rounded-2xl bg-slate-50 px-2 py-2.5 text-center dark:bg-slate-800/60">
-                <dd className="text-lg font-black tabular-nums text-slate-900 dark:text-white">{s.value}</dd>
-                <dt className="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">{s.label}</dt>
-              </div>
-            ))}
-          </dl>
+          {p.about && (
+            <p className="mt-4 whitespace-pre-line rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-700 dark:bg-slate-800/60 dark:text-slate-200">
+              <span aria-hidden className="mr-1">💬</span>
+              {p.about}
+              {lock("about")}
+            </p>
+          )}
+
+          {stats.length > 0 && (
+            <dl className="mt-4 grid gap-1.5 sm:gap-2" style={{ gridTemplateColumns: `repeat(${stats.length}, minmax(0, 1fr))` }}>
+              {stats.map((s) => (
+                <div key={s.label} title={s.hint} className="rounded-2xl bg-slate-50 px-2 py-2.5 text-center dark:bg-slate-800/60">
+                  <dd className="text-lg font-black tabular-nums text-slate-900 dark:text-white">{s.value}</dd>
+                  <dt className="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">{s.label}</dt>
+                </div>
+              ))}
+            </dl>
+          )}
 
           {!p.isMe ? (
             <div className="mt-4 flex gap-2">
@@ -128,57 +203,94 @@ export function PublicProfileView({ p, viewerIsMentor = false }: { p: PublicProf
             </div>
           ) : (
             <p className="mt-4 rounded-2xl bg-teal-50 px-3 py-2 text-xs text-teal-800 dark:bg-teal-500/10 dark:text-teal-200">
-              👀 Boshqalar profilingizni shunday ko&apos;radi. Login, coin balansi, baholar va shaxsiy ma&apos;lumotlaringiz ko&apos;rinmaydi.
+              👀 Boshqalar profilingizni shunday ko&apos;radi. <PrivateTag /> belgili bo&apos;limlarni faqat siz (va ustoz) ko&apos;rasiz — quyida o&apos;zgartirish mumkin.
             </p>
           )}
           {viewerIsMentor && p.role === "student" && (
-            <a href={`/mentor/students/${p.id}`} className="mt-3 block text-center text-xs font-semibold text-teal-700 hover:underline dark:text-teal-300 sm:text-left">
-              To&apos;liq profil (ustoz uchun) →
-            </a>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              {p.hiddenFields.length > 0 && (
+                <span className="text-slate-500">
+                  O&apos;quvchi boshqalardan yashirgan: {p.hiddenFields.map((k) => PROFILE_FIELDS.find((f) => f.key === k)?.label).filter(Boolean).join(", ")}
+                </span>
+              )}
+              <a href={`/mentor/students/${p.id}`} className="font-semibold text-teal-700 hover:underline dark:text-teal-300">
+                To&apos;liq profil (ustoz uchun) →
+              </a>
+            </div>
           )}
         </div>
       </section>
 
-      {(p.level || p.look) && (
-        <section className="rounded-3xl border border-slate-200/80 bg-white p-5 dark:border-slate-800/80 dark:bg-surface">
-          <h2 className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Personaj va daraja</h2>
-          <div className={cn("flex flex-col items-center gap-5 sm:flex-row", !p.level && "sm:justify-center")}>
-            {p.look && <CharacterSvg look={p.look} size={140} title={`${p.name} personaji`} />}
-            {p.level && (
-              <div className="flex flex-1 items-center gap-3">
-                <LevelBadge level={p.level.level} size="md" />
-                <div>
-                  <p className="text-lg font-black text-slate-900 dark:text-slate-100">{p.level.level}-daraja</p>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">{p.level.name}</p>
-                  <p className="mt-1 text-xs text-slate-400">Daraja vazifa, test va darslardan yig&apos;ilgan XP bo&apos;yicha oshadi.</p>
-                </div>
+      {p.isMe && p.privacy && p.role === "student" && <ProfilePrivacyEditor initial={p.privacy} initialAbout={p.about} collapsible />}
+
+      {tiles.length > 0 && (
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {tiles.map((t) => (
+            <div
+              key={t.key}
+              className={cn("rounded-3xl border border-slate-200/80 bg-white p-4 dark:border-slate-800/80 dark:bg-surface", t.wide && "col-span-2 sm:col-span-3")}
+            >
+              <div className="flex items-center gap-2">
+                <span aria-hidden className="text-xl">{t.icon}</span>
+                <span className="font-black text-slate-900 dark:text-slate-100">{t.title}</span>
+                {lock(t.key)}
               </div>
-            )}
+              {t.body}
+            </div>
+          ))}
+        </section>
+      )}
+
+      {p.look && (
+        <section className="rounded-3xl border border-slate-200/80 bg-white p-5 dark:border-slate-800/80 dark:bg-surface sm:hidden">
+          <h2 className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">Personaj {lock("character")}</h2>
+          <div className="flex justify-center">
+            <CharacterSvg look={p.look} size={150} title={`${p.name} personaji`} />
           </div>
         </section>
       )}
 
-      <GiftShelf p={p} />
+      {p.gifts.total > 0 || p.viewerBalance !== null ? (
+        <div className="relative">
+          {hidden.has("gifts") && <span className="absolute right-4 top-4 z-10">{lock("gifts")}</span>}
+          <GiftShelf p={p} />
+        </div>
+      ) : null}
 
-      {p.role === "student" && (
+      {p.role === "student" && p.badges.length > 0 && (
         <section className="rounded-3xl border border-slate-200/80 bg-white p-5 dark:border-slate-800/80 dark:bg-surface">
-          <h2 className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Nishonlar ({p.badges.length})</h2>
-          {p.badges.length === 0 ? (
-            <p className="text-sm text-slate-500">Hali nishon olinmagan</p>
-          ) : (
-            <ul className="flex flex-wrap gap-2">
-              {p.badges.map((b) => (
-                <li key={b.id} className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset", TIER_CLS[b.tier])}>
-                  <span aria-hidden>{TIER_ICON[b.tier]}</span>
-                  {b.title}
-                </li>
-              ))}
-            </ul>
-          )}
-          {p.joinedAt && <p className="mt-4 text-xs text-slate-400">Platformada {formatDateUz(p.joinedAt)} dan</p>}
+          <h2 className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Nishonlar ({p.badges.length}) {lock("badges")}
+          </h2>
+          <ul className="flex flex-wrap gap-2">
+            {p.badges.map((b) => (
+              <li key={b.id} className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset", TIER_CLS[b.tier])}>
+                <span aria-hidden>{TIER_ICON[b.tier]}</span>
+                {b.title}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
+
+      {p.joinedAt && (
+        <p className="flex items-center justify-center gap-1.5 text-xs text-slate-400">
+          Platformada {formatDateUz(p.joinedAt)} dan {lock("joined")}
+        </p>
+      )}
     </div>
+  );
+}
+
+/** «Faqat siz» — boshqa o'quvchilarga ko'rinmaydigan bo'lim (ustozga: «yashirgan») */
+function PrivateTag({ mentor = false }: { mentor?: boolean }) {
+  return (
+    <span
+      title={mentor ? "O'quvchi buni boshqalardan yashirgan" : "Buni faqat siz va ustoz ko'radi"}
+      className="ml-1 inline-flex items-center gap-0.5 rounded-full bg-slate-200/80 px-1.5 py-0.5 align-middle text-[10px] font-bold normal-case tracking-normal text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+    >
+      <EyeOff className="h-3 w-3" /> {mentor ? "yashirgan" : "faqat siz"}
+    </span>
   );
 }
 

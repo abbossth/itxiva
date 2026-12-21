@@ -33,6 +33,10 @@ export interface IUserData {
   chatHideReads?: boolean;
   /** Premium: onlayn holati va «oxirgi marta faol» boshqa o'quvchilarga ko'rinmaydi (ustozga ko'rinadi) */
   chatHideOnline?: boolean;
+  /** Ommaviy profilda nima ko'rinadi (o'quvchi o'zi belgilaydi) — lib/profile-privacy.ts */
+  profilePrivacy?: Record<string, boolean> | null;
+  /** «O'zim haqimda» — ommaviy profilda */
+  about?: string;
   /** Premium: «yozmoqda…» boshqa o'quvchilarga ko'rinmaydi (ustozga ko'rinadi) */
   chatHideTyping?: boolean;
   /** Rasm, video va storislarini skrinshotdan himoyalash (boshqalarda: fokus yo'qolsa xiralashadi, saqlab bo'lmaydi) */
@@ -158,6 +162,8 @@ const UserSchema = new Schema<IUser>(
     chatBlocked: { type: [{ type: Schema.Types.ObjectId, ref: "User" }], default: [] },
     chatHideReads: { type: Boolean, default: false },
     chatHideOnline: { type: Boolean, default: false },
+    profilePrivacy: { type: Schema.Types.Mixed, default: null },
+    about: { type: String, default: "", maxlength: 200 },
     chatHideTyping: { type: Boolean, default: false },
     chatNoScreenshot: { type: Boolean, default: false },
     chatHideInstants: { type: Boolean, default: false },

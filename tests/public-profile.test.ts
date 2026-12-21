@@ -36,4 +36,50 @@ describe("ommaviy profil", () => {
     expect(asMentor.online).toBe(true);
     expect(await getPublicProfile("nope", { userId: String(vali._id), role: "student" })).toBeNull();
   });
+
+  it("o'quvchi tanlagani: boshqalarga yashirin bo'limlar yo'q; egasi va ustoz ko'radi (yashirilganlar ro'yxati bilan); seriya, o'rin, «O'zim haqimda»", async () => {
+    const g = await Group.create({ name: "XSH-25I0802", grade: 8 });
+    const ali = await User.create({
+      login: "ali2", fullName: "Ali", role: "student", passwordHash: "x", groupId: g._id, xp: 300, totalCoins: 300, about: "Python yaxshi ko'raman",
+      streak: { current: 4, best: 9, lastDayKey: new Date().toISOString().slice(0, 10) },
+      profilePrivacy: { group: false, rank: false, about: true, junk: true },
+    });
+    const vali = await User.create({ login: "vali2", fullName: "Vali", role: "student", passwordHash: "x", groupId: g._id, xp: 500, totalCoins: 500 });
+    const other = (await getPublicProfile(String(ali._id), { userId: String(vali._id), role: "student" }))!;
+    expect(other).toMatchObject({ group: null, grade: null, rank: null, about: "Python yaxshi ko'raman", privacy: null, hiddenFields: [] });
+
+    const me = (await getPublicProfile(String(ali._id), { userId: String(ali._id), role: "student" }))!;
+    expect(me.group).not.toBeNull();
+    expect(me.rank).toEqual({ place: 2, of: 2 });
+    expect(me.hiddenFields).toEqual(["group", "rank", "readiness"]);
+    expect(me.privacy).toMatchObject({ group: false, rank: false, readiness: false, photo: true });
+    expect(me.privacy).not.toHaveProperty("junk");
+
+    const mentor = (await getPublicProfile(String(ali._id), { userId: String(vali._id), role: "mentor" }))!;
+    expect(mentor.group).not.toBeNull();
+    expect(mentor.hiddenFields).toContain("group");
+  });
+
+  it("hammasi yashirilsa: sovg'alar, nishonlar, obunachilar, personaj, daraja ham yo'q", async () => {
+    const { PROFILE_FIELDS } = await import("@/lib/profile-privacy");
+    const ali = await User.create({
+      login: "ali3", fullName: "Ali", role: "student", passwordHash: "x", xp: 50, about: "salom",
+      profilePrivacy: Object.fromEntries(PROFILE_FIELDS.map((f) => [f.key, false])),
+    });
+    const vali = await User.create({ login: "vali3", fullName: "Vali", role: "student", passwordHash: "x" });
+    const p = (await getPublicProfile(String(ali._id), { userId: String(vali._id), role: "student" }))!;
+    expect(p).toMatchObject({ level: null, look: null, progress: null, streak: null, about: "", followers: -1, following: -1, badges: [], joinedAt: null, photoUrl: null });
+    expect(p.gifts.total).toBe(0);
+    expect(p.name).toBe("Ali");
+  });
+});
+
+describe("profil sozlamalari: tozalash", () => {
+  it("cleanAbout — boshqaruv belgilari, ortiqcha bo'shliq va uzunlik", async () => {
+    const { cleanAbout, ABOUT_MAX, cleanPrivacy } = await import("@/lib/profile-privacy");
+    expect(cleanAbout("  salom\u0007   dunyo\n\n\nyana  ")).toBe("salom dunyo\nyana");
+    expect(cleanAbout("a".repeat(500))).toHaveLength(ABOUT_MAX);
+    expect(cleanAbout(42)).toBe("");
+    expect(cleanPrivacy({ photo: "yes", group: false })).toMatchObject({ photo: true, group: false, readiness: false });
+  });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { isSystemId } from "@/lib/chat/system";
 import { REFRESH_EVENT } from "@/lib/refresh-event";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
@@ -281,6 +282,7 @@ export function RoomView({
   unreadAtOpen?: number;
 }) {
   const { toast } = useToast();
+  const router = useRouter();
   const [messages, setMessages] = useState<ChatMessageItem[] | null>(null);
   const [meta, setMeta] = useState<Pick<MsgRes, "canWrite" | "mutedUntil" | "kind" | "ownerId"> | null>(null);
   /** Chapdan o'ngga surish — suhbatlar ro'yxatiga qaytish (telefonda, «Orqaga» tugmasi ko'rinadigan holatda) */
@@ -1234,14 +1236,16 @@ export function RoomView({
             />
           </label>
         ) : (
-          <span className="relative shrink-0">
+          <PeerLink room={room} className="relative shrink-0 rounded-full">
             <RoomAvatar room={room} size="sm" />
             {room.kind === "dm" && presenceLine(room, presence, now)?.online && <OnlineDot size="sm" />}
-          </span>
+          </PeerLink>
         )}
         <div className="min-w-0 flex-1">
           <p className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-slate-800 dark:text-slate-100">
-            <RoomTitle room={room} className="min-w-0" />
+            <PeerLink room={room} className="min-w-0 hover:underline">
+              <RoomTitle room={room} className="min-w-0" />
+            </PeerLink>
             {room.kind === "dm" && room.peer?.role === "mentor" && !room.peer.system && <span className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Ustoz</span>}
           </p>
           {(() => {
@@ -1282,6 +1286,7 @@ export function RoomView({
           items={roomMenuItems(room, me, role, {
             people: () => setPeople(true),
             settings: () => setInfo(true),
+            profile: (id) => router.push(`/u/${id}`),
             clear: () => setRemoving("clear"),
             remove: () => setRemoving("remove"),
           })}
@@ -2970,5 +2975,16 @@ function AddMembers({ roomId, exclude, onDone }: { roomId: string; exclude: stri
         Qo&apos;shish ({picked.length})
       </Button>
     </div>
+  );
+}
+
+/** Shaxsiy suhbatda: suhbatdosh rasmi va ismi uning profiliga olib boradi («ITXiva» tizim suhbatida — oddiy matn) */
+function PeerLink({ room, className, children }: { room: ChatRoomItem; className?: string; children: React.ReactNode }) {
+  const peer = room.kind === "dm" && !room.watching ? room.peer : null;
+  if (!peer || peer.system) return <span className={className}>{children}</span>;
+  return (
+    <a href={`/u/${peer.id}`} title="Profilni ko'rish" className={cn(className, "cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-500")}>
+      {children}
+    </a>
   );
 }

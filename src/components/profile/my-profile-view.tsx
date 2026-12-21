@@ -6,6 +6,7 @@ import type { MyCharacter } from "@/actions/character.actions";
 import Link from "@/components/ui/link";
 import {
   Award,
+  Eye,
   CalendarClock,
   ClipboardCheck,
   Coins,
@@ -26,6 +27,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LessonTabPanel, LessonTabs, selectLessonTab, type LessonTabDef } from "@/components/lessons/lesson-tabs";
 import { CharacterSvg } from "@/components/character/character-svg";
+import { ProfilePrivacyEditor } from "@/components/profile/profile-privacy-editor";
+import type { ProfilePrivacy } from "@/lib/profile-privacy";
 import { PasswordForm } from "@/components/auth/password-form";
 import { TelegramSection } from "@/components/profile/telegram-section";
 import { CelebrationSetting } from "@/components/profile/celebration-setting";
@@ -74,8 +77,12 @@ export function MyProfileView({
   telegram,
   celebrationsEnabled,
   character,
+  privacy,
+  about,
 }: {
   character: MyCharacter | null;
+  privacy: ProfilePrivacy;
+  about: string;
   data: MyProfileData;
   userId: string;
   fullName: string;
@@ -181,6 +188,13 @@ export function MyProfileView({
                     </span>
                   </button>
                 )}
+                <a
+                  href={`/u/${userId}`}
+                  className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/70 px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-teal-500/50 hover:text-teal-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-200 dark:hover:text-teal-300"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  Boshqalar qanday ko&apos;radi
+                </a>
                 <button
                   type="button"
                   onClick={() => selectLessonTab("settings")}
@@ -391,6 +405,8 @@ export function MyProfileView({
               reward={data.profileReward}
             />
           </div>
+
+          <ProfilePrivacyEditor initial={privacy} initialAbout={about} profileHref={`/u/${userId}`} />
 
           <TelegramSection initial={telegram} role="student" />
 

@@ -7,6 +7,7 @@ import { MyProfileView } from "@/components/profile/my-profile-view";
 import { getMyProfile } from "@/actions/student-profile.actions";
 import { getTelegramStatus } from "@/actions/telegram.actions";
 import { getMyCharacter } from "@/actions/character.actions";
+import { cleanAbout, cleanPrivacy } from "@/lib/profile-privacy";
 
 export const metadata = {
   title: "Mening profilim — ITXiva",
@@ -17,7 +18,7 @@ export default async function ProfilePage() {
   await connectToDatabase();
 
   const [user, telegram] = await Promise.all([
-    User.findById(session.userId).select("fullName login celebrationsEnabled").lean(),
+    User.findById(session.userId).select("fullName login celebrationsEnabled profilePrivacy about").lean(),
     getTelegramStatus(),
   ]);
   const fullName = user?.fullName || session.fullName;
@@ -36,6 +37,8 @@ export default async function ProfilePage() {
         telegram={telegram}
         celebrationsEnabled={celebrationsEnabled}
         character={character}
+        privacy={cleanPrivacy(user?.profilePrivacy)}
+        about={cleanAbout(user?.about)}
       />
     );
   }

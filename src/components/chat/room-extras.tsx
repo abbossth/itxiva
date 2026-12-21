@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Eraser, Forward, LogOut, MoreVertical, Search, Settings, Trash2, Users } from "lucide-react";
+import { Check, Eraser, Forward, LogOut, MoreVertical, Search, Settings, Trash2, UserRound, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -169,7 +169,7 @@ export function roomMenuItems(
   room: ChatRoomItem,
   me: string,
   role: "mentor" | "student",
-  open: { people: () => void; settings: () => void; clear: () => void; remove: () => void }
+  open: { people: () => void; settings: () => void; clear: () => void; remove: () => void; profile?: (id: string) => void }
 ): MenuItem[] {
   if (room.watching) {
     // Kuzatuv (mentor a'zo emas): faqat ko'rish — a'zolar va sozlamalar (o'chirish yo'q, guruhni mentor sozlamalardan o'chiradi)
@@ -179,6 +179,12 @@ export function roomMenuItems(
     return watch;
   }
   const items: MenuItem[] = [];
+  // Shaxsiy suhbat: suhbatdoshning profili («ITXiva» tizim suhbatida — yo'q)
+  if (room.kind === "dm" && room.peer && !room.peer.system && open.profile) {
+    const id = room.peer.id;
+    const go = open.profile;
+    items.push({ id: "profile", label: "Profilni ko'rish", icon: <UserRound />, onClick: () => go(id) });
+  }
   if (room.kind !== "dm") items.push({ id: "people", label: room.kind === "general" ? "Kim onlayn" : "A'zolar va onlayn", icon: <Users />, onClick: open.people });
   if (room.kind === "custom" || room.kind === "dm") items.push({ id: "settings", label: room.kind === "dm" ? "Suhbat haqida" : "Guruh sozlamalari", icon: <Settings />, onClick: open.settings });
   items.push({ id: "clear", label: "Tarixni tozalash (o'zimdan)", icon: <Eraser />, onClick: open.clear });

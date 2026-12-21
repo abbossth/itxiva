@@ -29,6 +29,49 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-profile-privacy-2026-12-21",
+    date: "2026-12-21",
+    audience: "student",
+    badge: "Profil",
+    title: "Yangi profil — nimani ko'rsatishni o'zingiz tanlaysiz",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🪪",
+        title: "Profilingiz chiroyliroq va boyroq",
+        text: "Profilingizda endi daraja va keyingi darajagacha qolgan XP, kirish seriyasi 🔥, guruhdagi o'rningiz 🏆, personajingiz, nishon va sovg'alaringiz ko'rinadi. «O'zim haqimda» deb o'zingiz haqingizda qisqa yozishingiz mumkin.",
+      },
+      {
+        art: "emoji",
+        emoji: "👁️",
+        title: "Nimani ko'rsatish — o'zingiz hal qilasiz",
+        text: "Profilingizni ochsangiz, «Profilim ko'rinishi» bo'limi chiqadi. U yerda rasm, guruh, daraja, personaj, seriya, o'rin, testlarga tayyorlik, nishon, sovg'a va obunachilarni boshqalardan yashirishingiz mumkin. Shu bo'lim «Mening profilim → Sozlamalar»da ham bor. «Boshqalar qanday ko'radi» tugmasi profilingizni boshqa o'quvchi ko'zi bilan ochib beradi.",
+      },
+      {
+        art: "emoji",
+        emoji: "💬",
+        title: "Chatdan profilga",
+        text: "Shaxsiy chatda suhbatdoshingizning rasmi yoki ismini bossangiz, uning profili ochiladi. Menyuda ham «Profilni ko'rish» bandi bor.",
+      },
+    ],
+    cta: { label: "Profilimni sozlash", href: "/profile?tab=settings" },
+  },
+  {
+    id: "mentor-profile-privacy-2026-12-21",
+    date: "2026-12-21",
+    audience: "mentor",
+    badge: "Profil",
+    title: "O'quvchi profili: yangi ma'lumotlar va maxfiylik sozlamalari",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🪪",
+        title: "Profil va tanlov",
+        text: "O'quvchining ochiq profilida endi XP progressi, kirish seriyasi, guruhdagi o'rni, «O'zim haqimda» matni va (o'zi ruxsat bersa) testlarga tayyorligi bor. O'quvchi nimani boshqa o'quvchilarga ko'rsatishni o'zi belgilaydi. Siz hammasini ko'rasiz, profil tepasida esa u nimalarni yashirgani yoziladi. Shaxsiy chatda suhbatdosh rasmi yoki ismi bosilsa, uning profili ochiladi.",
+      },
+    ],
+  },
+  {
     id: "mentor-exam-quiet-practice-2026-12-21",
     date: "2026-12-21",
     audience: "mentor",

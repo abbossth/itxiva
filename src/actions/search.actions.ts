@@ -14,6 +14,7 @@ import { getAppSettings } from "@/lib/settings";
 import { loadStudentScope, questOpen, questVisibleTo } from "@/lib/gamification/quests";
 import { groupShortName } from "@/lib/group-name";
 import type { SearchItem } from "@/lib/search";
+import { cleanPrivacy } from "@/lib/profile-privacy";
 
 const MATERIAL_WORDS: Record<string, string> = { youtube: "video youtube", file: "fayl", link: "havola sayt" };
 
@@ -98,7 +99,7 @@ async function studentIndex(userId: string, gamificationOn: boolean): Promise<Se
     gamificationOn ? Quest.find({ status: "published", isActive: true }).select("title description audience status isActive startsAt endsAt").lean() : [],
     Product.find({ isActive: true }).select("title description category price").lean(),
     // Sinfdoshlar va boshqa o'quvchilar — faqat ism va guruh (login va boshqa ma'lumot yo'q), ommaviy profilga
-    User.find({ role: "student", groupId: { $ne: null }, _id: { $ne: new mongoose.Types.ObjectId(userId) } }).select("fullName groupId").sort({ fullName: 1 }).limit(2000).lean(),
+    User.find({ role: "student", groupId: { $ne: null }, _id: { $ne: new mongoose.Types.ObjectId(userId) } }).select("fullName groupId profilePrivacy").sort({ fullName: 1 }).limit(2000).lean(),
     Group.find({ isActive: true }).select("name shortName grade").lean(),
   ]);
   const quizzes = await Quiz.find({ lessonId: { $in: lessons.map((l) => l._id) }, isPublished: true }).select("lessonId").lean();
@@ -136,7 +137,12 @@ async function studentIndex(userId: string, gamificationOn: boolean): Promise<Se
         id: `student:${String(s._id)}`,
         kind: "student",
         title: s.fullName,
-        subtitle: `${groupName.get(String(s.groupId))} guruhi${String(s.groupId) === mine ? " · sinfdosh" : ""}`,
+        // Guruhini profilda yashirgan o'quvchi — qidiruvda ham guruhsiz (sinfdoshlarga «sinfdosh» qoladi)
+        subtitle: cleanPrivacy(s.profilePrivacy).group
+          ? `${groupName.get(String(s.groupId))} guruhi${String(s.groupId) === mine ? " · sinfdosh" : ""}`
+          : String(s.groupId) === mine
+            ? "Sinfdosh"
+            : "O'quvchi",
         href: `/u/${String(s._id)}`,
         keywords: "oquvchi profil sinfdosh",
       })),

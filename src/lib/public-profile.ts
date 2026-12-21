@@ -18,6 +18,12 @@ import { Gift, GiftStock } from "@/lib/db/models/gift.model";
 import { GIFTS, giftOf } from "@/lib/gifts";
 import { Follow } from "@/lib/db/models/follow.model";
 import { Story } from "@/lib/db/models/story.model";
+import { levelProgress } from "@/lib/gamification/levels";
+import { effectiveStreak } from "@/lib/gamification/streak";
+import { dayKey } from "@/lib/gamification/periods";
+import { cleanAbout, cleanPrivacy, type ProfileField, type ProfilePrivacy } from "@/lib/profile-privacy";
+import { courseForGrade } from "@/lib/practice/courses";
+import { getPracticeSettings } from "@/lib/practice/settings";
 
 // Ommaviy profil: o'quvchilar bir-birining profilini ko'radi — faqat kerakli ma'lumotlar (login, coin, baholar,
 // davomat va shaxsiy ma'lumotlar ko'rinmaydi). Onlaynlikni yashirgan Premium egasi — faqat ustozga ko'rinadi.
@@ -57,6 +63,21 @@ export interface PublicProfile {
   hasStory: boolean;
   /** Ko'ruvchi o'quvchi bo'lsa — uning coin balansi (sovg'a yuborish uchun) */
   viewerBalance: number | null;
+  /** «O'zim haqimda» */
+  about: string;
+  /** Keyingi darajagacha: foiz va qolgan XP */
+  progress: { percent: number; toNext: number; nextName: string | null; xp: number } | null;
+  /** Kirish seriyasi (kun) */
+  streak: { current: number; best: number } | null;
+  /** Guruh reytingidagi o'rni (XP yoki coin bo'yicha) */
+  rank: { place: number; of: number } | null;
+  /** «Testlar» bo'limidagi tayyorlik (%) */
+  readiness: number | null;
+  /** Egasiga: sozlamalar; egasi va ustozga: boshqalardan yashirilgan bo'limlar */
+  privacy: ProfilePrivacy | null;
+  hiddenFields: ProfileField[];
+  /** Ko'ruvchi ustozmi (yashirilganlarni ham ko'radi) */
+  viewerIsMentor: boolean;
 }
 
 const TIER_RANK: Record<BadgeTier, number> = { bronze: 1, silver: 2, gold: 3 };
@@ -64,7 +85,7 @@ const TIER_RANK: Record<BadgeTier, number> = { bronze: 1, silver: 2, gold: 3 };
 export async function getPublicProfile(id: string, viewer: { userId: string; role: string }): Promise<PublicProfile | null> {
   if (!mongoose.isValidObjectId(id)) return null;
   await connectToDatabase();
-  const u = await User.findById(id).select("fullName role groupId xp level premiumUntil premiumStyle character createdAt lastActiveAt chatHideOnline").lean();
+  const u = await User.findById(id).select("fullName role groupId xp level premiumUntil premiumStyle character createdAt lastActiveAt chatHideOnline profilePrivacy about streak streakShields isHiddenFromLeaderboard totalCoins").lean();
   if (!u) return null;
   const student = u.role === "student";
   const [group, profile, badgeRows, settings, title] = await Promise.all([
@@ -127,6 +148,33 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
     ];
   });
 
+  const owner2 = viewer.userId === String(u._id);
+  const privacy = cleanPrivacy(u.profilePrivacy);
+  // Egasi va ustoz hammasini ko'radi; boshqalar — o'quvchi ruxsat berganini
+  const seesAll = owner2 || viewer.role === "mentor" || !student;
+  const show = (k: ProfileField) => seesAll || privacy[k];
+  const hiddenFields = student && (owner2 || viewer.role === "mentor") ? (Object.keys(privacy) as ProfileField[]).filter((k) => !privacy[k]) : [];
+  const xpOn2 = settings.gamification.enabled;
+  const levels = buildLevels(settings.gamification.levelThresholds);
+  const prog = student && xpOn2 && show("level") ? levelProgress(u.xp ?? 0, levels) : null;
+  const streak = student && xpOn2 && show("streak") ? { current: effectiveStreak(u.streak, dayKey(), u.streakShields ?? 0), best: u.streak?.best ?? 0 } : null;
+  let rank: PublicProfile["rank"] = null;
+  if (student && group && show("rank") && !u.isHiddenFromLeaderboard) {
+    const field = xpOn2 ? "xp" : "totalCoins";
+    const mine = Math.round((xpOn2 ? u.xp : u.totalCoins) ?? 0);
+    const base = { groupId: u.groupId, role: "student" as const, isHiddenFromLeaderboard: { $ne: true } };
+    const [above, of] = await Promise.all([User.countDocuments({ ...base, [field]: { $gt: mine } }), User.countDocuments(base)]);
+    rank = { place: above + 1, of };
+  }
+  let readiness: number | null = null;
+  if (student && group && show("readiness")) {
+    const course = courseForGrade(group.grade);
+    if (course && (await getPracticeSettings().catch(() => null))?.enabled) {
+      const { readinessOf } = await import("@/lib/practice/ready-bonus");
+      readiness = (await readinessOf([u._id], course.id).catch(() => new Map<string, number>())).get(String(u._id)) ?? null;
+    }
+  }
+
   const now = Date.now();
   const showOnline = viewer.role === "mentor" || viewer.userId === String(u._id) || !hidesOnline(u, now);
   const lvl = Math.max(1, u.level ?? 1);
@@ -136,24 +184,32 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
     id: String(u._id),
     name: u.fullName,
     role: student ? "student" : "mentor",
-    photoUrl,
-    group: group ? groupShortName(group) : null,
-    grade: group?.grade ?? null,
-    level: student && xpOn ? (({ level, name }) => ({ level, name }))(levelForXp(u.xp ?? 0, buildLevels(settings.gamification.levelThresholds))) : null,
+    photoUrl: show("photo") ? photoUrl : null,
+    group: group && show("group") ? groupShortName(group) : null,
+    grade: show("group") ? group?.grade ?? null : null,
+    level: student && xpOn && show("level") ? (({ level, name }) => ({ level, name }))(levelForXp(u.xp ?? 0, buildLevels(settings.gamification.levelThresholds))) : null,
     style: isPremium(u.premiumUntil, now) ? nameStyleOf(cleanStyle(u.premiumStyle)) : null,
     title,
-    look: student ? gameLook(cleanLook(raw, u.character?.owned ?? [], lvl, u.character?.power ?? 0, raw?.color), lvl) : null,
-    badges: BADGES.filter((b) => best.has(b.id)).map((b) => ({ id: b.id, title: b.title, tier: best.get(b.id)! })),
-    joinedAt: student && u.createdAt ? new Date(u.createdAt).toISOString() : null,
+    look: student && show("character") ? gameLook(cleanLook(raw, u.character?.owned ?? [], lvl, u.character?.power ?? 0, raw?.color), lvl) : null,
+    badges: !show("badges") ? [] : BADGES.filter((b) => best.has(b.id)).map((b) => ({ id: b.id, title: b.title, tier: best.get(b.id)! })),
+    joinedAt: student && show("joined") && u.createdAt ? new Date(u.createdAt).toISOString() : null,
     online: showOnline && isOnline(u.lastActiveAt, now),
     lastActiveAt: showOnline && u.lastActiveAt ? new Date(u.lastActiveAt).toISOString() : null,
     isMe: viewer.userId === String(u._id),
-    gifts: { total: counts.reduce((n, c) => n + c.n, 0), counts, recent },
-    honors: honorsOf(counts.map((c) => c.id), owner ? await visibleGiftIds(String(u._id)) : null),
+    gifts: show("gifts") ? { total: counts.reduce((n, c) => n + c.n, 0), counts, recent } : { total: 0, counts: [], recent: [] },
+    honors: show("gifts") ? honorsOf(counts.map((c) => c.id), owner ? await visibleGiftIds(String(u._id)) : null) : [],
     viewerBalance: viewerUser ? viewerUser.spendableBalance ?? 0 : null,
-    followers,
-    following,
+    followers: show("follows") ? followers : -1,
+    following: show("follows") ? following : -1,
     viewerFollows: Boolean(viewerFollows),
+    about: show("about") ? cleanAbout(u.about) : "",
+    progress: prog ? { percent: prog.percent, toNext: prog.toNext, nextName: prog.next?.name ?? null, xp: prog.xp } : null,
+    streak,
+    rank,
+    readiness,
+    privacy: owner2 ? privacy : null,
+    hiddenFields,
+    viewerIsMentor: viewer.role === "mentor",
     hasStory: Boolean(hasStory),
     giftStock,
   };
