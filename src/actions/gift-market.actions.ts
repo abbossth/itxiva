@@ -69,6 +69,8 @@ export async function getGiftMarketAction(): Promise<Result<MarketData>> {
   await connectToDatabase();
   const student = s.role === "student";
   const since = new Date(Date.now() - 86_400_000);
+  // Qoida torayganda sotuvda qolib ketgan (endi sotilmaydigan) sovg'alar sotuvdan olinadi
+  await Gift.updateMany({ listedAt: { $ne: null }, lockBuyer: null, gift: { $nin: SELLABLE_IDS } }, { $set: { listedAt: null } });
   const [rows, mineRows, listedToday, me, stockRows] = await Promise.all([
     Gift.find({ listedAt: { $ne: null } }).sort({ listedAt: -1 }).limit(200).lean(),
     student ? Gift.find({ toId: s.userId, gift: { $in: SELLABLE_IDS } }).sort({ createdAt: -1 }).lean() : [],
@@ -153,7 +155,7 @@ export async function listGiftAction(giftDocId: string): Promise<Result<{ listed
   const doc = await Gift.findOne({ _id: giftDocId, toId: s.userId }).lean();
   if (!doc) return fail("Sovg'a topilmadi");
   const def = giftOf(doc.gift);
-  if (!def || !isSellable(def)) return fail("Faqat sanoqli sovg'alarni sotish mumkin");
+  if (!def || !isSellable(def)) return fail("Bozorda faqat unikal va noyob sovg'alar (1–10 nusxali) sotiladi");
   if (doc.listedAt) return fail("Bu sovg'a allaqachon sotuvda");
   const free = heldSince(doc).getTime() + MARKET_HOLD_MS;
   if (free > Date.now()) return fail(`Sovg'ani olgandan keyin 3 kun o'tishi kerak — ${formatDateUz(new Date(free).toISOString())} dan sotish mumkin`);

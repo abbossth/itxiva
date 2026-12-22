@@ -29,6 +29,37 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-gifts-luxury-2026-12-22",
+    date: "2026-12-22",
+    audience: "student",
+    badge: "Sovg'alar",
+    title: "💎 Hashamat to'plami: superkarlar, yaxta va samolyot",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🏎️",
+        title: "Juda cheklangan hashamat sovg'alari",
+        text: "Yangi 💎 Hashamat to'plamida: Giperkar, Shaxsiy samolyot, Shaxsiy yaxta — har biri dunyoda yagona. Qizil va Sariq superkar — atigi 2 tadan. Oltin xronograf va Flagman smartfon Pro Max — atigi 3 tadan. Har biri raqamlanadi va unvon beradi. Qayerdan olinadi: «Sovg'a bozori» yoki sovg'a yuborish oynasi.",
+      },
+    ],
+    cta: { label: "Bozorni ochish", href: "/market" },
+  },
+  {
+    id: "mentor-gifts-luxury-2026-12-22",
+    date: "2026-12-22",
+    audience: "mentor",
+    badge: "Sovg'alar",
+    title: "💎 Hashamat to'plami qo'shildi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🏎️",
+        title: "1–3 nusxali qimmat sovg'alar",
+        text: "Giperkar (8000), Shaxsiy samolyot (7500) va Shaxsiy yaxta (7000) — 1 nusxadan. Qizil va Sariq superkar (5500) — 2 tadan. Oltin xronograf (3800) va Flagman smartfon (3000) — 3 tadan. Hammasi noyob: bozorda qayta sotiladi, har sotuvdan 20% komissiya olinadi. Savdo belgilari ishlatilmagan, nomlari umumiy.",
+      },
+    ],
+  },
+  {
     id: "student-gift-market-2026-12-22",
     date: "2026-12-22",
     audience: "student",
@@ -51,7 +82,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "🏪",
         title: "Sovg'a bozori",
-        text: "Sanoqli sovg'ani boshqa o'quvchiga sotishingiz mumkin. Xaridor to'liq narxni to'laydi, sizga 80% tushadi, 20% — tizim komissiyasi. Sovg'ani olgandan keyin 3 kun kutiladi, kuniga ko'pi bilan 3 ta sotuvga qo'yiladi. Oddiy sovg'alar sotilmaydi.",
+        text: "Unikal va noyob sovg'alarni (1–10 nusxali: 💠 Unikal, 🏺 Antikvar, 💎 Hashamat) boshqa o'quvchiga sotishingiz mumkin. Xaridor to'liq narxni to'laydi, sizga 80% tushadi, 20% — tizim komissiyasi. Sovg'ani olgandan keyin 3 kun kutiladi, kuniga ko'pi bilan 3 ta sotuvga qo'yiladi. Boshqa sovg'alar sotilmaydi.",
       },
     ],
     cta: { label: "Bozorni ochish", href: "/market" },
@@ -67,7 +98,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "🏪",
         title: "Bozor va statistika",
-        text: "O'quvchilar sanoqli sovg'alarni bir-biriga katalog narxida sotadi: sotuvchiga 80%, 20% komissiya tizimda qoladi (hech kimga o'tmaydi). Cheklovlar: faqat sanoqli sovg'alar, olgandan keyin 3 kun, kuniga 3 ta. «Do'kon → Sovg'a bozori» sahifasida sotuvlar soni, aylanma, komissiya va oxirgi sotuvlar ko'rinadi. Sotuvdan tushgan coin reytingga va «ishlab topilgan»larga qo'shilmaydi. Yangi to'plamlar ham qo'shildi: 💠 Unikal (7–10 nusxa) va 🏺 Antikvar (1–2 nusxa).",
+        text: "O'quvchilar unikal va noyob sovg'alarni (1–10 nusxali) bir-biriga katalog narxida sotadi: sotuvchiga 80%, 20% komissiya tizimda qoladi (hech kimga o'tmaydi). Cheklovlar: faqat unikal/noyob sovg'alar, olgandan keyin 3 kun, kuniga 3 ta. «Do'kon → Sovg'a bozori» sahifasida sotuvlar soni, aylanma, komissiya va oxirgi sotuvlar ko'rinadi. Sotuvdan tushgan coin reytingga va «ishlab topilgan»larga qo'shilmaydi. Yangi to'plamlar ham qo'shildi: 💠 Unikal (7–10 nusxa) va 🏺 Antikvar (1–2 nusxa).",
       },
     ],
     cta: { label: "Bozorni ochish", href: "/market" },

@@ -419,7 +419,7 @@ function GiftShelf({ p, onOpen }: { p: PublicProfile; onOpen: (g: ProfileGift) =
       <Modal isOpen={open} onClose={() => !busy && setOpen(false)} title={self ? "Sovg'a sotib olish" : `${first}ga sovg'a`} maxWidth="lg">
         <div className="space-y-4">
           <p className="text-xs text-slate-500">
-            Balansingiz: <b className="tabular-nums text-slate-800 dark:text-slate-100">{balance ?? 0}</b> coin. Oddiy sovg&apos;ani qaytarib bo&apos;lmaydi. Sanoqli sovg&apos;ani esa keyin «Sovg&apos;a bozori»da sotish mumkin (sizga 80%).
+            Balansingiz: <b className="tabular-nums text-slate-800 dark:text-slate-100">{balance ?? 0}</b> coin. Oddiy sovg&apos;ani qaytarib bo&apos;lmaydi. Unikal va noyob sovg&apos;ani (1–10 nusxa) esa keyin «Sovg&apos;a bozori»da sotish mumkin (sizga 80%).
           </p>
           <div role="tablist" aria-label="To'plamlar" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
             {GIFT_COLLECTIONS.map((c) => (

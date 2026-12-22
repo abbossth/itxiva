@@ -1,13 +1,13 @@
 // Sovg'alar katalogi (brauzerda ham ishlatiladi), Telegramdagidek: coin evaziga sovg'a sotib olinadi va boshqaga
 // (yoki o'ziga) beriladi. Oddiy sovg'a — coin emas: oluvchiga coin o'tmaydi va qaytarib bo'lmaydi.
-// Sanoqli sovg'ani esa «Sovg'a bozori»da boshqa o'quvchiga sotish mumkin (sotuvchiga 80%, 20% — tizim komissiyasi).
+// Unikal va noyob sovg'ani (1–10 nusxa) esa «Sovg'a bozori»da boshqa o'quvchiga sotish mumkin (sotuvchiga 80%, 20% — komissiya).
 // Sanoqli (limited) sovg'alar cheklangan sonda chiqariladi va har biri raqamlanadi (#12 / 300).
 // Qimmat sovg'alar — maxsus chizilgan rasm (art) va nodirlik (rarity) bilan: porlaydi va yaltiraydi.
 // Unvonli (honor) sovg'a profilda ism ostida yaltiroq unvon bo'lib ko'rinadi (profilda yashirilmagan bo'lsa).
 
 /** mythic — «Noyob»: 1–2 nusxali antikvar sovg'alar */
 export type GiftRarity = "common" | "rare" | "epic" | "legendary" | "mythic";
-export type GiftCollection = "classic" | "newyear" | "birthday" | "chess" | "unique" | "antique";
+export type GiftCollection = "classic" | "newyear" | "birthday" | "chess" | "unique" | "antique" | "luxury";
 export type GiftArt =
   | "chess-crown"
   | "chess-knight"
@@ -26,7 +26,14 @@ export type GiftArt =
   | "jewel-egg"
   | "minaret"
   | "pocket-watch"
-  | "golden-jug";
+  | "golden-jug"
+  | "lux-watch"
+  | "hypercar"
+  | "supercar-red"
+  | "supercar-yellow"
+  | "flagship-phone"
+  | "private-jet"
+  | "yacht";
 
 export interface GiftDef {
   id: string;
@@ -88,10 +95,20 @@ export const GIFTS: GiftDef[] = [
   { id: "a-minaret", emoji: "🕌", title: "Xiva minorasi", price: 4200, limit: 2, rarity: "mythic", collection: "antique", art: "minaret", honor: "🕌 Xiva merosi", note: "Atigi 2 ta · unvon" },
   { id: "a-jewel-egg", emoji: "🥚", title: "Zargar tuxumi", price: 5000, limit: 1, rarity: "mythic", collection: "antique", art: "jewel-egg", honor: "💎 Zargar xazinasi", note: "Yagona · unvon" },
   { id: "a-astrolabe", emoji: "✴️", title: "Xorazmiy usturlobi", price: 6000, limit: 1, rarity: "mythic", collection: "antique", art: "astrolabe", honor: "✦ Xorazmiy vorisi", note: "Yagona · unvon" },
+
+  // 💎 Hashamat — juda cheklangan (1–3 nusxa)
+  { id: "x-phone", emoji: "📱", title: "Flagman smartfon Pro Max", price: 3000, limit: 3, rarity: "legendary", collection: "luxury", art: "flagship-phone", note: "Atigi 3 ta" },
+  { id: "x-watch", emoji: "⌚", title: "Oltin xronograf", price: 3800, limit: 3, rarity: "legendary", collection: "luxury", art: "lux-watch", honor: "⌚ Hashamat soati", note: "Atigi 3 ta · unvon" },
+  { id: "x-supercar-yellow", emoji: "🏎️", title: "Sariq superkar", price: 5500, limit: 2, rarity: "mythic", collection: "luxury", art: "supercar-yellow", honor: "🏎️ Superkar egasi", note: "Atigi 2 ta · unvon" },
+  { id: "x-supercar-red", emoji: "🏎️", title: "Qizil superkar", price: 5500, limit: 2, rarity: "mythic", collection: "luxury", art: "supercar-red", honor: "🏁 Poyga qiroli", note: "Atigi 2 ta · unvon" },
+  { id: "x-yacht", emoji: "🛥️", title: "Shaxsiy yaxta", price: 7000, limit: 1, rarity: "mythic", collection: "luxury", art: "yacht", honor: "🛥️ Dengiz sultoni", note: "Yagona · unvon" },
+  { id: "x-jet", emoji: "✈️", title: "Shaxsiy samolyot", price: 7500, limit: 1, rarity: "mythic", collection: "luxury", art: "private-jet", honor: "✈️ Osmon egasi", note: "Yagona · unvon" },
+  { id: "x-hypercar", emoji: "🚘", title: "Giperkar", price: 8000, limit: 1, rarity: "mythic", collection: "luxury", art: "hypercar", honor: "👑 Giperkar egasi", note: "Yagona · eng qimmati" },
 ];
 
 export const GIFT_COLLECTIONS: { id: GiftCollection | "all"; label: string }[] = [
   { id: "all", label: "Hammasi" },
+  { id: "luxury", label: "💎 Hashamat" },
   { id: "antique", label: "🏺 Antikvar" },
   { id: "unique", label: "💠 Unikal" },
   { id: "newyear", label: "🎄 Yangi yil" },
@@ -115,8 +132,9 @@ export const isTreasure = (g: GiftDef): boolean => Boolean(g.limit) && (g.rarity
 export const TREASURE_IDS: readonly string[] = GIFTS.filter(isTreasure).map((g) => g.id);
 
 // ── Sovg'a bozori ──
-/** Faqat sanoqli sovg'a sotiladi */
-export const isSellable = (g: GiftDef): boolean => Boolean(g.limit);
+/** Bozorda faqat unikal va noyob sovg'alar sotiladi: 1–10 nusxali, afsonaviy yoki noyob */
+export const MARKET_MAX_COPIES = 10;
+export const isSellable = (g: GiftDef): boolean => Boolean(g.limit) && g.limit! <= MARKET_MAX_COPIES && (g.rarity === "legendary" || g.rarity === "mythic");
 /** Tizim komissiyasi: 20% (xaridor to'liq narxni to'laydi, sotuvchiga 80%) */
 export const MARKET_FEE = 0.2;
 export const sellerShare = (price: number): number => Math.floor(price * (1 - MARKET_FEE));

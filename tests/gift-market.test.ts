@@ -32,7 +32,12 @@ describe("Sovg'a bozori", () => {
     const rose = await own(a._id, "rose", OLD, 0);
     actAs(sessionFor(a));
     expect(await market.listGiftAction(String(fresh._id))).toMatchObject({ success: false, error: expect.stringContaining("3 kun") });
-    expect(await market.listGiftAction(String(rose._id))).toMatchObject({ success: false, error: expect.stringContaining("sanoqli") });
+    expect(await market.listGiftAction(String(rose._id))).toMatchObject({ success: false, error: expect.stringContaining("noyob") });
+    // Ko'p nusxali sanoqli sovg'a (archa — 300 ta, Shaxmat toji — 50 ta) ham sotilmaydi
+    for (const id of ["xmas-tree", "chess-crown", "unicorn"]) {
+      const d = await own(a._id, id, OLD, 5);
+      expect(await market.listGiftAction(String(d._id))).toMatchObject({ success: false });
+    }
     const docs = await Promise.all([1, 2, 3, 4].map((n) => own(a._id, "u-phoenix", OLD, n)));
     for (const d of docs.slice(0, 3)) expect(await market.listGiftAction(String(d._id))).toMatchObject({ success: true });
     expect(await market.listGiftAction(String(docs[3]._id))).toMatchObject({ success: false, error: expect.stringContaining("3 ta") });
@@ -112,5 +117,19 @@ describe("Sovg'a bozori", () => {
     actAs(sessionFor(m));
     const rm = await market.getGiftMarketAction();
     expect(rm.success && rm.data.stats).toMatchObject({ sales: 0, fees: 0 });
+  });
+
+  it("qoida: faqat 1–10 nusxali afsonaviy/noyob; eski sotuvdagi oddiy sanoqli sovg'a bozordan olinadi", async () => {
+    const { isSellable, GIFTS } = await import("@/lib/gifts");
+    const sellable = GIFTS.filter(isSellable).map((g) => g.id);
+    expect(sellable).toEqual(expect.arrayContaining(["u-dragon", "a-astrolabe", "x-hypercar", "x-phone"]));
+    expect(sellable).not.toEqual(expect.arrayContaining(["xmas-tree"]));
+    expect(sellable).not.toContain("chess-crown");
+    const a = await mk("eski");
+    const tree = await Gift.create({ fromId: a._id, toId: a._id, gift: "xmas-tree", coins: 120, no: 9, listedAt: new Date() });
+    actAs(sessionFor(a));
+    const r = await market.getGiftMarketAction();
+    expect(r.success && r.data.listings).toHaveLength(0);
+    expect((await Gift.findById(tree._id).lean())?.listedAt).toBeNull();
   });
 });

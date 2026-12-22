@@ -51,7 +51,7 @@ export function GiftMarketView({ data }: { data: MarketData }) {
           )}
         </div>
         <ul className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
-          {["Sotuvchiga 80% · tizimga 20% komissiya", "Faqat sanoqli sovg'alar sotiladi", "Olgandan keyin 3 kun kutiladi", `Kuniga ${MARKET_LISTINGS_PER_DAY} ta sotuvga qo'yish`].map((t) => (
+          {["Sotuvchiga 80% · tizimga 20% komissiya", "Faqat unikal va noyob sovg'alar (1–10 nusxa)", "Olgandan keyin 3 kun kutiladi", `Kuniga ${MARKET_LISTINGS_PER_DAY} ta sotuvga qo'yish`].map((t) => (
             <li key={t} className="rounded-full bg-white/70 px-3 py-1 text-slate-700 dark:bg-slate-900/60 dark:text-slate-200">
               {t}
             </li>
@@ -142,13 +142,13 @@ export function GiftMarketView({ data }: { data: MarketData }) {
       {data.isStudent && (
         <section className="rounded-3xl border border-slate-200/80 bg-white p-5 dark:border-slate-800/80 dark:bg-surface">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-black text-slate-900 dark:text-white">🎒 Mening sanoqli sovg&apos;alarim</h2>
+            <h2 className="text-lg font-black text-slate-900 dark:text-white">🎒 Sotsa bo&apos;ladigan sovg&apos;alarim</h2>
             <span className="text-xs text-slate-500">
               Bugun sotuvga qo&apos;yildi: {data.listedToday}/{MARKET_LISTINGS_PER_DAY}
             </span>
           </div>
           {data.mine.length === 0 ? (
-            <p className="text-sm text-slate-500">Sizda hali sanoqli sovg&apos;a yo&apos;q. Quyidagi noyob sovg&apos;alardan oling yoki bozordan sotib oling.</p>
+            <p className="text-sm text-slate-500">Sizda hali unikal yoki noyob sovg&apos;a yo&apos;q. Quyidagi noyob sovg&apos;alardan oling yoki bozordan sotib oling.</p>
           ) : (
             <ul className="grid gap-2 sm:grid-cols-2">
               {data.mine.map((m) => {

@@ -36,4 +36,5 @@ export const COLLECTION_LABEL: Record<string, string> = {
   chess: "♛ Shaxmat",
   unique: "💠 Unikal",
   antique: "🏺 Antikvar",
+  luxury: "💎 Hashamat",
 };

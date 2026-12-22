@@ -51,6 +51,27 @@ function Sparkles() {
   );
 }
 
+/** Mashinalar uchun ko'rgazma: orqa yorug'lik va oltin hoshiyali aylanma taglik */
+function Showroom({ id }: { id: string }) {
+  return (
+    <>
+      <defs>
+        <radialGradient id={`${id}-l`} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#fef3c7" stopOpacity="0.55" />
+          <stop offset="1" stopColor="#fef3c7" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={`${id}-p`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#475569" />
+          <stop offset="1" stopColor="#0f172a" />
+        </linearGradient>
+      </defs>
+      <circle cx="50" cy="48" r="40" fill={`url(#${id}-l)`} />
+      <ellipse cx="50" cy="80" rx="47" ry="10" fill={`url(#${id}-p)`} stroke="#fbbf24" strokeWidth="1.4" />
+      <ellipse cx="50" cy="78" rx="38" ry="5" fill="#020617" opacity="0.55" />
+    </>
+  );
+}
+
 /** Oltin gradiyent va yaltirash chizig'i uchun umumiy defs */
 function Gold({ id, from = "#fef3c7", mid = "#fbbf24", to = "#b45309" }: { id: string; from?: string; mid?: string; to?: string }) {
   return (
@@ -678,6 +699,250 @@ function Art({ art, still }: { art: GiftArt; still: boolean }) {
           ))}
           <path d="M42 40 q8 -6 16 0 q-8 6 -16 0 Z" fill="none" stroke="#92400e" strokeWidth="1" />
           <rect x="33" y="80" width="34" height="3" fill="#92400e" opacity="0.5" />
+        </Svg>
+      );
+    case "lux-watch":
+      return (
+        <Svg still={still} shineClip={g("clip")}>
+          <defs>
+            <Gold id={g("gold")} />
+            <radialGradient id={g("dial")} cx="0.5" cy="0.45" r="0.6">
+              <stop offset="0" stopColor="#4ade80" />
+              <stop offset="0.6" stopColor="#15803d" />
+              <stop offset="1" stopColor="#052e16" />
+            </radialGradient>
+            <clipPath id={g("clip")}>
+              <circle cx="50" cy="50" r="27" />
+            </clipPath>
+          </defs>
+          {/* Bilakuzuk */}
+          {[0, 1, 2].map((i) => (
+            <g key={i}>
+              <rect x="37" y={2 + i * 7} width="26" height="6" rx="1.5" fill={`url(#${g("gold")})`} stroke="#78350f" strokeWidth="0.8" />
+              <rect x="37" y={78 + i * 7} width="26" height="6" rx="1.5" fill={`url(#${g("gold")})`} stroke="#78350f" strokeWidth="0.8" />
+              <rect x="46" y={2 + i * 7} width="8" height="6" fill="#fef3c7" opacity="0.45" />
+              <rect x="46" y={78 + i * 7} width="8" height="6" fill="#fef3c7" opacity="0.45" />
+            </g>
+          ))}
+          <rect x="88" y="46" width="6" height="8" rx="1.5" fill={`url(#${g("gold")})`} stroke="#78350f" strokeWidth="0.8" />
+          <circle cx="50" cy="50" r="34" fill={`url(#${g("gold")})`} stroke="#78350f" strokeWidth="1.6" />
+          {/* Qirrali gardish */}
+          <circle cx="50" cy="50" r="31" fill="none" stroke="#92400e" strokeWidth="2.4" strokeDasharray="1.2 1.6" />
+          <circle cx="50" cy="50" r="27" fill={`url(#${g("dial")})`} stroke="#78350f" strokeWidth="1" />
+          {Array.from({ length: 12 }, (_, i) => {
+            const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+            return <rect key={i} x={50 + Math.cos(a) * 22 - 1.2} y={50 + Math.sin(a) * 22 - 2.4} width="2.4" height="4.8" rx="0.8" fill="#fef3c7" transform={`rotate(${i * 30} ${50 + Math.cos(a) * 22} ${50 + Math.sin(a) * 22})`} />;
+          })}
+          <rect x="62" y="47" width="8" height="6" rx="1" fill="#fff" stroke="#78350f" strokeWidth="0.6" />
+          <text x="66" y="52" textAnchor="middle" fontSize="4.5" fontWeight="800" fontFamily="system-ui" fill="#1c1917">22</text>
+          <path d="M50 34 l1.6 3 3.2.4 -2.4 2.2 .6 3.2 -3-1.6 -3 1.6 .6-3.2 -2.4-2.2 3.2-.4z" fill="#fde68a" />
+          <line x1="50" y1="50" x2="50" y2="36" stroke="#fef3c7" strokeWidth="2.2" strokeLinecap="round" transform="rotate(-60 50 50)" />
+          <line x1="50" y1="50" x2="50" y2="31" stroke="#fef3c7" strokeWidth="1.6" strokeLinecap="round" transform="rotate(50 50 50)" />
+          <g className={still ? undefined : "gift-tick"} style={{ transformOrigin: "50px 50px" }}>
+            <line x1="50" y1="54" x2="50" y2="28" stroke="#facc15" strokeWidth="0.8" />
+          </g>
+          <circle cx="50" cy="50" r="1.8" fill="#fde68a" />
+        </Svg>
+      );
+    case "hypercar":
+      return (
+        <Svg still={still} shineClip={g("clip")}>
+          <defs>
+            <linearGradient id={g("blue")} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#93c5fd" />
+              <stop offset="0.5" stopColor="#1d4ed8" />
+              <stop offset="1" stopColor="#172554" />
+            </linearGradient>
+            <linearGradient id={g("dark")} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#475569" />
+              <stop offset="1" stopColor="#020617" />
+            </linearGradient>
+            <clipPath id={g("clip")}>
+              <path d="M4 66 C6 58 16 54 28 52 L42 44 C50 39 66 39 76 45 L90 53 C96 55 98 61 96 67 L4 67 Z" />
+            </clipPath>
+          </defs>
+          <Showroom id={g("show")} />
+          <path d="M4 66 C6 58 16 54 28 52 L42 44 C50 39 66 39 76 45 L90 53 C96 55 98 61 96 67 L4 67 Z" fill={`url(#${g("blue")})`} stroke="#0f172a" strokeWidth="1.4" strokeLinejoin="round" />
+          {/* Ikki rangli egri chiziq */}
+          <path d="M40 46 C34 52 34 62 42 67 L4 67 C6 58 16 54 28 52 Z" fill={`url(#${g("dark")})`} clipPath={`url(#${g("clip")})`} />
+          <path d="M40 46 C34 52 34 62 42 67" fill="none" stroke="#e2e8f0" strokeWidth="1.6" />
+          {/* Oyna */}
+          <path d="M45 45 C52 41 64 41 72 46 L62 50 L47 50 Z" fill="#0f172a" stroke="#93c5fd" strokeWidth="0.8" />
+          <path d="M49 44.5 L56 43 L52 49 L48 49 Z" fill="#fff" opacity="0.25" />
+          {/* Chiroqlar */}
+          <path d="M88 55 L95 58 L93 60 L86 58 Z" fill="#e0f2fe" />
+          <rect x="5" y="58" width="6" height="2" rx="1" fill="#ef4444" />
+          {/* G'ildiraklar */}
+          {[24, 76].map((x) => (
+            <g key={x}>
+              <circle cx={x} cy="67" r="10" fill="#0f172a" />
+              <circle cx={x} cy="67" r="6.5" fill="#cbd5e1" stroke="#475569" strokeWidth="1" />
+              <g className={still ? undefined : "gift-spin"} style={{ transformOrigin: `${x}px 67px` }}>
+                {[0, 72, 144, 216, 288].map((r) => (
+                  <line key={r} x1={x} y1="67" x2={x} y2="61.5" stroke="#475569" strokeWidth="1.4" transform={`rotate(${r} ${x} 67)`} />
+                ))}
+              </g>
+              <circle cx={x} cy="67" r="1.6" fill="#1d4ed8" />
+            </g>
+          ))}
+        </Svg>
+      );
+    case "supercar-red":
+    case "supercar-yellow": {
+      const red = art === "supercar-red";
+      const body = red ? "M4 67 L7 60 C18 56 32 54 40 52 L52 44 C60 41 72 42 80 48 L94 56 L96 66 Z" : "M4 67 L5 60 L34 55 L50 44 L70 44 L93 56 L96 66 Z";
+      return (
+        <Svg still={still} shineClip={g("clip")}>
+          <defs>
+            <linearGradient id={g("paint")} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={red ? "#fca5a5" : "#fef08a"} />
+              <stop offset="0.5" stopColor={red ? "#dc2626" : "#eab308"} />
+              <stop offset="1" stopColor={red ? "#7f1d1d" : "#854d0e"} />
+            </linearGradient>
+            <clipPath id={g("clip")}>
+              <path d={body} />
+            </clipPath>
+          </defs>
+          <Showroom id={g("show")} />
+          {/* Spoyler */}
+          <path d="M4 56 L14 56 L14 59" fill="none" stroke="#1c1917" strokeWidth="2" />
+          <path d={body} fill={`url(#${g("paint")})`} stroke="#1c1917" strokeWidth="1.4" strokeLinejoin="round" />
+          {red ? (
+            <path d="M54 45 C61 42 70 43 77 48 L66 51 L54 51 Z" fill="#0f172a" stroke="#fecaca" strokeWidth="0.8" />
+          ) : (
+            <path d="M51 45 L69 45 L80 51 L49 51 Z" fill="#0f172a" stroke="#fef9c3" strokeWidth="0.8" />
+          )}
+          {/* Yon havo olgich */}
+          {red ? (
+            <path d="M40 56 C46 54 52 55 56 58 L44 60 Z" fill="#1c1917" />
+          ) : (
+            <path d="M40 56 L52 54 L56 60 L44 61 Z" fill="#1c1917" />
+          )}
+          <path d={red ? "M86 55 L93 57 L92 59 L84 58 Z" : "M84 54 L92 57 L84 58 Z"} fill="#fff7ed" />
+          <path d={red ? "M10 61 L96 61" : "M8 62 L94 60"} stroke="#fff" strokeOpacity="0.35" strokeWidth="1" />
+          {[24, 78].map((x) => (
+            <g key={x}>
+              <circle cx={x} cy="67" r="10" fill="#0f172a" />
+              <circle cx={x} cy="67" r="6.5" fill="#1c1917" stroke={red ? "#facc15" : "#a3a3a3"} strokeWidth="1.2" />
+              <g className={still ? undefined : "gift-spin"} style={{ transformOrigin: `${x}px 67px` }}>
+                {[0, 60, 120, 180, 240, 300].map((r) => (
+                  <line key={r} x1={x} y1="67" x2={x} y2="61" stroke={red ? "#facc15" : "#d4d4d4"} strokeWidth="1.2" transform={`rotate(${r} ${x} 67)`} />
+                ))}
+              </g>
+              <circle cx={x} cy="67" r="1.8" fill={red ? "#dc2626" : "#eab308"} />
+            </g>
+          ))}
+        </Svg>
+      );
+    }
+    case "flagship-phone":
+      return (
+        <Svg still={still} shineClip={g("clip")}>
+          <defs>
+            <linearGradient id={g("ti")} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#fed7aa" />
+              <stop offset="0.5" stopColor="#ea580c" />
+              <stop offset="1" stopColor="#7c2d12" />
+            </linearGradient>
+            <radialGradient id={g("lens")} cx="0.35" cy="0.35" r="0.7">
+              <stop offset="0" stopColor="#6366f1" />
+              <stop offset="0.5" stopColor="#1e1b4b" />
+              <stop offset="1" stopColor="#020617" />
+            </radialGradient>
+            <clipPath id={g("clip")}>
+              <rect x="27" y="6" width="46" height="88" rx="9" />
+            </clipPath>
+          </defs>
+          <rect x="25.5" y="4.5" width="49" height="91" rx="10" fill="#cbd5e1" stroke="#475569" strokeWidth="1" />
+          <rect x="27" y="6" width="46" height="88" rx="9" fill={`url(#${g("ti")})`} />
+          {/* Kamera bloki */}
+          <rect x="31" y="10" width="24" height="24" rx="6" fill="#9a3412" stroke="#fdba74" strokeWidth="0.8" opacity="0.9" />
+          {[
+            [38, 17],
+            [48, 22],
+            [38, 28],
+          ].map(([x, y], i) => (
+            <g key={i}>
+              <circle cx={x} cy={y} r="4.6" fill="#1c1917" stroke="#e5e7eb" strokeWidth="0.8" />
+              <circle cx={x} cy={y} r="3.2" fill={`url(#${g("lens")})`} />
+              <circle cx={x - 1} cy={y - 1} r="0.9" fill="#fff" opacity="0.8" />
+            </g>
+          ))}
+          <circle cx="49" cy="14" r="1.6" fill="#fef9c3" />
+          <circle cx="49" cy="30" r="1.1" fill="#1c1917" />
+          <text x="50" y="80" textAnchor="middle" fontSize="5" fontWeight="900" letterSpacing="1" fontFamily="system-ui" fill="#fff7ed" opacity="0.85">PRO MAX</text>
+          <rect x="74" y="30" width="1.6" height="10" rx="0.8" fill="#94a3b8" />
+          <rect x="24.4" y="26" width="1.6" height="7" rx="0.8" fill="#94a3b8" />
+          <rect x="24.4" y="36" width="1.6" height="7" rx="0.8" fill="#94a3b8" />
+        </Svg>
+      );
+    case "private-jet":
+      return (
+        <Svg still={still} shineClip={g("clip")}>
+          <defs>
+            <linearGradient id={g("body")} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#ffffff" />
+              <stop offset="1" stopColor="#cbd5e1" />
+            </linearGradient>
+            <Gold id={g("gold")} />
+            <clipPath id={g("clip")}>
+              <path d="M50 4 C55 10 56 22 56 34 L92 56 L92 62 L56 52 L55 76 L66 86 L66 90 L50 86 L34 90 L34 86 L45 76 L44 52 L8 62 L8 56 L44 34 C44 22 45 10 50 4 Z" />
+            </clipPath>
+          </defs>
+          {/* Bulutlar */}
+          <g opacity="0.5" fill="#e0f2fe">
+            <ellipse cx="18" cy="26" rx="12" ry="4" />
+            <ellipse cx="84" cy="84" rx="13" ry="4" />
+          </g>
+          <path d="M50 4 C55 10 56 22 56 34 L92 56 L92 62 L56 52 L55 76 L66 86 L66 90 L50 86 L34 90 L34 86 L45 76 L44 52 L8 62 L8 56 L44 34 C44 22 45 10 50 4 Z" fill={`url(#${g("body")})`} stroke="#334155" strokeWidth="1.2" strokeLinejoin="round" />
+          {/* Oltin chiziq va oynalar */}
+          <path d="M50 10 L50 82" stroke={`url(#${g("gold")})`} strokeWidth="2.4" />
+          <path d="M46.5 12 C48 9 52 9 53.5 12 L53 16 L47 16 Z" fill="#0f172a" />
+          {[24, 30, 36, 42].map((y) => (
+            <g key={y}>
+              <circle cx="46.6" cy={y} r="1.1" fill="#38bdf8" />
+              <circle cx="53.4" cy={y} r="1.1" fill="#38bdf8" />
+            </g>
+          ))}
+          {/* Dvigatellar */}
+          <rect x="40" y="66" width="5" height="10" rx="2.5" fill="#94a3b8" stroke="#334155" strokeWidth="0.8" />
+          <rect x="55" y="66" width="5" height="10" rx="2.5" fill="#94a3b8" stroke="#334155" strokeWidth="0.8" />
+          <path d="M8 56 L8 62 M92 56 L92 62" stroke={`url(#${g("gold")})`} strokeWidth="2.4" />
+        </Svg>
+      );
+    case "yacht":
+      return (
+        <Svg still={still} shineClip={g("clip")}>
+          <defs>
+            <linearGradient id={g("hull")} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#ffffff" />
+              <stop offset="1" stopColor="#cbd5e1" />
+            </linearGradient>
+            <linearGradient id={g("sea")} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#38bdf8" />
+              <stop offset="1" stopColor="#1e3a8a" />
+            </linearGradient>
+            <Gold id={g("gold")} />
+            <clipPath id={g("clip")}>
+              <path d="M6 58 L94 58 L84 74 L16 74 Z" />
+            </clipPath>
+          </defs>
+          <rect x="0" y="70" width="100" height="26" rx="6" fill={`url(#${g("sea")})`} opacity="0.85" />
+          {/* Ustki qavatlar */}
+          <path d="M24 58 L30 46 L70 46 L78 58 Z" fill={`url(#${g("hull")})`} stroke="#1e3a8a" strokeWidth="1" />
+          <path d="M36 46 L40 37 L62 37 L66 46 Z" fill={`url(#${g("hull")})`} stroke="#1e3a8a" strokeWidth="1" />
+          <path d="M32 50 L68 50 L72 55 L29 55 Z" fill="#0f172a" />
+          <path d="M42 40 L60 40 L62 44 L40 44 Z" fill="#0f172a" />
+          <line x1="51" y1="37" x2="51" y2="22" stroke="#334155" strokeWidth="1.2" />
+          <path className={still ? undefined : "gift-flicker"} style={{ transformOrigin: "51px 24px" }} d="M51 22 L62 25 L51 28 Z" fill="#dc2626" />
+          {/* Korpus */}
+          <path d="M6 58 L94 58 L84 74 L16 74 Z" fill={`url(#${g("hull")})`} stroke="#1e3a8a" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M12 64 L89 64" stroke={`url(#${g("gold")})`} strokeWidth="2" />
+          <path d="M16 70 L84 70" stroke="#1e3a8a" strokeWidth="2.6" />
+          {/* To'lqinlar */}
+          {[0, 1, 2].map((i) => (
+            <path key={i} d={`M${4 + i * 32} ${84 + (i % 2) * 5} q6 -4 12 0 t12 0`} fill="none" stroke="#e0f2fe" strokeWidth="1.4" strokeLinecap="round" opacity="0.8" />
+          ))}
         </Svg>
       );
   }
