@@ -19,7 +19,7 @@ export const PROFILE_FIELDS = [
 export type ProfileField = (typeof PROFILE_FIELDS)[number]["key"];
 
 /** Ustoz profilida ma'noga ega bandlar (guruh, daraja, seriya, o'rin, nishon — o'quvchilarniki) */
-export const MENTOR_PROFILE_FIELDS: readonly ProfileField[] = ["about", "character", "gifts", "follows", "joined"];
+export const MENTOR_PROFILE_FIELDS: readonly ProfileField[] = ["photo", "about", "character", "gifts", "follows", "joined"];
 
 /** Rol bo'yicha sozlanadigan bandlar */
 export const fieldsFor = (role: "mentor" | "student"): readonly ProfileField[] => (role === "mentor" ? MENTOR_PROFILE_FIELDS : PROFILE_FIELDS.map((f) => f.key));

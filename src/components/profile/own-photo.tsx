@@ -6,6 +6,7 @@ import { Camera, Loader2, Trash2 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { useToast } from "@/components/ui/toast";
 import { setOwnPhotoAction } from "@/actions/student-profile.actions";
+import { setMentorPhotoAction } from "@/actions/profile-privacy.actions";
 import { uploadFileToStorage } from "@/lib/upload-client";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +16,10 @@ export function OwnPhoto({
   fullName,
   initialUrl,
   avatarClassName,
+  mentor = false,
 }: {
+  /** Ustoz rasmi (User.photoKey) */
+  mentor?: boolean;
   userId: string;
   fullName: string;
   initialUrl: string | null;
@@ -29,7 +33,7 @@ export function OwnPhoto({
   const [busy, setBusy] = useState(false);
 
   const save = async (key: string | null) => {
-    const res = await setOwnPhotoAction(key);
+    const res = await (mentor ? setMentorPhotoAction(key) : setOwnPhotoAction(key));
     if (res.success) {
       setUrl(res.data?.photoUrl ?? null);
       toast.success(res.message || "Saqlandi");

@@ -85,7 +85,7 @@ const TIER_RANK: Record<BadgeTier, number> = { bronze: 1, silver: 2, gold: 3 };
 export async function getPublicProfile(id: string, viewer: { userId: string; role: string }): Promise<PublicProfile | null> {
   if (!mongoose.isValidObjectId(id)) return null;
   await connectToDatabase();
-  const u = await User.findById(id).select("fullName role groupId xp level premiumUntil premiumStyle character createdAt lastActiveAt chatHideOnline profilePrivacy about streak streakShields isHiddenFromLeaderboard totalCoins").lean();
+  const u = await User.findById(id).select("fullName role groupId xp level premiumUntil premiumStyle character createdAt lastActiveAt chatHideOnline profilePrivacy about photoKey streak streakShields isHiddenFromLeaderboard totalCoins").lean();
   if (!u) return null;
   const student = u.role === "student";
   const [group, profile, badgeRows, settings, title] = await Promise.all([
@@ -96,7 +96,8 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
     student ? titleOf(String(u._id)) : null,
   ]);
   let photoUrl: string | null = null;
-  if (profile?.photoKey) photoUrl = await getDownloadPresignedUrl({ key: profile.photoKey }).catch(() => null);
+  const photoKey = student ? profile?.photoKey : u.photoKey;
+  if (photoKey) photoUrl = await getDownloadPresignedUrl({ key: photoKey }).catch(() => null);
   const best = new Map<BadgeId, BadgeTier>();
   for (const b of badgeRows) {
     const prev = best.get(b.badge as BadgeId);

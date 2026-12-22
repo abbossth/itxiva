@@ -37,6 +37,8 @@ export interface IUserData {
   profilePrivacy?: Record<string, boolean> | null;
   /** «O'zim haqimda» — ommaviy profilda */
   about?: string;
+  /** Ustozning profil rasmi (o'quvchilarniki — StudentProfile.photoKey): avatars/{userId}/... */
+  photoKey?: string | null;
   /** Premium: «yozmoqda…» boshqa o'quvchilarga ko'rinmaydi (ustozga ko'rinadi) */
   chatHideTyping?: boolean;
   /** Rasm, video va storislarini skrinshotdan himoyalash (boshqalarda: fokus yo'qolsa xiralashadi, saqlab bo'lmaydi) */
@@ -164,6 +166,7 @@ const UserSchema = new Schema<IUser>(
     chatHideOnline: { type: Boolean, default: false },
     profilePrivacy: { type: Schema.Types.Mixed, default: null },
     about: { type: String, default: "", maxlength: 200 },
+    photoKey: { type: String, default: null },
     chatHideTyping: { type: Boolean, default: false },
     chatNoScreenshot: { type: Boolean, default: false },
     chatHideInstants: { type: Boolean, default: false },

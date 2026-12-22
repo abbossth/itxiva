@@ -10,6 +10,7 @@ import { getMyCharacter } from "@/actions/character.actions";
 import { cleanAbout, cleanPrivacy } from "@/lib/profile-privacy";
 import mongoose from "mongoose";
 import { Follow } from "@/lib/db/models/follow.model";
+import { getDownloadPresignedUrl } from "@/lib/storage/r2";
 
 export const metadata = {
   title: "Mening profilim — ITXiva",
@@ -20,7 +21,7 @@ export default async function ProfilePage() {
   await connectToDatabase();
 
   const [user, telegram] = await Promise.all([
-    User.findById(session.userId).select("fullName login celebrationsEnabled profilePrivacy about").lean(),
+    User.findById(session.userId).select("fullName login celebrationsEnabled profilePrivacy about photoKey").lean(),
     getTelegramStatus(),
   ]);
   const fullName = user?.fullName || session.fullName;
@@ -53,16 +54,17 @@ export default async function ProfilePage() {
   }
 
   const me = new mongoose.Types.ObjectId(session.userId);
-  const [character, followers, following] = await Promise.all([
+  const [character, followers, following, photoUrl] = await Promise.all([
     getMyCharacter().catch(() => null),
     Follow.countDocuments({ followeeId: me }),
     Follow.countDocuments({ followerId: me }),
+    user?.photoKey ? getDownloadPresignedUrl({ key: user.photoKey }).catch(() => null) : null,
   ]);
   return (
     <ProfileView
       telegram={telegram}
       celebrationsEnabled={celebrationsEnabled}
-      user={{ id: session.userId, fullName, login }}
+      user={{ id: session.userId, fullName, login, photoUrl }}
       character={character}
       privacy={cleanPrivacy(user?.profilePrivacy)}
       about={cleanAbout(user?.about)}

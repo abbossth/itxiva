@@ -29,6 +29,22 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-profile-photo-2026-12-22",
+    date: "2026-12-22",
+    audience: "mentor",
+    badge: "Profil",
+    title: "Profilingizga rasm qo'ying",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "📸",
+        title: "Ustoz profil rasmi",
+        text: "«Mening profilim»da avatar ustidagi kamera tugmasi bilan rasmingizni qo'yasiz yoki almashtirasiz. Rasm ochiq profilingizda ko'rinadi. «Profilim ko'rinishi» bo'limida «Rasmim» bandini o'chirsangiz, o'quvchilar uni ko'rmaydi.",
+      },
+    ],
+    cta: { label: "Rasm qo'yish", href: "/profile?tab=profile" },
+  },
+  {
     id: "mentor-profile-character-2026-12-22",
     date: "2026-12-22",
     audience: "mentor",

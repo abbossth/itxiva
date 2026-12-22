@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Eye, Lock, Settings, Sparkles, User } from "lucide-react";
-import { Avatar } from "@/components/ui/avatar";
+import { OwnPhoto } from "@/components/profile/own-photo";
 import { Badge } from "@/components/ui/badge";
 import { PasswordForm } from "@/components/auth/password-form";
 import { TelegramSection } from "@/components/profile/telegram-section";
@@ -17,7 +17,7 @@ import type { MyCharacter } from "@/actions/character.actions";
 import type { ProfilePrivacy } from "@/lib/profile-privacy";
 
 interface ProfileViewProps {
-  user: { id: string; fullName: string; login: string };
+  user: { id: string; fullName: string; login: string; photoUrl: string | null };
   telegram: TelegramStatus;
   celebrationsEnabled: boolean;
   character: MyCharacter | null;
@@ -52,14 +52,18 @@ export function ProfileView({ user, telegram, celebrationsEnabled, character, pr
             <div aria-hidden className="h-20 bg-[linear-gradient(135deg,rgba(245,158,11,0.35),rgba(245,158,11,0.08)_55%,rgba(20,184,166,0.2))]" />
             <div className="-mt-10 flex flex-col gap-4 px-5 pb-5 sm:flex-row sm:items-end sm:px-6">
               <span className="shrink-0 rounded-full ring-4 ring-white dark:ring-slate-900">
-                {look ? (
-                  <span className="grid h-20 w-20 place-items-center overflow-hidden rounded-full bg-amber-100 dark:bg-amber-500/15" aria-hidden>
-                    <CharacterSvg look={look} size={76} headOnly still pedestal={false} />
-                  </span>
-                ) : (
-                  <Avatar name={user.fullName} size="xl" variant="gold" />
-                )}
+                <OwnPhoto mentor userId={user.id} fullName={user.fullName} initialUrl={user.photoUrl} />
               </span>
+              {look && (
+                <button
+                  type="button"
+                  onClick={() => selectLessonTab("character")}
+                  title="Personajni o'zgartirish"
+                  className="order-last hidden shrink-0 cursor-pointer rounded-2xl transition-transform hover:-translate-y-0.5 sm:block"
+                >
+                  <CharacterSvg look={look} size={96} still pedestal={false} />
+                </button>
+              )}
               <div className="min-w-0 flex-1 space-y-1.5">
                 <h2 className="break-words text-xl font-black tracking-tight text-slate-900 dark:text-slate-100 sm:text-2xl">{user.fullName}</h2>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">

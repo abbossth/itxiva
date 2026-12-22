@@ -71,6 +71,7 @@ const ACTIONS: Record<string, { label: string; tone: AuditTone; category: AuditC
   IMPORT_STUDENT_DOCUMENTS: { label: "O'quvchilar JSHSHIR va hujjat raqamlari import qilindi", tone: "teal", category: "students" },
   STUDENT_UPDATE_OWN_PROFILE: { label: "O'quvchi o'z ma'lumotlarini yangiladi", tone: "teal", category: "students" },
   STUDENT_UPDATE_OWN_PHOTO: { label: "O'quvchi o'z rasmini yangiladi", tone: "teal", category: "students" },
+  MENTOR_UPDATE_OWN_PHOTO: { label: "Ustoz o'z rasmini yangiladi", tone: "teal", category: "other" },
   IMPORT_STUDENTS: { label: "O'quvchilar qo'shildi", tone: "success", category: "students" },
   EXCEL_IMPORT: { label: "Excel'dan import qilindi", tone: "success", category: "students" },
   RESET_PASSWORD: { label: "Parol tiklandi", tone: "warning", category: "students" },
