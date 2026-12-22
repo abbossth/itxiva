@@ -29,6 +29,33 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-gift-3d-jet-online-2026-12-22",
+    date: "2026-12-22",
+    audience: "student",
+    badge: "Tuzatishlar",
+    title: "🧊 3D sovg'alar kattaroq, samolyot qayta chizildi, onlaynlar ro'yxati silliq aylanadi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🧊",
+        title: "3D ko'rinish kattaroq va chiroyliroq",
+        text: "3D yoqilganda sovg'a kattaroq chiziladi va old tomoni atrofida yengil tebranadi, shuning uchun yassi yon tomoni ko'rinmaydi. Surib ko'proq burish mumkin. Mashinalar endi to'g'ridan-to'g'ri vitrina tagligida turadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "✈️",
+        title: "Shaxsiy samolyot to'g'ri tuzilishda",
+        text: "Samolyot qayta chizildi: dumga torayuvchi korpus, T-dum, orqa yon tomondagi dvigatel, orqaga qayrilgan qanot va vinglet.",
+      },
+      {
+        art: "emoji",
+        emoji: "🟢",
+        title: "«Hozir onlayn» ro'yxati",
+        text: "Endi ro'yxatda bitta scroll bor va u silliq aylanadi. Sarlavha bilan qidiruv joyida qoladi, ortiqcha gorizontal scroll yo'qoldi.",
+      },
+    ],
+  },
+  {
     id: "student-treasure-art-v2-2026-12-22",
     date: "2026-12-22",
     audience: "student",

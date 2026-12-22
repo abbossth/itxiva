@@ -10,6 +10,8 @@ export interface ModalProps {
   title?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
+  /** Tana (sarlavha ostidagi qism) uchun qo'shimcha klass — masalan, ichki ro'yxatni o'zi aylantirish uchun */
+  bodyClassName?: string;
   maxWidth?: "sm" | "md" | "lg" | "xl" | "2xl";
 }
 
@@ -19,6 +21,7 @@ export function Modal({
   title,
   children,
   className,
+  bodyClassName,
   maxWidth = "lg",
 }: ModalProps) {
   const maxWClasses = {
@@ -37,7 +40,7 @@ export function Modal({
             <DialogTitle>{title}</DialogTitle>
           </DialogHeader>
         )}
-        <div className="pt-2">{children}</div>
+        <div className={cn("pt-2", bodyClassName)}>{children}</div>
       </DialogContent>
     </Dialog>
   );

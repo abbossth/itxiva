@@ -220,7 +220,7 @@ export function RoomPeopleModal({ room, me, onClose }: { room: ChatRoomItem; me:
   const query = q.trim().toLowerCase();
   const list = (data?.people ?? []).filter((p) => !query || p.name.toLowerCase().includes(query));
   return (
-    <Modal isOpen onClose={onClose} title={room.kind === "general" ? "Hozir onlayn" : "A'zolar"} maxWidth="md">
+    <Modal isOpen onClose={onClose} title={room.kind === "general" ? "Hozir onlayn" : "A'zolar"} maxWidth="md" className="flex flex-col overflow-hidden" bodyClassName="flex min-h-0 flex-1 flex-col">
       {error && <p className="py-6 text-center text-sm text-rose-600">{error}</p>}
       {!data && !error && (
         <div className="space-y-2 py-2">
@@ -233,8 +233,8 @@ export function RoomPeopleModal({ room, me, onClose }: { room: ChatRoomItem; me:
         </div>
       )}
       {data && (
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 text-sm">
+        <div className="flex min-h-0 flex-1 flex-col gap-3">
+          <div className="flex shrink-0 items-center gap-2 text-sm">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
               <span className="h-2 w-2 rounded-full bg-emerald-500" /> {data.online} onlayn
             </span>
@@ -246,18 +246,18 @@ export function RoomPeopleModal({ room, me, onClose }: { room: ChatRoomItem; me:
               onChange={(e) => setQ(e.target.value)}
               placeholder="Ism bo'yicha qidirish"
               aria-label="A'zolarni qidirish"
-              className="h-10 w-full rounded-full bg-slate-100 px-4 text-sm outline-none focus:ring-2 focus:ring-teal-500/40 dark:bg-slate-800"
+              className="h-10 w-full shrink-0 rounded-full bg-slate-100 px-4 text-sm outline-none focus:ring-2 focus:ring-teal-500/40 dark:bg-slate-800"
             />
           )}
           {list.length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-500">{data.onlyOnline ? "Hozir hech kim onlayn emas" : "Hech kim topilmadi"}</p>
           ) : (
-            <ul className="max-h-[60dvh] divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+            <ul className="-mx-2 min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto overflow-x-hidden overscroll-contain px-2 dark:divide-slate-800">
               {list.map((p) => {
                 const text = presenceText(p.lastActiveAt, now);
                 const online = text === "onlayn";
                 return (
-                  <li key={p.id} className={cn("-mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5", titleRow(p.title))}>
+                  <li key={p.id} className={cn("flex items-center gap-3 rounded-xl px-2 py-2.5", titleRow(p.title))}>
                     <span className={cn("relative shrink-0", titleRing(p.title))}>
                       <Initials name={p.name} mentor={p.role === "mentor"} size="sm" />
                       {online && <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />}
