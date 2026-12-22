@@ -1,4 +1,4 @@
-import { Blur, Frame, Gem, Glint, GroundShadow, Lin, Metal, Pearl, Rad, useIds } from "./kit";
+import { Blur, Frame, Gem, Glint, GroundShadow, Lin, Metal, Pearl, Rad, useBare, useIds } from "./kit";
 
 type P = { still: boolean };
 type V = readonly [number, number];
@@ -14,6 +14,7 @@ const poly = (pts: readonly V[]) => `M${pts.map((p) => p.join(" ")).join("L")}Z`
 /** Yangi yil 2027 — qirrali oltin yulduz, emal medalyon */
 export function Star2027({ still }: P) {
   const { id, url } = useIds();
+  const bare = useBare();
   const pts = star(50, 52, 47, 20);
   const inner = star(50, 52, 36, 15.5);
   return (
@@ -25,9 +26,9 @@ export function Star2027({ still }: P) {
         <Rad id={id("enamel")} cx={0.4} cy={0.35} r={0.7} stops={[[0, "#3b5bdb"], [0.55, "#1e3a8a"], [1, "#0b1437"]]} />
         <Lin id={id("txt")} stops={[[0, "#fff7d6"], [0.5, "#fcd34d"], [1, "#b7791f"]]} />
       </defs>
-      <circle cx="50" cy="52" r="50" fill={url("halo")} />
+      {!bare && <circle cx="50" cy="52" r="50" fill={url("halo")} />}
       {/* Nurlar */}
-      {Array.from({ length: 10 }, (_, i) => {
+      {!bare && Array.from({ length: 10 }, (_, i) => {
         const a = (i * 36 + 18) * (Math.PI / 180) - Math.PI / 2;
         return <path key={i} d={`M50 52L${50 + Math.cos(a - 0.05) * 52} ${52 + Math.sin(a - 0.05) * 52}L${50 + Math.cos(a + 0.05) * 52} ${52 + Math.sin(a + 0.05) * 52}Z`} fill="#fff7d6" opacity="0.1" />;
       })}
@@ -154,6 +155,7 @@ export function ChessCrown({ still }: P) {
 /** Halqali sayyora — chiziqli atmosfera, bo'ron dog'i, ko'p qatlamli halqa, yo'ldosh */
 export function RingedPlanet({ still }: P) {
   const { id, url } = useIds();
+  const bare = useBare();
   const ring = (back: boolean) => (
     <g clipPath={url(back ? "top" : "bot")}>
       <ellipse cx="50" cy="50" rx="45" ry="11.5" fill="none" stroke="#7c5a2e" strokeWidth="1.2" opacity="0.6" />
@@ -185,7 +187,7 @@ export function RingedPlanet({ still }: P) {
         </clipPath>
         <Blur id={id("bl")} sd={0.6} />
       </defs>
-      {[[10, 14, 0.9], [90, 70, 0.7], [18, 86, 0.6], [74, 8, 0.8], [6, 54, 0.5]].map(([x, y, r], i) => (
+      {!bare && [[10, 14, 0.9], [90, 70, 0.7], [18, 86, 0.6], [74, 8, 0.8], [6, 54, 0.5]].map(([x, y, r], i) => (
         <circle key={i} cx={x} cy={y} r={r} fill="#fff" opacity="0.8" />
       ))}
       <circle cx="50" cy="50" r="29" fill={url("atm")} />
@@ -317,6 +319,7 @@ export function CrystalCastle({ still }: P) {
 /** Feniks — uch qator patli qanotlar, ko'zli dum patlari, toj, alanga va uchqunlar */
 export function Phoenix({ still }: P) {
   const { id, url } = useIds();
+  const bare = useBare();
   const feather = (len: number, w: number) => `M0 0Q${w} ${-len * 0.45} 0 ${-len}Q${-w} ${-len * 0.45} 0 0Z`;
   const wing = (rows: { n: number; len: number; w: number; from: number; to: number; fill: string }[]) =>
     rows.map((r, ri) =>
@@ -349,7 +352,7 @@ export function Phoenix({ still }: P) {
         <Metal id={id("gold")} kind="gold" />
         <Blur id={id("bl")} sd={1.6} />
       </defs>
-      <circle cx="50" cy="44" r="48" fill={url("halo")} />
+      {!bare && <circle cx="50" cy="44" r="48" fill={url("halo")} />}
       {/* Dum patlari */}
       {plumes.map((a, i) => (
         <g key={a} transform={`rotate(${a} 50 58)`}>
@@ -387,7 +390,7 @@ export function Phoenix({ still }: P) {
       <g filter={url("bl")} opacity="0.8">
         <path d="M44 66 Q42 72 46 76 Q45 71 48 68Z M56 66 Q58 72 54 76 Q55 71 52 68Z" fill="#fde047" />
       </g>
-      {[[22, 70], [80, 66], [30, 14], [72, 12], [14, 46], [88, 42]].map(([x, y], i) => (
+      {!bare && [[22, 70], [80, 66], [30, 14], [72, 12], [14, 46], [88, 42]].map(([x, y], i) => (
         <circle key={i} cx={x} cy={y} r={0.9 + (i % 3) * 0.3} fill={i % 2 ? "#fde047" : "#fb923c"} />
       ))}
       <Glint x={20} y={24} s={3.2} still={still} color="#fef08a" />

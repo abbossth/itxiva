@@ -98,7 +98,7 @@ export function GiftDetailModal({
             <Tag className="h-3 w-3" /> Sotuvda
           </span>
         )}
-        <div className="grid min-h-[180px] place-items-center">{three ? <Gift3D gift={def} size={150} /> : <GiftVisual gift={def} size={150} />}</div>
+        <div className={cn("grid place-items-center", three ? "min-h-[280px]" : "min-h-[180px]")}>{three ? <Gift3D gift={def} size={210} /> : <GiftVisual gift={def} size={150} />}</div>
         <button
           type="button"
           onClick={() => setThree((v) => !v)}

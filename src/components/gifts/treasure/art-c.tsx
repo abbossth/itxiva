@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Blur, Frame, Glint, GroundShadow, Lin, Metal, Rad, useIds } from "./kit";
+import { Blur, Frame, Glint, GroundShadow, Lin, Metal, Rad, useBare, useIds } from "./kit";
 
 type P = { still: boolean };
 
@@ -198,6 +198,7 @@ type CarSpec = {
 /** Superkar umumiy chizmasi: lak bo'yoq (gorizont aksi), tonirovka akslari, ko'p parrakli disklar, tormoz kolodkalari, LED chiroqlar, ko'zgudek platforma */
 function Car({ still, spec }: P & { spec: CarSpec }) {
   const { id, url } = useIds();
+  const bare = useBare();
   const wheel = (x: number, k: string) => (
     <g key={k}>
       <circle cx={x} cy="72" r="9.6" fill="#0a0a0a" />
@@ -248,7 +249,9 @@ function Car({ still, spec }: P & { spec: CarSpec }) {
           <path d={spec.body} />
         </clipPath>
       </defs>
-      {/* Platforma va yorug'lik */}
+      {/* Platforma va yorug'lik (3D da — vitrina tagligi o'rnida, chizilmaydi) */}
+      {!bare && (
+      <>
       <ellipse cx="50" cy="82.6" rx="47" ry="8.4" fill="#000" opacity="0.4" />
       <ellipse cx="50" cy="81.6" rx="47" ry="8" fill={url("plat")} stroke={url("rim")} strokeWidth="1.1" />
       <ellipse cx="50" cy="81.6" rx="43" ry="6.6" fill="none" stroke="#94a3b8" strokeWidth="0.3" opacity="0.5" />
@@ -259,6 +262,8 @@ function Car({ still, spec }: P & { spec: CarSpec }) {
         </g>
       </g>
       <ellipse cx="50" cy="81" rx="40" ry="2.2" fill="#000" opacity="0.6" filter={url("bl")} />
+      </>
+      )}
       {spec.accent}
       {/* Kuzov */}
       <path d={spec.body} fill={url("paint")} stroke="#0b0b0b" strokeWidth="0.5" />
@@ -446,6 +451,7 @@ export function Yacht({ still }: P) {
 /** Xususiy samolyot — yon ko'rinish, illyuminatorlar, oltin-ko'k livreya, T-dum, dvigatel, qanot va vinglet, bulutlar, iz */
 export function PrivateJet({ still }: P) {
   const { id, url } = useIds();
+  const bare = useBare();
   const fus = "M7 52 Q8.6 46 22 45 L74 44 Q86 44 93.4 48 Q96.4 50 93.4 52.2 Q86 56.4 74 56.4 L22 56.4 Q11 56.4 7 52Z";
   return (
     <Frame still={still} clip={<path d={fus} />}>
@@ -462,13 +468,13 @@ export function PrivateJet({ still }: P) {
         </clipPath>
       </defs>
       {/* Bulutlar */}
-      {[[18, 80, 1], [78, 84, 1.2], [50, 90, 0.8]].map(([x, y, s], i) => (
+      {!bare && [[18, 80, 1], [78, 84, 1.2], [50, 90, 0.8]].map(([x, y, s], i) => (
         <g key={i} transform={`translate(${x} ${y}) scale(${s})`}>
           <path d="M-14 4 Q-16 -2 -9 -2 Q-8 -8 -1 -7 Q4 -11 9 -6 Q16 -6 15 1 Q18 5 13 6 H-11 Q-16 6 -14 4Z" fill={url("cloud")} />
         </g>
       ))}
       {/* Iz */}
-      <path d="M-4 41.6 H18 M-4 44 H18" stroke={url("trail")} strokeWidth="1.2" strokeLinecap="round" />
+      {!bare && <path d="M-4 41.6 H18 M-4 44 H18" stroke={url("trail")} strokeWidth="1.2" strokeLinecap="round" />}
       {/* T-dum */}
       <path d="M8 50 L3.4 25 L11.6 25 L22 45Z" fill={url("body")} stroke="#94a3b8" strokeWidth="0.4" />
       <path d="M5.4 32 L11 32.6 L15.6 40" stroke="#1e3a8a" strokeWidth="1.6" fill="none" />

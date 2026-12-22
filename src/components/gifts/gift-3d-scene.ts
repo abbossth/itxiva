@@ -67,8 +67,8 @@ export class Gift3DScene {
 
     this.camera = new THREE.PerspectiveCamera(30, W / H, 0.1, 50);
     if (this.showcase) {
-      this.camera.position.set(0, 0.4, 5.9);
-      this.camera.lookAt(0, -0.2, 0);
+      this.camera.position.set(0, 0.3, 5);
+      this.camera.lookAt(0, -0.28, 0);
     } else {
       this.camera.position.set(0, 0.05, 4.6);
       this.camera.lookAt(0, -0.05, 0);
@@ -342,7 +342,7 @@ export class Gift3DScene {
     const THREE = this.THREE;
     const geo = new THREE.PlaneGeometry(2.3, 2.3, GRID - 1, GRID - 1);
     const pos = geo.attributes.position as T.BufferAttribute;
-    const depth = look === "common" ? 0.16 : 0.2;
+    const depth = look === "common" ? 0.18 : look === "legendary" || look === "mythic" ? 0.3 : 0.22;
     for (let i = 0; i < pos.count; i++) pos.setZ(i, h[i] * depth);
     geo.computeVertexNormals();
     return geo;
@@ -465,7 +465,7 @@ export class Gift3DScene {
     const dy = e.clientY - s.py;
     s.px = e.clientX;
     s.py = e.clientY;
-    s.yaw += dx * 0.012;
+    s.yaw = clampYaw(s.yaw + dx * 0.012);
     s.vyaw = dx * 0.012;
     s.pitch = Math.max(-0.5, Math.min(0.5, s.pitch + dy * 0.008));
   };
@@ -483,10 +483,14 @@ export class Gift3DScene {
     this.last = now;
     const t = (now - this.start) / 1000;
     if (!s.drag) {
-      s.vyaw *= 0.93;
-      const auto = this.reduce || now < s.idleAt ? 0 : 0.00055 * dt;
-      s.yaw += s.vyaw + auto;
-      s.pitch += (0.12 - s.pitch) * 0.03;
+      // Inersiya so'nadi, keyin old tomon atrofida yumshoq tebranish (±30°) — yassi yon tomoni ko'rinmaydi
+      s.vyaw *= 0.9;
+      s.yaw = clampYaw(s.yaw + s.vyaw);
+      if (now >= s.idleAt) {
+        const sway = this.reduce ? -0.3 : Math.sin(t * 0.55) * 0.52;
+        s.yaw += (sway - s.yaw) * Math.min(1, dt * 0.0022);
+      }
+      s.pitch += (0.1 - s.pitch) * 0.03;
     }
     this.group.rotation.set(s.pitch, s.yaw, 0);
     const bob = this.reduce ? 0 : Math.sin(t * 1.6) * 0.045;
@@ -534,6 +538,9 @@ export class Gift3DScene {
     this.renderer.forceContextLoss();
   }
 }
+
+/** Surib aylantirish chegarasi: ±70° */
+const clampYaw = (y: number) => Math.max(-1.22, Math.min(1.22, y));
 
 function canvasOf(n: number) {
   const c = document.createElement("canvas");

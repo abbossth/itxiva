@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { GiftArtOnly } from "@/components/gifts/gift-visual";
 import { rarityOf, type GiftDef } from "@/lib/gifts";
 import type { Gift3DScene } from "@/components/gifts/gift-3d-scene";
+import { BareCtx } from "@/components/gifts/treasure/kit";
 
 /** Qalinlik qatlamlari soni va oralig'i (px, size=170 uchun) */
 const LAYERS = 18;
@@ -159,7 +160,9 @@ export function Gift3D({ gift, size = 170 }: { gift: GiftDef; size?: number }) {
     <div className="relative select-none" style={{ width: size * 1.45, height: size * 1.3 }}>
       {/* Rasm manbai (ko'rinmaydi) */}
       <div ref={src} aria-hidden className="pointer-events-none absolute -left-[9999px] top-0 opacity-0">
-        <GiftArtOnly gift={gift} size={256} still />
+        <BareCtx.Provider value>
+          <GiftArtOnly gift={gift} size={256} still />
+        </BareCtx.Provider>
       </div>
       <canvas
         ref={cv}

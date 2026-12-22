@@ -1,9 +1,13 @@
-import { useId, type ReactNode } from "react";
+import { createContext, useContext, useId, type ReactNode } from "react";
 
 /**
  * Noyob sovg'alar chizmalari uchun umumiy asboblar: metall gradientlari, qirrali toshlar, marvarid, yaltirash,
  * yumshoq soya. Hammasi 0..100 viewBox'da. Id'lar har nusxa uchun noyob (useId).
  */
+/** 3D uchun «yalang'och» chizma: fon bo'laklari (bulut, platforma, yulduzcha, nur) chizilmaydi — ular shishib alohida bo'lak bo'lib qoladi */
+export const BareCtx = createContext(false);
+export const useBare = () => useContext(BareCtx);
+
 export function useIds() {
   const u = useId().replace(/[:«»]/g, "");
   const id = (n: string) => `${n}-${u}`;
@@ -65,6 +69,8 @@ export function Blur({ id, sd = 1.2 }: { id: string; sd?: number }) {
 /** Ostidagi yumshoq soya */
 export function GroundShadow({ cx = 50, cy = 93, rx = 30, ry = 4, o = 0.45 }: { cx?: number; cy?: number; rx?: number; ry?: number; o?: number }) {
   const { id, url } = useIds();
+  const bare = useBare();
+  if (bare) return null;
   return (
     <>
       <defs>
@@ -134,7 +140,9 @@ export function Pearl({ cx, cy, r }: { cx: number; cy: number; r: number }) {
 
 /** To'rt qirrali yaltirash yulduzchasi */
 export function Glint({ x, y, s = 4, still, delay = 0, color = "#fff" }: { x: number; y: number; s?: number; still: boolean; delay?: number; color?: string }) {
+  const bare = useBare();
   const k = s * 0.22;
+  if (bare) return null;
   return (
     <path
       className={still ? undefined : "gift-twinkle"}
