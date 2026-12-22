@@ -41,10 +41,22 @@ export function normalizeAnswer(raw: string, keepCase = false): string {
   return keepCase ? s : s.toLowerCase();
 }
 
+// Son javobdan keyin yozilgan birlik yoki so'z («64 ta», «5 marta», «24px», «70%», «48 dp») — son baribir to'g'ri
+const NUM_TAIL = /^(-?\d+(?:[.,]\d+)?)\s*(ta|tа|marta|dona|px|pt|dp|%|foiz|sm|mb|kb|gb|bayt|bit|sekund|soniya|s)?$/i;
+
+/** Javob faqat son bo'lsa: o'quvchi yozgan son (birligi olib tashlangan) yoki null */
+function numericGiven(given: string, answer: string): string | null {
+  if (!/^-?\d+(\.\d+)?$/.test(answer.trim())) return null;
+  const m = normalizeAnswer(given).replace(/\s+(?=\d{3}\b)/g, "").match(NUM_TAIL);
+  return m ? m[1] : null;
+}
+
 /** Yozma javob to'g'rimi: qabul qilinadigan javoblardan biriga mos (bo'shliqlarsiz solishtirish ham) */
 export function isTextAnswerCorrect(given: string, answers: string[]): boolean {
   if (!normalizeAnswer(given)) return false;
   return answers.some((a) => {
+    const num = numericGiven(given, a);
+    if (num !== null && num === a.trim()) return true;
     const strict = caseMatters(a);
     const n = normalizeAnswer(a, strict);
     const g = normalizeAnswer(given, strict);

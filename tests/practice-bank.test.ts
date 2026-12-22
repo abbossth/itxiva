@@ -165,3 +165,22 @@ describe("mashq mantig'i", () => {
     expect(spread.filter((id) => cands.find((c) => c.id === id)!.topic === "a").length).toBeGreaterThanOrEqual(5);
   });
 });
+
+describe("yozma javob: son va birlik", () => {
+  it("son javobdan keyingi birlik qabul qilinadi, boshqa son esa yo'q", async () => {
+    const { isTextAnswerCorrect } = await import("@/lib/answer-match");
+    expect(isTextAnswerCorrect("64 ta", ["64"])).toBe(true);
+    expect(isTextAnswerCorrect("5 marta", ["5"])).toBe(true);
+    expect(isTextAnswerCorrect("24px", ["24"])).toBe(true);
+    expect(isTextAnswerCorrect("70 %", ["70"])).toBe(true);
+    expect(isTextAnswerCorrect("70 000", ["70000"])).toBe(true);
+    expect(isTextAnswerCorrect("65 ta", ["64"])).toBe(false);
+    expect(isTextAnswerCorrect("640", ["64"])).toBe(false);
+    expect(isTextAnswerCorrect("3", ["3.0"])).toBe(false);
+  });
+  it("qo'shimcha qabul qilinadigan javoblar bankka qo'shilgan", async () => {
+    const { BANK } = await import("@/lib/practice/bank");
+    const q = BANK.find((x) => x.key === "ux10.elements.a46c7c486c")!;
+    expect(isTextAnswerCorrect("CTA", q.answers!)).toBe(true);
+  });
+});

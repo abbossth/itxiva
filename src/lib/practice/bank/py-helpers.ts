@@ -4,7 +4,10 @@ import { code, distinct, rint, type TopicWriter } from "./helpers";
 
 /** «Natija qanday?» savoli: kod + to'g'ri javob + xato variantlar */
 export function out(t: TopicWriter, rand: () => number, level: 1 | 2 | 3, src: string, ans: string, wrongs: string[], why: string, tip?: string) {
-  t.c(level, `Natija qanday?\n${code(src)}`, distinct(ans, wrongs, () => `${ans} ${rint(rand, 1, 9)}`), why, tip);
+  // Xato variant yetmasa — ishonarli umumiy javoblar (avval «javob + tasodifiy son» edi, o'quvchilarga g'alati ko'rinardi)
+  const spare = ["Xato", "None", "Hech narsa chiqmaydi", `"${ans}"`, `${ans}${ans}`];
+  let k = 0;
+  t.c(level, `Natija qanday?\n${code(src)}`, distinct(ans, wrongs, () => spare[k++ % spare.length] ?? `${ans} ${rint(rand, 1, 9)}`), why, tip);
 }
 
 /** Yozma: «Natijani yozing» */

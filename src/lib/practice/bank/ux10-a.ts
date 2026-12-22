@@ -122,7 +122,10 @@ export const principles = topic("ux10", "principles", (t, rand) => {
     const r = contrastRatio(bg, fg);
     const pass = r >= 4.5;
     const big = r >= 3;
-    t.c(3, `Kontrast nisbati ≈ ${r.toFixed(1)}:1 (${label}). Bu oddiy (kichik) matn uchun WCAG AA talabiga javob beradimi?`, pass ? ["Ha — 4.5:1 dan yuqori", "Yo'q — kamida 7:1 kerak", "Faqat katta matn uchun", "Kontrast ahamiyatsiz"] : [big ? "Yo'q — oddiy matnga 4.5:1 kerak; faqat katta matn (3:1) uchun yetarli" : "Yo'q — hatto katta matn uchun ham 3:1 dan past", "Ha — har qanday kontrast yetadi", "Ha — 2:1 yetarli", "Kontrast ahamiyatsiz"], `Oddiy matn uchun AA chegarasi 4.5:1, katta matn uchun 3:1. ${r.toFixed(1)}:1 — ${pass ? "talabga javob beradi" : big ? "faqat katta matn uchun yetarli" : "yetarli emas"}.`, "Kontrastni Figma plaginlari yoki WebAIM Contrast Checker bilan tekshiring.");
+    // 1 xonagacha yaxlitlash chegarani kesib o'tsa (#777: 4.48 → «4.5»), 2 xona ko'rsatiladi — aks holda «4.5:1, lekin Yo'q» chalg'itadi
+    const r1 = Number(r.toFixed(1));
+    const shown = (r1 >= 4.5) !== pass || (r1 >= 3) !== big ? r.toFixed(2) : r.toFixed(1);
+    t.c(3, `Kontrast nisbati ≈ ${shown}:1 (${label}). Bu oddiy (kichik) matn uchun WCAG AA talabiga javob beradimi?`, pass ? ["Ha — 4.5:1 dan yuqori", "Yo'q — kamida 7:1 kerak", "Faqat katta matn uchun", "Kontrast ahamiyatsiz"] : [big ? "Yo'q — oddiy matnga 4.5:1 kerak; faqat katta matn (3:1) uchun yetarli" : "Yo'q — hatto katta matn uchun ham 3:1 dan past", "Ha — har qanday kontrast yetadi", "Ha — 2:1 yetarli", "Kontrast ahamiyatsiz"], `Oddiy matn uchun AA chegarasi 4.5:1, katta matn uchun 3:1. ${shown}:1 — ${pass ? "talabga javob beradi" : big ? "faqat katta matn uchun yetarli" : "yetarli emas"}.`, "Kontrastni Figma plaginlari yoki WebAIM Contrast Checker bilan tekshiring.");
   }
   // Tasodifiy: qaysi juftlik eng yuqori kontrastga ega
   const seen = new Set<string>();

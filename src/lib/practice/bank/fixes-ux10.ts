@@ -62,7 +62,7 @@ export const FIXES_UX10: Record<string, string[]> = {
   "ux10.principles.91af7aa110": ["Sichqoncha ishlata olmaydigan odamlar ham saytdan foydalana olishi uchun", "Saytni chiroyliroq va zamonaviyroq ko'rsatish uchun", "Faqat dasturchilar saytni tez sinab ko'rishi uchun", "Muhim emas — hamma sichqoncha yoki sensordan foydalanadi"],
   "ux10.principles.6acb48b8ca": ["=", "Xatoni «Session expired 0x45» ko'rinishida yozish", "Interfeysda faqat inglizcha texnik atamalar ishlatish", "Tushunarsiz bo'lmasligi uchun rasmlarni olib tashlash"],
   "ux10.principles.bc24c5db29": ["=", "Bitta aniq forma va bitta ko'zga tashlanadigan «Kirish» tugmasi", "Elementlar orasida yetarlicha bo'sh joy qoldirilgan sahifa", "Formada faqat zarur maydonlar: login va parol"],
-  "ux10.principles.be4f337417": ["=", ...C45],
+  "ux10.principles.97108ce9e6": ["=", ...C45],
   "ux10.principles.66bf981216": ["=", ...C3],
   "ux10.principles.d0d3f5c01c": ["=", ...C45],
   "ux10.principles.25f81d8021": ["=", ...C3],

@@ -29,6 +29,42 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-tests-fixed-2026-12-22",
+    date: "2026-12-22",
+    audience: "student",
+    badge: "Testlar",
+    title: "✅ Test savollari tekshirildi va tuzatildi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🔍",
+        title: "Xato deb aytgan savollaringiz ko'rib chiqildi",
+        text: "Barcha savollar qayta tekshirildi: Python va algoritm kodlari haqiqiy dasturda ishga tushirib solishtirildi. Ikki variant ham to'g'riga o'xshab qolgan savollar tuzatildi, kontrast savolidagi chalg'ituvchi raqam (#777 — aslida 4.48:1) aniq ko'rsatiladi, g'alati variantlar («abc 6» kabi) olib tashlandi.",
+      },
+      {
+        art: "emoji",
+        emoji: "✍️",
+        title: "Yozma javoblar endi kengroq qabul qilinadi",
+        text: "Son so'ralganda «64 ta», «5 marta», «24px», «70 %», «70 000» kabi yozsangiz ham to'g'ri hisoblanadi. Ba'zi savollarga qo'shimcha to'g'ri javoblar qo'shildi: masalan «CTA», «clone», «Ctrl+Alt+Del», «motherboard».",
+      },
+    ],
+  },
+  {
+    id: "mentor-tests-fixed-2026-12-22",
+    date: "2026-12-22",
+    audience: "mentor",
+    badge: "Testlar",
+    title: "✅ Savollar banki tekshiruvi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🧪",
+        title: "Bank to'liq tekshirildi",
+        text: "389 ta Python va 174 ta psevdokod savoli haqiqiy interpretatorda ishga tushirib tekshirildi — kalitlar to'g'ri. 4 ta namuna (imtihon) testining 100 ta javob kaliti ham to'g'ri. Tuzatildi: ikki ma'noli 4 ta ux10 savoli, #777 kontrast savoli (4.48:1 ko'rsatiladi, eski savol avtomatik almashtiriladi), g'alati distraktorlar. Yozma javobda son + birlik («64 ta», «24px») va qo'shimcha sinonimlar qabul qilinadi. Siz qo'lda tahrirlagan savollarga tegilmadi.",
+      },
+    ],
+  },
+  {
     id: "student-gifts-luxury-2026-12-22",
     date: "2026-12-22",
     audience: "student",

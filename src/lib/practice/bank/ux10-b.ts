@@ -55,7 +55,7 @@ export const color = topic("ux10", "color", (t, rand) => {
       const prompt = `Ekran maydoni ${area} birlik. 60-30-10 qoidasiga ko'ra ${which[0]} rang qancha maydonni egallaydi?`;
       if (seen.has(prompt)) continue;
       seen.add(prompt);
-      t.c(2, prompt, distinct(String((area * which[1]) / 100), [String((area * 60) / 100), String((area * 30) / 100), String((area * 10) / 100), String(area / 3)], () => String(area / 2)), `${area} × ${which[1]}% = ${(area * which[1]) / 100}.`);
+      t.c(2, prompt, distinct(String((area * which[1]) / 100), [String((area * 60) / 100), String((area * 30) / 100), String((area * 10) / 100), String(Math.round(area / 3))], () => String(Math.round(area / 2))), `${area} × ${which[1]}% = ${(area * which[1]) / 100}.`);
     }
   }
 });

@@ -45,7 +45,7 @@ export const LEVEL_UX10_A: Record<string, string[]> = {
   "ux10.principles.87269503fe": ["=", "Tizim holatining ko'rinishi (yuklanish va jarayonni foydalanuvchiga ko'rsatish)", "=", "="],
   "ux10.principles.5132562682": ["=", "Qizil rang chiroyli emas va foydalanuvchini qo'rqitib, saytdan chiqarib yuboradi", "=", "="],
   "ux10.principles.91af7aa110": ["=", "Saytni chiroyliroq, zamonaviyroq va tezroq ishlaydigan qilib ko'rsatish uchun", "=", "="],
-  "ux10.principles.be4f337417": CONTRAST,
+  "ux10.principles.97108ce9e6": CONTRAST,
   "ux10.principles.d0d3f5c01c": CONTRAST,
   "ux10.research.5341d7f940": ["=", "«Bizning ilova qulay va tushunarli, to'g'rimi? Fikringiz?»", "=", "="],
   "ux10.research.7240b4d75f": ["=", "Ideal ochiq savol — foydalanuvchini o'z fikrini erkin bildirishga undaydi", "=", "="],
