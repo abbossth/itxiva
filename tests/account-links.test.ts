@@ -13,7 +13,14 @@ describe("Hisob menyusi bandlari", () => {
     expect(links.find((l) => l.tab === "settings")?.keywords).toContain("parol");
   });
 
-  it("ustoz: profil, platforma, Telegram guruhlari, amallar tarixi", () => {
-    expect(accountLinksFor("mentor").map((l) => l.href)).toEqual(["/profile", "/mentor/settings", "/mentor/settings?tab=telegram", "/mentor/audit"]);
+  it("ustoz: profil, personaj, profil sozlamalari, platforma, Telegram guruhlari, amallar tarixi", () => {
+    expect(accountLinksFor("mentor").map((l) => l.href)).toEqual([
+      "/profile?tab=profile",
+      "/profile?tab=character",
+      "/profile?tab=settings",
+      "/mentor/settings",
+      "/mentor/settings?tab=telegram",
+      "/mentor/audit",
+    ]);
   });
 });

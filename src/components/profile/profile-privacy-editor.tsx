@@ -6,7 +6,7 @@ import { ChevronDown, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { saveProfilePrivacyAction } from "@/actions/profile-privacy.actions";
-import { ABOUT_MAX, PROFILE_FIELDS, type ProfilePrivacy } from "@/lib/profile-privacy";
+import { ABOUT_MAX, PROFILE_FIELDS, fieldsFor, type ProfilePrivacy } from "@/lib/profile-privacy";
 import { cn } from "@/lib/utils";
 
 /** O'quvchi: ommaviy profilda nima ko'rinadi va «O'zim haqimda». Profil sahifasida ham, Sozlamalarda ham */
@@ -15,7 +15,10 @@ export function ProfilePrivacyEditor({
   initialAbout,
   collapsible = false,
   profileHref,
+  role = "student",
 }: {
+  /** Ustozda — faqat ma'noli bandlar (o'zim haqimda, personaj, sovg'a, obuna, sana) */
+  role?: "mentor" | "student";
   initial: ProfilePrivacy;
   initialAbout: string;
   collapsible?: boolean;
@@ -29,8 +32,9 @@ export function ProfilePrivacyEditor({
   const [about, setAbout] = useState(initialAbout);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(!collapsible);
-  const dirty = about !== saved.about || PROFILE_FIELDS.some((f) => privacy[f.key] !== saved.privacy[f.key]);
-  const shown = PROFILE_FIELDS.filter((f) => privacy[f.key]).length;
+  const FIELDS = PROFILE_FIELDS.filter((f) => fieldsFor(role).includes(f.key));
+  const dirty = about !== saved.about || FIELDS.some((f) => privacy[f.key] !== saved.privacy[f.key]);
+  const shown = FIELDS.filter((f) => privacy[f.key]).length;
 
   const save = async () => {
     setBusy(true);
@@ -58,7 +62,7 @@ export function ProfilePrivacyEditor({
         <span className="min-w-0 flex-1">
           <span className="block font-bold text-slate-900 dark:text-slate-100">Profilim ko&apos;rinishi</span>
           <span className="block text-xs text-slate-500 dark:text-slate-400">
-            Boshqa o&apos;quvchilar nimani ko&apos;radi — o&apos;zingiz tanlang · {shown}/{PROFILE_FIELDS.length} ko&apos;rinadi
+            {role === "mentor" ? "O'quvchilar" : "Boshqa o'quvchilar"} nimani ko&apos;radi — o&apos;zingiz tanlang · {shown}/{FIELDS.length} ko&apos;rinadi
           </span>
         </span>
         {collapsible && <ChevronDown className={cn("h-5 w-5 shrink-0 text-slate-400 transition-transform", open && "rotate-180")} />}
@@ -82,7 +86,7 @@ export function ProfilePrivacyEditor({
           </label>
 
           <ul className="grid gap-2 sm:grid-cols-2">
-            {PROFILE_FIELDS.map((f) => {
+            {FIELDS.map((f) => {
               const on = privacy[f.key];
               return (
                 <li key={f.key}>

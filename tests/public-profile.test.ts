@@ -83,3 +83,16 @@ describe("profil sozlamalari: tozalash", () => {
     expect(cleanPrivacy({ photo: "yes", group: false })).toMatchObject({ photo: true, group: false, readiness: false });
   });
 });
+
+describe("ustoz profili", () => {
+  it("ustoz ham tanlaydi: o'quvchiga yashirilgani ko'rinmaydi, ustozning o'ziga «yashirilganlar» ro'yxati (faqat ustoz bandlari)", async () => {
+    const m = await User.create({ login: "ustoz_p", fullName: "Ustoz", role: "mentor", passwordHash: "x", about: "Python ustozi", profilePrivacy: { about: false, follows: false, group: false } });
+    const s = await User.create({ login: "oq_p", fullName: "O'quvchi", role: "student", passwordHash: "x" });
+    const asStudent = (await getPublicProfile(String(m._id), { userId: String(s._id), role: "student" }))!;
+    expect(asStudent).toMatchObject({ role: "mentor", about: "", followers: -1, look: null, privacy: null, hiddenFields: [] });
+    expect(asStudent.joinedAt).not.toBeNull();
+    const own = (await getPublicProfile(String(m._id), { userId: String(m._id), role: "mentor" }))!;
+    expect(own.about).toBe("Python ustozi");
+    expect(own.hiddenFields).toEqual(["about", "follows"]);
+  });
+});

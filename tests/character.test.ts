@@ -79,3 +79,24 @@ describe("amallar", () => {
     expect((await act.getMyCharacter())?.owned).toEqual([]);
   });
 });
+
+describe("ustoz personaji", () => {
+  it("hammasi ochiq: eng yuqori supa va kuch, coin yo'q; pullik qism saqlanadi va ochiq profilda ko'rinadi", async () => {
+    const m = await User.create({ login: "ustoz_c", fullName: "Ustoz", role: "mentor", passwordHash: "x" });
+    actAs(sessionFor(m));
+    const me = (await act.getMyCharacter())!;
+    expect(me).toMatchObject({ mentor: true, level: cat.MENTOR_LEVEL, power: cat.MAX_POWER, balance: 0, fresh: true });
+    expect(me.owned).toEqual(expect.arrayContaining([...cat.ALL_ITEM_KEYS]));
+    const paid = cat.CHAR_ITEMS.find((i) => i.slot === "skin" && i.price > 0)!;
+    const r = await act.saveCharacterAction({ ...me.look, skin: paid.id });
+    expect(r.success && r.data?.look.skin).toBe(paid.id);
+    expect(await CoinLedger.countDocuments({})).toBe(0);
+
+    const { getMentorLook } = await import("@/lib/character/mentor-look");
+    expect((await getMentorLook(String(m._id)))?.skin).toBe(paid.id);
+    const s = await User.create({ login: "oq_c", fullName: "O'quvchi", role: "student", passwordHash: "x" });
+    const { getPublicProfile } = await import("@/lib/public-profile");
+    const pub = (await getPublicProfile(String(m._id), { userId: String(s._id), role: "student" }))!;
+    expect(pub.look?.skin).toBe(paid.id);
+  });
+});

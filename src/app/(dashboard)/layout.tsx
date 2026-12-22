@@ -16,6 +16,7 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { User } from "@/lib/db/models/user.model";
 import { Promo } from "@/lib/db/models/promo.model";
 import { getStudentLevelState } from "@/actions/gamification.actions";
+import { getMentorLook } from "@/lib/character/mentor-look";
 import { getQuestsBadgeCount } from "@/actions/quest-review.actions";
 import { LevelUpModal } from "@/components/gamification/level-up-modal";
 import { WhatsNewModal } from "@/components/news/whats-new-modal";
@@ -62,7 +63,7 @@ export default async function DashboardLayout({
     unreadTotal({ userId: session.userId, role: session.role, groupId: session.groupId ?? null, fullName: session.fullName }).catch(() => 0),
     cookies(),
     getAppSettings(),
-    getStudentLevelState(),
+    session.role === "student" ? getStudentLevelState() : null,
     session.role === "student" ? pendingExamCount(session.userId, session.groupId).catch(() => 0) : 0,
   ]);
   // Balans va bezak sozlamasi daraja holati bilan birga o'qiladi; gamifikatsiya o'chiq bo'lsagina alohida so'rov
@@ -73,6 +74,8 @@ export default async function DashboardLayout({
         ? { spendableBalance: levelState.summary.balance, celebrationsEnabled: levelState.celebrationsEnabled }
         : await User.findById(session.userId).select("spendableBalance celebrationsEnabled").lean();
   const balance = session.role === "student" ? me?.spendableBalance ?? 0 : null;
+  // Ustoz personaji (yaratgan bo'lsa) — yuqoridagi avatarda yuzi
+  const look = levelState?.look ?? (session.role === "mentor" ? await getMentorLook(session.userId).catch(() => null) : null);
   const accentStyle = accentCss(settings.accent);
   const sidebarCollapsed = cookieStore.get(SIDEBAR_COOKIE)?.value === "1";
   const gamification = settings.gamification.enabled;
@@ -119,7 +122,7 @@ export default async function DashboardLayout({
       )}
 
       {/* Sticky Top Header */}
-      <Header user={session} balance={balance} ambience={ambience ?? undefined} level={studentLevel} look={levelState?.look ?? null} />
+      <Header user={session} balance={balance} ambience={ambience ?? undefined} level={studentLevel} look={look} />
 
       {/* Main body with sticky desktop sidebar */}
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
@@ -128,7 +131,7 @@ export default async function DashboardLayout({
           badges={badges}
           defaultCollapsed={sidebarCollapsed}
           level={levelState?.summary}
-          look={levelState?.look ?? null}
+          look={look}
           gamification={gamification}
         />
 

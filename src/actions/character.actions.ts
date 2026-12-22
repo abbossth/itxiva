@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { connectToDatabase } from "@/lib/db/connect";
 import { User } from "@/lib/db/models/user.model";
-import { requireStudent } from "@/lib/auth/guards";
+import { requireAuth, requireStudent } from "@/lib/auth/guards";
 import { awardCoins } from "@/lib/gamification/award";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { CHAR_SLOTS, MAX_POWER, POWER_STEPS, SLOT_LABELS, charItem, cleanLook, itemKey, type CharLook, type CharSlot } from "@/lib/character/catalog";
+import { ALL_ITEM_KEYS, CHAR_SLOTS, MAX_POWER, MENTOR_LEVEL, POWER_STEPS, SLOT_LABELS, charItem, cleanLook, itemKey, type CharLook, type CharSlot } from "@/lib/character/catalog";
 import { ensureCharacter } from "@/lib/character/grant";
-import { emoteKey, emoteOf } from "@/lib/character/emotes";
+import { EMOTES, emoteKey, emoteOf } from "@/lib/character/emotes";
 import type { ActionResult } from "./auth.actions";
 
 // O'quvchi personaji: ko'rish, saqlash, coin bilan qism sotib olish va "kuch" upgrade.
@@ -23,13 +23,23 @@ export interface MyCharacter {
   balance: number;
   /** Personaj hali birinchi marta saqlanmagan */
   fresh: boolean;
+  /** Ustoz: hamma narsa ochiq, coin yo'q */
+  mentor?: boolean;
 }
 
 async function loadMe(userId: string) {
-  return User.findById(userId).select("character level spendableBalance").lean();
+  return User.findById(userId).select("character level spendableBalance role").lean();
 }
 
+/** Ustoz uchun barcha buyum va harakatlar egalikda */
+const MENTOR_OWNED: readonly string[] = [...ALL_ITEM_KEYS, ...EMOTES.map((e) => emoteKey(e.id))];
+
 function view(u: NonNullable<Awaited<ReturnType<typeof loadMe>>>): MyCharacter {
+  if (u.role === "mentor") {
+    const raw = (u.character?.look ?? null) as Record<string, unknown> | null;
+    const owned = [...MENTOR_OWNED];
+    return { look: cleanLook(raw, owned, MENTOR_LEVEL, MAX_POWER, raw?.color), owned, power: MAX_POWER, level: MENTOR_LEVEL, balance: 0, fresh: !u.character?.updatedAt, mentor: true };
+  }
   const owned = u.character?.owned ?? [];
   const power = Math.max(0, Math.min(MAX_POWER, u.character?.power ?? 0));
   const level = Math.max(1, u.level ?? 1);
@@ -38,7 +48,7 @@ function view(u: NonNullable<Awaited<ReturnType<typeof loadMe>>>): MyCharacter {
 }
 
 export async function getMyCharacter(): Promise<MyCharacter | null> {
-  const session = await requireStudent();
+  const session = await requireAuth();
   await connectToDatabase();
   const u = await loadMe(session.userId);
   return u ? view(u) : null;
@@ -46,7 +56,7 @@ export async function getMyCharacter(): Promise<MyCharacter | null> {
 
 /** Ko'rinishni saqlash: faqat egalikdagi (yoki bepul ochilgan) qismlar */
 export async function saveCharacterAction(look: unknown): Promise<ActionResult<MyCharacter>> {
-  const session = await requireStudent();
+  const session = await requireAuth();
   await connectToDatabase();
   const u = await loadMe(session.userId);
   if (!u) return { success: false, message: "Foydalanuvchi topilmadi" };

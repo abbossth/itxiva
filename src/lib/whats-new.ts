@@ -29,6 +29,28 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "mentor-profile-character-2026-12-22",
+    date: "2026-12-22",
+    audience: "mentor",
+    badge: "Profil",
+    title: "Sizda ham personaj va o'quvchilardagi kabi profil",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🦸",
+        title: "Personajim — hammasi ochiq",
+        text: "«Mening profilim → Personajim» bo'limida o'z qahramoningizni yarating. Barcha kiyim, rang va harakatlar siz uchun bepul ochiq, supa va kuch eng yuqori darajada. Saqlagach, personaj yuzi yuqoridagi avataringizda va ochiq profilingizda ko'rinadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🪪",
+        title: "Profil, obunalar va nimani ko'rsatish",
+        text: "Profilingizda «O'zim haqimda» yozishingiz, obunachilar va obunalar ro'yxatini ochishingiz mumkin. «Profilim ko'rinishi» bo'limida o'quvchilar nimani ko'rishini o'zingiz tanlaysiz: «O'zim haqimda», personaj, sovg'alar, obunalar va qo'shilgan sana. «O'quvchilar qanday ko'radi» tugmasi profilingizni o'quvchi ko'zi bilan ochib beradi.",
+      },
+    ],
+    cta: { label: "Profilimni ochish", href: "/profile?tab=character" },
+  },
+  {
     id: "student-follow-lists-2026-12-22",
     date: "2026-12-22",
     audience: "student",

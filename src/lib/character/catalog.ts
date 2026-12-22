@@ -171,6 +171,10 @@ export const POWER_STEPS = [
 ] as const;
 export const MAX_POWER = POWER_STEPS.length;
 
+/** Ustoz personaji: hamma buyum ochiq, eng yuqori supa va kuch (ustozda coin iqtisodi yo'q) */
+export const MENTOR_LEVEL = 10;
+export const ALL_ITEM_KEYS: readonly string[] = CHAR_ITEMS.map(itemKey);
+
 /**
  * Narsa egalikda: sotib olingan yoki sovg'a qilingan (ro'yxatda) — darajadan qat'i nazar;
  * bepuli — darajasi yetganda.

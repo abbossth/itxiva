@@ -24,7 +24,7 @@ export interface AccountUser {
 
 /** O'quvchi personaji yuzi; personaj bo'lmasa — bosh harflar */
 export function AccountAvatar({ user, look, size = "sm" }: { user: AccountUser; look?: GameLook | null; size?: "sm" | "lg" }) {
-  if (look && user.role === "student") {
+  if (look) {
     const px = size === "lg" ? 52 : 34;
     return (
       <span

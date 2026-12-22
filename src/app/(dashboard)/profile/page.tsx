@@ -52,5 +52,21 @@ export default async function ProfilePage() {
     );
   }
 
-  return <ProfileView telegram={telegram} celebrationsEnabled={celebrationsEnabled} user={{ fullName, login }} />;
+  const me = new mongoose.Types.ObjectId(session.userId);
+  const [character, followers, following] = await Promise.all([
+    getMyCharacter().catch(() => null),
+    Follow.countDocuments({ followeeId: me }),
+    Follow.countDocuments({ followerId: me }),
+  ]);
+  return (
+    <ProfileView
+      telegram={telegram}
+      celebrationsEnabled={celebrationsEnabled}
+      user={{ id: session.userId, fullName, login }}
+      character={character}
+      privacy={cleanPrivacy(user?.profilePrivacy)}
+      about={cleanAbout(user?.about)}
+      follows={{ followers, following }}
+    />
+  );
 }

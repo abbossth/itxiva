@@ -74,7 +74,7 @@ export function PublicProfileView({ p, viewerIsMentor = false }: { p: PublicProf
     ...(p.gifts.total > 0 || p.isMe ? [{ label: "Sovg'a", value: p.gifts.total, hint: "Olingan sovg'alar" }] : []),
     ...(p.role === "student" && p.badges.length > 0 ? [{ label: "Nishon", value: p.badges.length, hint: "Yutuq nishonlari" }] : []),
   ];
-  const accent = p.level ? levelColor(p.level.level) : "#14b8a6";
+  const accent = p.role === "mentor" ? "#f59e0b" : p.level ? levelColor(p.level.level) : "#14b8a6";
   const tiles = [
     p.progress && p.level && {
       key: "level" as const,
@@ -218,7 +218,7 @@ export function PublicProfileView({ p, viewerIsMentor = false }: { p: PublicProf
             </div>
           ) : (
             <p className="mt-4 rounded-2xl bg-teal-50 px-3 py-2 text-xs text-teal-800 dark:bg-teal-500/10 dark:text-teal-200">
-              👀 Boshqalar profilingizni shunday ko&apos;radi. <PrivateTag /> belgili bo&apos;limlarni faqat siz (va ustoz) ko&apos;rasiz — quyida o&apos;zgartirish mumkin.
+              👀 Boshqalar profilingizni shunday ko&apos;radi. <PrivateTag /> belgili bo&apos;limlarni faqat siz{p.role === "student" ? " (va ustoz)" : ""} ko&apos;rasiz — quyida o&apos;zgartirish mumkin.
             </p>
           )}
           {viewerIsMentor && p.role === "student" && (
@@ -238,7 +238,7 @@ export function PublicProfileView({ p, viewerIsMentor = false }: { p: PublicProf
 
       <FollowListModal userId={p.id} name={p.name} kind={followList} counts={{ followers: follow.n, following: p.following }} onClose={() => setFollowList(null)} onKind={setFollowList} />
 
-      {p.isMe && p.privacy && p.role === "student" && <ProfilePrivacyEditor initial={p.privacy} initialAbout={p.about} collapsible />}
+      {p.isMe && p.privacy && <ProfilePrivacyEditor initial={p.privacy} initialAbout={p.about} role={p.role} collapsible />}
 
       {tiles.length > 0 && (
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">

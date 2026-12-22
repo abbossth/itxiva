@@ -166,9 +166,13 @@ export function CharacterEditor({ initial }: { initial: MyCharacter }) {
               { value: "3d", label: "3D", icon: <Box className="h-3.5 w-3.5" /> },
             ]}
           />
-          <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-xs font-bold">
-            <Coins className="h-3.5 w-3.5 text-amber-300" /> {formatNumberUz(me.balance)}
-          </span>
+          {me.mentor ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-bold text-amber-200">👑 Ustoz · hammasi ochiq</span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-xs font-bold">
+              <Coins className="h-3.5 w-3.5 text-amber-300" /> {formatNumberUz(me.balance)}
+            </span>
+          )}
         </div>
         <div className="relative mt-2">
           {view === "2d" || preview ? (

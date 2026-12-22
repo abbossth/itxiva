@@ -185,7 +185,9 @@ export function accountLinksFor(role: "mentor" | "student"): AccountLink[] {
     ];
   }
   return [
-    { href: "/profile", label: "Profil va Telegram", hint: "Ism, parol, bildirishnomalar", icon: User, keywords: "profil parol telegram bildirishnoma" },
+    { href: "/profile?tab=profile", tab: "profile", label: "Mening profilim", hint: "O'zim haqimda, obunalar, ko'rinish", icon: User, keywords: "profil obuna obunachi ozim haqimda maxfiylik" },
+    { href: "/profile?tab=character", tab: "character", label: "Personajim", hint: "Hamma kiyim va harakatlar ochiq", icon: Sparkles, keywords: "personaj qahramon character kiyim skin rang kuch emote avatar" },
+    { href: "/profile?tab=settings", tab: "settings", label: "Profil sozlamalari", hint: "Telegram, parol, salyut", icon: Settings, keywords: "profil parol telegram bildirishnoma salyut" },
     { href: "/mentor/settings", label: "Platforma sozlamalari", hint: "Chorak, davomat, gamifikatsiya", icon: SlidersHorizontal, keywords: "sozlama platforma chorak davomat gamifikatsiya bezak arxiv" },
     { href: "/mentor/settings?tab=telegram", label: "Telegram guruhlari", hint: "Bot qo'shilgan guruhlar", icon: Send, keywords: "telegram guruh bot eslatma" },
     { href: "/mentor/audit", label: "Amallar tarixi", hint: "Kim, qachon, nima qildi", icon: ShieldCheck, keywords: "audit tarix amallar log" },

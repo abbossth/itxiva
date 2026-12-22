@@ -8,7 +8,7 @@ import { getAppSettings } from "@/lib/settings";
 import { buildLevels, levelForXp } from "@/lib/gamification/levels";
 import { BADGES, type BadgeId, type BadgeTier } from "@/lib/gamification/badges";
 import { cleanStyle, isPremium, nameStyleOf, type NameStyle } from "@/lib/premium";
-import { cleanLook, gameLook, type GameLook } from "@/lib/character/catalog";
+import { ALL_ITEM_KEYS, MAX_POWER, MENTOR_LEVEL, cleanLook, gameLook, type GameLook } from "@/lib/character/catalog";
 import { groupShortName } from "@/lib/group-name";
 import { getDownloadPresignedUrl } from "@/lib/storage/r2";
 import { titleOf, type UserTitle } from "@/lib/titles";
@@ -21,7 +21,7 @@ import { Story } from "@/lib/db/models/story.model";
 import { levelProgress } from "@/lib/gamification/levels";
 import { effectiveStreak } from "@/lib/gamification/streak";
 import { dayKey } from "@/lib/gamification/periods";
-import { cleanAbout, cleanPrivacy, type ProfileField, type ProfilePrivacy } from "@/lib/profile-privacy";
+import { cleanAbout, cleanPrivacy, fieldsFor, type ProfileField, type ProfilePrivacy } from "@/lib/profile-privacy";
 import { courseForGrade } from "@/lib/practice/courses";
 import { getPracticeSettings } from "@/lib/practice/settings";
 
@@ -150,10 +150,10 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
 
   const owner2 = viewer.userId === String(u._id);
   const privacy = cleanPrivacy(u.profilePrivacy);
-  // Egasi va ustoz hammasini ko'radi; boshqalar — o'quvchi ruxsat berganini
-  const seesAll = owner2 || viewer.role === "mentor" || !student;
+  // Egasi va ustoz hammasini ko'radi; boshqalar — egasi ruxsat berganini (ustoz profilida ham)
+  const seesAll = owner2 || viewer.role === "mentor";
   const show = (k: ProfileField) => seesAll || privacy[k];
-  const hiddenFields = student && (owner2 || viewer.role === "mentor") ? (Object.keys(privacy) as ProfileField[]).filter((k) => !privacy[k]) : [];
+  const hiddenFields = owner2 || viewer.role === "mentor" ? fieldsFor(student ? "student" : "mentor").filter((k) => !privacy[k]) : [];
   const xpOn2 = settings.gamification.enabled;
   const levels = buildLevels(settings.gamification.levelThresholds);
   const prog = student && xpOn2 && show("level") ? levelProgress(u.xp ?? 0, levels) : null;
@@ -190,9 +190,15 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
     level: student && xpOn && show("level") ? (({ level, name }) => ({ level, name }))(levelForXp(u.xp ?? 0, buildLevels(settings.gamification.levelThresholds))) : null,
     style: isPremium(u.premiumUntil, now) ? nameStyleOf(cleanStyle(u.premiumStyle)) : null,
     title,
-    look: student && show("character") ? gameLook(cleanLook(raw, u.character?.owned ?? [], lvl, u.character?.power ?? 0, raw?.color), lvl) : null,
+    look: !show("character")
+      ? null
+      : student
+        ? gameLook(cleanLook(raw, u.character?.owned ?? [], lvl, u.character?.power ?? 0, raw?.color), lvl)
+        : u.character?.updatedAt
+          ? gameLook(cleanLook(raw, ALL_ITEM_KEYS, MENTOR_LEVEL, MAX_POWER, raw?.color), MENTOR_LEVEL)
+          : null,
     badges: !show("badges") ? [] : BADGES.filter((b) => best.has(b.id)).map((b) => ({ id: b.id, title: b.title, tier: best.get(b.id)! })),
-    joinedAt: student && show("joined") && u.createdAt ? new Date(u.createdAt).toISOString() : null,
+    joinedAt: show("joined") && u.createdAt ? new Date(u.createdAt).toISOString() : null,
     online: showOnline && isOnline(u.lastActiveAt, now),
     lastActiveAt: showOnline && u.lastActiveAt ? new Date(u.lastActiveAt).toISOString() : null,
     isMe: viewer.userId === String(u._id),

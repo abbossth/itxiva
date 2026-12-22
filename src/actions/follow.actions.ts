@@ -10,7 +10,7 @@ import { dropFollowing } from "@/lib/follows";
 import { Group } from "@/lib/db/models/group.model";
 import { groupShortName } from "@/lib/group-name";
 import { cleanPrivacy } from "@/lib/profile-privacy";
-import { cleanLook, gameLook, type GameLook } from "@/lib/character/catalog";
+import { ALL_ITEM_KEYS, MAX_POWER, MENTOR_LEVEL, cleanLook, gameLook, type GameLook } from "@/lib/character/catalog";
 
 type Result<T> = { success: true; data: T } | { success: false; error: string };
 const fail = (error: string): { success: false; error: string } => ({ success: false, error });
@@ -63,7 +63,7 @@ export async function getFollowListAction(
   const target = await User.findById(userId).select("role profilePrivacy").lean();
   if (!target) return fail("Topilmadi");
   const mentor = s.role === "mentor";
-  if (target.role === "student" && !mentor && s.userId !== userId && !cleanPrivacy(target.profilePrivacy).follows) return fail("Bu o'quvchi obunalarini yashirgan");
+  if (!mentor && s.userId !== userId && !cleanPrivacy(target.profilePrivacy).follows) return fail(target.role === "mentor" ? "Ustoz obunalarini yashirgan" : "Bu o'quvchi obunalarini yashirgan");
   const uid = new mongoose.Types.ObjectId(userId);
   const filter = kind === "followers" ? { followeeId: uid } : { followerId: uid };
   const skip = Math.max(0, Math.min(5000, Math.floor(Number(offset) || 0)));
@@ -94,7 +94,13 @@ export async function getFollowListAction(
         name: u.fullName,
         role: student ? "student" : "mentor",
         group: student && u.groupId && (mentor || p.group) ? groups.get(String(u.groupId)) ?? null : null,
-        look: student && (mentor || p.character) ? gameLook(cleanLook(raw, u.character?.owned ?? [], lvl, u.character?.power ?? 0, raw?.color), lvl) : null,
+        look: !(mentor || p.character)
+          ? null
+          : student
+            ? gameLook(cleanLook(raw, u.character?.owned ?? [], lvl, u.character?.power ?? 0, raw?.color), lvl)
+            : u.character?.updatedAt
+              ? gameLook(cleanLook(raw, ALL_ITEM_KEYS, MENTOR_LEVEL, MAX_POWER, raw?.color), MENTOR_LEVEL)
+              : null,
         viewerFollows: following.has(String(u._id)),
         isMe: String(u._id) === s.userId,
       },
