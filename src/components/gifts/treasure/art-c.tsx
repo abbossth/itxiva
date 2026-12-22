@@ -372,6 +372,7 @@ export function Hypercar({ still }: P) {
 /** Superyaxta — uch qavat, tonirovkali oyna kamarlari, xrom panjaralar, radar arkasi, O'zbekiston bayrog'i, suv akslari va ko'pik */
 export function Yacht({ still }: P) {
   const { id, url } = useIds();
+  const bare = useBare();
   const rail = (x1: number, x2: number, y: number, k: string) => (
     <g key={k}>
       <path d={`M${x1} ${y}H${x2}`} stroke="#e2e8f0" strokeWidth="0.4" />
@@ -396,7 +397,15 @@ export function Yacht({ still }: P) {
         <Metal id={id("gold")} kind="gold" x1={0} y1={0} x2={1} y2={0} />
         <Blur id={id("bl")} sd={0.8} />
       </defs>
-      {/* Dengiz */}
+      {/* Dengiz (3D da — chizilmaydi; o'rniga suv osti korpusi, vitrina modeli kabi) */}
+      {bare ? (
+        <>
+          <path d="M13 76.6 L84 76.6 Q83 80.6 76 82.4 Q62 84.4 44 84.4 Q26 84.2 18 81.6 Q14 80 13 76.6Z" fill="#7f1d1d" stroke="#450a0a" strokeWidth="0.35" />
+          <path d="M16 78.4 Q40 80.2 82 78.4" stroke="#b91c1c" strokeWidth="0.5" fill="none" opacity="0.8" />
+          <path d="M40 84.2 L44 89 L52 89 L54 84.2Z" fill="#475569" stroke="#1e293b" strokeWidth="0.3" />
+        </>
+      ) : (
+      <>
       <path d="M1 79 Q50 72 99 79 L99 91 Q50 98 1 91Z" fill={url("sea")} />
       <g opacity="0.35" filter={url("bl")}>
         <path d="M10 80 H88 L84 86 H14Z" fill="#0b1220" />
@@ -406,6 +415,8 @@ export function Yacht({ still }: P) {
       ))}
       {/* Ko'pik */}
       <path d="M86 76 Q92 74 98 77 Q93 79 86 78Z M4 76 Q10 78 16 77 Q10 80 2 79Z" fill="#fff" opacity="0.9" />
+      </>
+      )}
       {/* Korpus */}
       <path d="M4 61 L97 59 L91 73 Q89 77 84 77 L13 77 Q9 77 7 73Z" fill={url("hull")} stroke="#64748b" strokeWidth="0.4" />
       <path d="M7.6 72 L91.4 70.4 L90.6 73.4 Q88.8 76.6 84 76.6 H13.2 Q9.4 76.6 8 73.6Z" fill="#1e3a8a" />

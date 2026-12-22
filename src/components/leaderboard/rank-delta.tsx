@@ -42,7 +42,7 @@ export function RankDelta({ rank }: { rank: number }) {
   const up = delta > 0;
   return (
     <span
-      className={`rank-pop inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+      className={`rank-pop relative inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${
         up ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
       }`}
       title={up ? `${delta} pog'ona ko'tarildingiz` : `${-delta} pog'ona tushdingiz`}

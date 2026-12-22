@@ -343,7 +343,7 @@ export function ChatApp({
             <Bell className="h-4 w-4 shrink-0" /> Yangi xabarlar telefoningizga ham kelsin — yoqish
           </button>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+        <div className="relative min-h-0 flex-1 overflow-y-auto px-2 pb-2">
           {rooms === null &&
             [0, 1, 2, 3, 4].map((i) => (
               <div key={i} className="flex items-center gap-3 px-2 py-2.5">

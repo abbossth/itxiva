@@ -37,14 +37,24 @@ export class Gift3DScene {
   private start = performance.now();
   private last = performance.now();
   private alive = true;
+  /** Yon ko'rinishdagi transport (mashina, yaxta, samolyot): yupqaroq hajm, kichikroq tebranish */
+  private flat: boolean;
+  /** Bo'yoq: sariq/to'q sariq rang oltin metall emas, lakli bo'yoq (mashinalar) */
+  private paint: boolean;
+  private yawMax: number;
 
   constructor(
     private THREE: Three,
     private canvas: HTMLCanvasElement,
     art: HTMLCanvasElement,
     look: Gift3DLook,
-    RoomEnvironment: new () => T.Scene
+    RoomEnvironment: new () => T.Scene,
+    opts: Gift3DOptions = {}
   ) {
+    this.flat = !!opts.flat;
+    this.paint = !!opts.paint;
+    this.yawMax = this.flat ? 0.85 : 1.22;
+    if (this.flat) this.st.yaw = -0.3;
     const W = canvas.clientWidth || 300;
     const H = canvas.clientHeight || 300;
     this.reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -238,12 +248,13 @@ export class Gift3DScene {
         if (h < 0) h += 360;
       }
       let rough = 0.42, metal = 0;
-      if (h >= 26 && h <= 58 && s > 0.34 && v > 0.22) {
+      if (!this.paint && h >= 26 && h <= 58 && s > 0.34 && v > 0.22) {
         // Oltin / jez — haqiqiy metall
         metal = 1;
         rough = 0.2 + (1 - v) * 0.15;
       } else if (v < 0.14) rough = 0.16; // to'q oyna, lak
       else if (s < 0.1 && v > 0.6) rough = 0.3; // oq bo'yoq, chinni
+      else if (this.paint && s > 0.34) rough = 0.24; // lakli kuzov bo'yog'i
       orm.data[i * 4] = 255;
       orm.data[i * 4 + 1] = Math.round(rough * 255);
       orm.data[i * 4 + 2] = Math.round(metal * 255);
@@ -343,7 +354,8 @@ export class Gift3DScene {
     const geo = new THREE.PlaneGeometry(2.3, 2.3, GRID - 1, GRID - 1);
     const pos = geo.attributes.position as T.BufferAttribute;
     const depth = look === "common" ? 0.18 : look === "legendary" || look === "mythic" ? 0.3 : 0.22;
-    for (let i = 0; i < pos.count; i++) pos.setZ(i, h[i] * depth);
+    const dz = this.flat ? depth * 0.6 : depth;
+    for (let i = 0; i < pos.count; i++) pos.setZ(i, h[i] * dz);
     geo.computeVertexNormals();
     return geo;
   }
@@ -465,7 +477,7 @@ export class Gift3DScene {
     const dy = e.clientY - s.py;
     s.px = e.clientX;
     s.py = e.clientY;
-    s.yaw = clampYaw(s.yaw + dx * 0.012);
+    s.yaw = clampYaw(s.yaw + dx * 0.012, this.yawMax);
     s.vyaw = dx * 0.012;
     s.pitch = Math.max(-0.5, Math.min(0.5, s.pitch + dy * 0.008));
   };
@@ -485,9 +497,10 @@ export class Gift3DScene {
     if (!s.drag) {
       // Inersiya so'nadi, keyin old tomon atrofida yumshoq tebranish (±30°) — yassi yon tomoni ko'rinmaydi
       s.vyaw *= 0.9;
-      s.yaw = clampYaw(s.yaw + s.vyaw);
+      s.yaw = clampYaw(s.yaw + s.vyaw, this.yawMax);
       if (now >= s.idleAt) {
-        const sway = this.reduce ? -0.3 : Math.sin(t * 0.55) * 0.52;
+        const amp = this.flat ? 0.34 : 0.52;
+        const sway = this.reduce ? -0.3 : Math.sin(t * 0.55) * amp;
         s.yaw += (sway - s.yaw) * Math.min(1, dt * 0.0022);
       }
       s.pitch += (0.1 - s.pitch) * 0.03;
@@ -539,8 +552,10 @@ export class Gift3DScene {
   }
 }
 
-/** Surib aylantirish chegarasi: ±70° */
-const clampYaw = (y: number) => Math.max(-1.22, Math.min(1.22, y));
+/** Surib aylantirish chegarasi: ±70° (yon ko'rinishdagi transport — ±49°) */
+const clampYaw = (y: number, max: number) => Math.max(-max, Math.min(max, y));
+
+export type Gift3DOptions = { flat?: boolean; paint?: boolean };
 
 function canvasOf(n: number) {
   const c = document.createElement("canvas");

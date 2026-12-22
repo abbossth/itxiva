@@ -34,7 +34,7 @@ export function TitleTags({ title, className, compact = false }: { title: UserTi
         <span
           key={k}
           title={HINT[k](title)}
-          className={cn("inline-flex h-[18px] items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[10px] font-bold leading-none tracking-wide ring-1 ring-inset", TAGS[k].cls)}
+          className={cn("relative inline-flex h-[18px] items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[10px] font-bold leading-none tracking-wide ring-1 ring-inset", TAGS[k].cls)}
         >
           <span aria-hidden className="text-[10px]">{TAGS[k].icon}</span>
           {!compact && TAGS[k].label}

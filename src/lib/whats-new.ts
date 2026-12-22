@@ -29,6 +29,27 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-gift-3d-vehicles-chat-scroll-2026-12-22",
+    date: "2026-12-22",
+    audience: "student",
+    badge: "Tuzatishlar",
+    title: "🚗 Yaxta va mashinalar 3D da tabiiyroq, chat sahifasi endi pastga surilib ketmaydi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🛥️",
+        title: "Yaxta va mashinalar 3D ko'rinishda",
+        text: "Yaxta endi vitrina modeli kabi turadi: dengizsiz, qizil suv osti korpusi va kili bilan. Mashinalar yupqaroq chiziladi, g'ildiraklari shishib chiqmaydi. Sariq superkar oltin emas, haqiqiy lakli bo'yoqdek yaltiraydi.",
+      },
+      {
+        art: "emoji",
+        emoji: "💬",
+        title: "Chat sahifasi joyida turadi",
+        text: "Chat sahifasi ba'zan pastga surilib ketib, ostida bo'sh joy qolardi. Sababi ro'yxatdagi unvon belgilarida edi, endi tuzatildi.",
+      },
+    ],
+  },
+  {
     id: "student-gift-3d-jet-online-2026-12-22",
     date: "2026-12-22",
     audience: "student",

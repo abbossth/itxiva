@@ -2,11 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { GiftArtOnly } from "@/components/gifts/gift-visual";
-import { rarityOf, type GiftDef } from "@/lib/gifts";
+import { rarityOf, type GiftArt, type GiftDef } from "@/lib/gifts";
 import type { Gift3DScene } from "@/components/gifts/gift-3d-scene";
 import { BareCtx } from "@/components/gifts/treasure/kit";
 
 /** Qalinlik qatlamlari soni va oralig'i (px, size=170 uchun) */
+/** Yon ko'rinishdagi transport — yupqaroq hajm va kichikroq tebranish */
+const FLAT_ARTS = new Set<GiftArt>(["supercar-yellow", "supercar-red", "hypercar", "yacht", "private-jet"]);
+/** Kuzovi bo'yalgan — sariq rang oltin metall emas, lak */
+const PAINT_ARTS = new Set<GiftArt>(["supercar-yellow", "supercar-red", "hypercar"]);
+
 const LAYERS = 18;
 const GAP = 0.8;
 
@@ -140,7 +145,7 @@ export function Gift3D({ gift, size = 170 }: { gift: GiftDef; size?: number }) {
         const look = rarityOf(gift);
         const art = await mod.rasterizeGift(src.current?.querySelector("svg") ?? null, gift.emoji, mod.texSizeFor(look));
         if (cancelled || !cv.current) return;
-        scene = new mod.Gift3DScene(THREE, cv.current, art, look, envMod.RoomEnvironment);
+        scene = new mod.Gift3DScene(THREE, cv.current, art, look, envMod.RoomEnvironment, { flat: !!gift.art && FLAT_ARTS.has(gift.art), paint: !!gift.art && PAINT_ARTS.has(gift.art) });
         ro = new ResizeObserver(() => scene?.resize());
         ro.observe(cv.current);
         setState("ok");
