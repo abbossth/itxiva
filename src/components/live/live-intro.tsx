@@ -30,7 +30,7 @@ export function ModeIntro({ mode, ms, sound = true, compact = false }: { mode: L
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[80] flex flex-col items-center justify-center overflow-hidden px-6 text-center text-white" style={themeBackground(mode)}>
+    <div data-scroll-lock className="fixed inset-0 z-[80] flex flex-col items-center justify-center overflow-hidden px-6 text-center text-white" style={themeBackground(mode)}>
       <ThemeDecor mode={mode} />
       <div className="relative flex flex-col items-center">
         <div className="relative mb-4 flex items-center justify-center">

@@ -1131,6 +1131,7 @@ function InstantCamera({
 
   return (
     <div
+      data-scroll-lock
       className="fixed inset-0 z-[85] flex items-center justify-center"
       style={{ backgroundColor: `rgba(0,0,0,${(1 - Math.min(dy, 320) / 420).toFixed(3)})` }}
       role="dialog"
@@ -1519,7 +1520,7 @@ function MyInstants({ items, canPost, onOpen, onShoot, onClose }: { items: Story
   }, [onClose]);
   const list = items.map((it, i) => ({ it, i })).reverse();
   return (
-    <div className="fixed inset-0 z-[80] flex justify-center bg-black/95" role="dialog" aria-label="Mening instantlarim">
+    <div data-scroll-lock className="fixed inset-0 z-[80] flex justify-center bg-black/95" role="dialog" aria-label="Mening instantlarim">
       <div className="flex h-full max-h-[100dvh] w-full max-w-md flex-col">
         <div className="flex items-center gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
           <button type="button" onClick={onClose} aria-label="Yopish" className="grid h-10 w-10 cursor-pointer place-items-center rounded-full hover:bg-white/10">
@@ -1827,6 +1828,7 @@ function StoryViewer({
   };
   return (
     <div
+      data-scroll-lock
       className="fixed inset-0 z-[80] flex items-center justify-center"
       style={{ backgroundColor: `rgba(0,0,0,${(0.95 * (1 - Math.min(dy, 320) / 420)).toFixed(3)})` }}
       role="dialog"

@@ -181,6 +181,7 @@ export function VideoNoteRecorder({
   const C = 2 * Math.PI * R;
   return (
     <div
+      data-scroll-lock
       className={cn("fixed inset-0 z-[90] flex flex-col items-center justify-center gap-6 bg-black/80 backdrop-blur-sm", hold && "pointer-events-none select-none bg-black/60")}
       role="dialog"
       aria-label="Video xabar yozish"

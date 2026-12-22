@@ -4,6 +4,7 @@ import * as React from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Portal } from "./portal";
+import { useScrollLock } from "@/lib/scroll-lock";
 
 export interface BottomSheetProps {
   isOpen: boolean;
@@ -29,17 +30,10 @@ export function BottomSheet({
         onClose();
       }
     };
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-      window.addEventListener("keydown", handleKeyDown);
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-      window.removeEventListener("keydown", handleKeyDown);
-    };
+    if (isOpen) window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
+  useScrollLock(isOpen);
 
   if (!isOpen) return null;
 
@@ -85,7 +79,7 @@ export function BottomSheet({
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto pt-3">
+        <div className="flex-1 overflow-y-auto overscroll-contain pt-3">
           {children}
         </div>
       </div>

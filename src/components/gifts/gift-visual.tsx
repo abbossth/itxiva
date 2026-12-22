@@ -33,6 +33,15 @@ export function GiftVisual({ gift, size = 56, still = false, className }: { gift
   );
 }
 
+/** Faqat sovg'aning o'zi (nur, uchqun, tebranishsiz) — 3D ko'rinish qatlamlari uchun */
+export function GiftArtOnly({ gift, size, still = true }: { gift: Pick<GiftDef, "emoji" | "art">; size: number; still?: boolean }) {
+  return (
+    <span className="grid place-items-center" style={{ width: size, height: size }} aria-hidden>
+      {gift.art ? <Art art={gift.art} still={still} /> : <span className="leading-none" style={{ fontSize: size * 0.78 }}>{gift.emoji}</span>}
+    </span>
+  );
+}
+
 /** Afsonaviy sovg'a atrofida miltillovchi uchqunlar */
 function Sparkles() {
   const pts = [

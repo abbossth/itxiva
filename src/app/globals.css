@@ -1494,3 +1494,23 @@ h1,
   .gift-pulse, .gift-float, .gift-rays, .gift-twinkle, .gift-shine, .gift-snow, .gift-flicker, .gift-burst, .gift-spin, .gift-tick, .gift-wing, .gift-hue, .treasure-frame, .honor-shine::after, .treasure-card, .treasure-wobble, .treasure-gleam, .shop-card, .shop-rays { animation: none; }
   .treasure-spark { display: none; }
 }
+
+/* Oyna (modal) yoki to'liq ekranli panel ochiq bo'lsa — orqadagi sahifa aylanmaydi.
+   html'da overflow-x: clip bor, shuning uchun qulf html'ning o'ziga qo'yiladi (body'niki viewport'ga o'tmaydi). */
+html:has([aria-modal="true"]),
+html:has([data-scroll-lock]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+/* Telefonda «Xabarlar» paneli butun ekranni egallaydi — orqasi aylanmasin */
+@media (max-width: 767px) {
+  html:has([data-chat-dock-open]) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+}
+/* Ichki scroll oxiriga yetganda aylantirish orqadagi sahifaga «o'tib» ketmasin (modal, chat, ro'yxatlar) */
+.overflow-y-auto,
+.overflow-auto {
+  overscroll-behavior: contain;
+}

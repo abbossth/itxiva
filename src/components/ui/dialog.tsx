@@ -4,6 +4,7 @@ import * as React from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Portal } from "./portal";
+import { useScrollLock } from "@/lib/scroll-lock";
 
 interface DialogContextValue {
   isOpen: boolean;
@@ -44,15 +45,10 @@ export function Dialog({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") handleClose();
     };
-    if (isActualOpen) {
-      document.body.style.overflow = "hidden";
-      window.addEventListener("keydown", handleKeyDown);
-    }
-    return () => {
-      document.body.style.overflow = "unset";
-      window.removeEventListener("keydown", handleKeyDown);
-    };
+    if (isActualOpen) window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isActualOpen, handleClose]);
+  useScrollLock(isActualOpen);
 
   if (!isActualOpen) return null;
 
@@ -75,7 +71,7 @@ export function Dialog({
         />
         <div
           className={cn(
-            "relative w-full rounded-2xl bg-white dark:bg-surface border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-2xl z-10 max-h-[90dvh] overflow-y-auto animate-in zoom-in-95",
+            "relative w-full rounded-2xl bg-white dark:bg-surface border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-2xl z-10 max-h-[90dvh] overflow-y-auto overscroll-contain animate-in zoom-in-95",
             maxWidths
           )}
           role="dialog"
@@ -136,7 +132,7 @@ export function DialogContent({
   return (
     <div
       className={cn(
-        "relative w-full rounded-2xl bg-white dark:bg-surface border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-2xl z-10 max-h-[90dvh] overflow-y-auto animate-in zoom-in-95",
+        "relative w-full rounded-2xl bg-white dark:bg-surface border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-2xl z-10 max-h-[90dvh] overflow-y-auto overscroll-contain animate-in zoom-in-95",
         className
       )}
       role="dialog"

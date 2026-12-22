@@ -5,6 +5,7 @@ import { Gift as GiftIcon, Search, ShoppingBag, X } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { GiftVisual, HonorTag } from "@/components/gifts/gift-visual";
+import { Gift3D } from "@/components/gifts/gift-3d";
 import { COLLECTION_LABEL, RARITY_STAGE, RARITY_TEXT } from "@/components/gifts/gift-styles";
 import { searchChatPeopleAction, type ChatPerson } from "@/actions/chat.actions";
 import { GIFT_MESSAGE_MAX, RARITY_LABEL, collectionOf, rarityOf, sellerShare, type GiftDef } from "@/lib/gifts";
@@ -60,6 +61,7 @@ export function ShopGiftModal({
   const [to, setTo] = useState<ChatPerson | null>(null);
   const [msg, setMsg] = useState("");
   const [anon, setAnon] = useState(false);
+  const [three, setThree] = useState(false);
 
   useEffect(() => {
     if (mode !== "friend" || to) return;
@@ -96,9 +98,14 @@ export function ShopGiftModal({
         <span className={cn("absolute left-4 top-4 rounded-full px-2.5 py-1 text-xs font-black", soldOut ? "bg-slate-500 text-white" : "bg-rose-500 text-white shadow-[0_0_12px_rgba(244,63,94,0.6)]")}>
           {soldOut ? "Tugadi" : limit === 1 ? "Dunyoda yagona" : `${left} / ${limit} qoldi`}
         </span>
-        <div className="relative">
-          <GiftVisual gift={gift} size={170} still={soldOut} />
-        </div>
+        <div className="relative grid min-h-[204px] place-items-center">{three ? <Gift3D gift={gift} size={170} /> : <GiftVisual gift={gift} size={170} still={soldOut} />}</div>
+        <button
+          type="button"
+          onClick={() => setThree((v) => !v)}
+          className="absolute bottom-3 right-3 z-10 inline-flex cursor-pointer items-center gap-1 rounded-full bg-black/35 px-3 py-1 text-xs font-black text-white shadow backdrop-blur transition hover:bg-black/50"
+        >
+          {three ? "✨ Oddiy" : "🧊 3D ko'rish"}
+        </button>
         <h2 className={cn("relative mt-6 text-center text-2xl font-black tracking-tight", dark ? "text-white" : "text-slate-900 dark:text-white")}>{gift.title}</h2>
         <div className="relative mt-1.5 flex flex-wrap items-center justify-center gap-2">
           <span className={cn("text-xs font-black uppercase tracking-[0.18em]", RARITY_TEXT[r])}>{RARITY_LABEL[r]}</span>

@@ -25,6 +25,7 @@ import { cachedSearchIndex, loadSearchIndex } from "./search-index";
 import { logoutAction } from "@/actions/auth.actions";
 import { highlightRanges, queryTokens, rankItems, type SearchItem, type SearchKind } from "@/lib/search";
 import { cn } from "@/lib/utils";
+import { useScrollLock } from "@/lib/scroll-lock";
 
 type GroupId = SearchKind | "page" | "action" | "recent";
 
@@ -239,12 +240,8 @@ export function CommandPalette({
   useEffect(() => {
     if (!open) return;
     inputRef.current?.focus();
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
   }, [open]);
+  useScrollLock(open);
 
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-index="${activeIndex}"]`)?.scrollIntoView({ block: "nearest" });

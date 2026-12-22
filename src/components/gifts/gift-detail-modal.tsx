@@ -7,6 +7,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { GiftVisual, HonorTag } from "@/components/gifts/gift-visual";
+import { Gift3D } from "@/components/gifts/gift-3d";
 import { COLLECTION_LABEL, RARITY_STAGE, RARITY_TEXT } from "@/components/gifts/gift-styles";
 import { setGiftHiddenAction } from "@/actions/gift.actions";
 import { buyListedGiftAction, listGiftAction, unlistGiftAction } from "@/actions/gift-market.actions";
@@ -35,10 +36,12 @@ export function GiftDetailModal({
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<"sell" | "buy" | null>(null);
+  const [three, setThree] = useState(false);
   const def = item ? giftOf(item.gift) : null;
   const close = () => {
     if (busy) return;
     setConfirm(null);
+    setThree(false);
     onClose();
   };
   if (!item || !def) return <Modal isOpen={false} onClose={onClose}>{null}</Modal>;
@@ -95,7 +98,14 @@ export function GiftDetailModal({
             <Tag className="h-3 w-3" /> Sotuvda
           </span>
         )}
-        <GiftVisual gift={def} size={150} />
+        <div className="grid min-h-[180px] place-items-center">{three ? <Gift3D gift={def} size={150} /> : <GiftVisual gift={def} size={150} />}</div>
+        <button
+          type="button"
+          onClick={() => setThree((v) => !v)}
+          className="absolute bottom-3 right-3 z-10 inline-flex cursor-pointer items-center gap-1 rounded-full bg-black/35 px-3 py-1 text-xs font-black text-white shadow backdrop-blur transition hover:bg-black/50"
+        >
+          {three ? "✨ Oddiy" : "🧊 3D ko'rish"}
+        </button>
         <h2 className={cn("mt-6 text-center text-2xl font-black tracking-tight", dark ? "text-white" : "text-slate-900 dark:text-white")}>{def.title}</h2>
         <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
           <span className={cn("text-xs font-black uppercase tracking-[0.18em]", RARITY_TEXT[r])}>{RARITY_LABEL[r]}</span>

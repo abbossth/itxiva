@@ -29,6 +29,42 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-gift-3d-2026-12-22",
+    date: "2026-12-22",
+    audience: "student",
+    badge: "Sovg'alar",
+    title: "🧊 Sovg'alarni 3D da ko'ring",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🧊",
+        title: "Aylantirib, har tomondan",
+        text: "Sovg'ani bosib oching va «🧊 3D ko'rish» tugmasini bosing: sovg'a qalinlashadi va aylanadi. Barmoq yoki sichqoncha bilan surib, istalgan tomondan ko'ring. Profildagi, bozordagi va do'kondagi sovg'alarda ishlaydi.",
+      },
+      {
+        art: "emoji",
+        emoji: "📱",
+        title: "Oyna ochiq bo'lsa orqa sahifa endi aylanmaydi",
+        text: "Telefonda oyna yoki «Xabarlar» ochiq paytda pastga aylantirsangiz, orqadagi sahifa ham surilib ketardi. Tuzatildi: endi faqat oynaning o'zi aylanadi.",
+      },
+    ],
+  },
+  {
+    id: "mentor-scroll-lock-2026-12-22",
+    date: "2026-12-22",
+    audience: "mentor",
+    badge: "Tuzatish",
+    title: "📱 Oyna ochiq bo'lsa orqa sahifa aylanmaydi · sovg'alar 3D",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🛠️",
+        title: "Scroll muammosi tuzatildi",
+        text: "Modal, chat paneli (telefonda), rasm ko'ruvchi, instantlar va boshqa to'liq ekranli oynalar ochiq paytda orqadagi sahifa endi qimirlamaydi. Ichki ro'yxat oxiriga yetganda ham aylantirish orqaga o'tmaydi. Sovg'a oynalarida «🧊 3D ko'rish» qo'shildi.",
+      },
+    ],
+  },
+  {
     id: "student-gift-shop-2026-12-22",
     date: "2026-12-22",
     audience: "student",

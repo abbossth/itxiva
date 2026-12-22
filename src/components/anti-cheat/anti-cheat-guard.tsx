@@ -181,7 +181,7 @@ export function AntiCheatGuard({ context, refId, watermark, enabled = true, clas
       {children}
       {watermark && <Watermark text={watermark} />}
       {hidden && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/70 p-6 text-center backdrop-blur-xl">
+        <div data-scroll-lock className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/70 p-6 text-center backdrop-blur-xl">
           <div className="max-w-sm rounded-3xl bg-slate-900 p-6 text-white shadow-2xl ring-1 ring-rose-400/40">
             <p className="text-4xl">🛡️</p>
             <p className="mt-2 text-lg font-black">{hidden}</p>

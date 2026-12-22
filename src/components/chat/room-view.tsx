@@ -1791,7 +1791,7 @@ export function RoomView({
 
       {/* Rasmni katta ko'rish */}
       {lightbox && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4" onClick={() => setLightbox(null)} role="dialog" aria-label="Rasm">
+        <div data-scroll-lock className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4" onClick={() => setLightbox(null)} role="dialog" aria-label="Rasm">
           <button onClick={() => setLightbox(null)} aria-label="Yopish" className="absolute right-4 top-4 cursor-pointer rounded-full bg-white/10 p-2 text-white hover:bg-white/20">
             <X className="h-6 w-6" />
           </button>

@@ -6,6 +6,7 @@ import { cn, formatNumberUz } from "@/lib/utils";
 import { isTeamAdventure, teamAdventureMetric } from "@/lib/live-game/team-adventures";
 import type { LiveGameMode } from "@/lib/db/models/live-game.model";
 import { MODE_THEMES, themeBackground } from "@/lib/live-game/themes";
+import { useScrollLock } from "@/lib/scroll-lock";
 
 // Jonli o'yin ekranlari uchun umumiy ranglar va kichik bo'laklar (proyektor va o'quvchi telefoni).
 
@@ -161,14 +162,7 @@ export function ImmersiveFrame({
   const declined = useRef(false);
 
   // Orqadagi sahifa aylanmasin
-  useEffect(() => {
-    if (!immersive) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [immersive]);
+  useScrollLock(immersive);
 
   useEffect(() => {
     const onChange = () => {
