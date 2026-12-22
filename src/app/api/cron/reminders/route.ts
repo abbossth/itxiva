@@ -16,6 +16,7 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { applyLessonDateFixes } from "@/lib/lesson-plan-fixes";
 import { autoPublishTodayLessons } from "@/lib/auto-publish";
 import { remindPendingExams } from "@/lib/exams/pending";
+import { sendHomeworkCountdownReminders } from "@/lib/homework-countdown";
 
 // Har 5 daqiqada GitHub Actions chaqiradi (.github/workflows/lesson-reminders.yml):
 // Vercel'ning bepul tarifida cron kuniga bir martadan ortiq ishlamaydi.
@@ -106,7 +107,12 @@ export async function GET(req: NextRequest) {
       console.error("Exam reminder error:", error);
       return null;
     });
-    return NextResponse.json({ ok: true, officialExam, telegramGroups, readyPenalty, examsFinalized, examReminders, lessons, closedSessions, homeworkPenalties, liveGames, studentLobbies, dailyGame, birthdays, gamificationFixes, lessonDateFix, autoPublished });
+    // Uyga vazifa: topshirmaganlarga 10, 7, 5, 3 va 1 kun qolganda «ITXiva» chatida eslatma (9:00–21:00)
+    const homeworkCountdown = await sendHomeworkCountdownReminders().catch((error) => {
+      console.error("Homework countdown error:", error);
+      return null;
+    });
+    return NextResponse.json({ ok: true, homeworkCountdown, officialExam, telegramGroups, readyPenalty, examsFinalized, examReminders, lessons, closedSessions, homeworkPenalties, liveGames, studentLobbies, dailyGame, birthdays, gamificationFixes, lessonDateFix, autoPublished });
   } catch (error) {
     console.error("Reminder cron error:", error);
     return NextResponse.json({ ok: false }, { status: 500 });

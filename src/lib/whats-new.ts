@@ -29,6 +29,36 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-hw-countdown-2026-12-22",
+    date: "2026-12-22",
+    audience: "student",
+    badge: "Vazifalar",
+    title: "⏰ Vazifa muddatini endi unutmaysiz",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⏰",
+        title: "10, 7, 5, 3 va 1 kun qolganda eslatma",
+        text: "Topshirilmagan uyga vazifangiz bo'lsa, «ITXiva» chatiga eslatma keladi: muddatga 10, 7, 5, 3 va 1 kun qolganda (ertalab 9:00 dan keyin). Bir kunda bir nechta vazifa bo'lsa — bitta xabarda. Topshirgan vazifangiz uchun eslatma kelmaydi.",
+      },
+    ],
+  },
+  {
+    id: "mentor-hw-countdown-2026-12-22",
+    date: "2026-12-22",
+    audience: "mentor",
+    badge: "Vazifalar",
+    title: "⏰ Vazifa muddatiga avtomatik eslatmalar",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⏰",
+        title: "O'quvchilarga 10/7/5/3/1 kun qolganda",
+        text: "Nashr qilingan dars vazifasini hali topshirmagan (yoki qaytarilgan) o'quvchilarga «ITXiva» tizim chatidan eslatma boradi: muddatga 10, 7, 5, 3 va 1 kun qolganda, Toshkent vaqti bilan 9:00–21:00 orasida, har bosqich bir marta. Muddatni o'zgartirsangiz, sanoq yangi muddat bo'yicha qaytadan boshlanadi.",
+      },
+    ],
+  },
+  {
     id: "student-gift-3d-2026-12-22",
     date: "2026-12-22",
     audience: "student",
