@@ -141,7 +141,7 @@ export function DialogContent({
       {ctx && (
         <button
           onClick={ctx.onClose}
-          className="absolute top-4 right-4 p-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          className="absolute top-4 right-4 z-20 p-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           aria-label="Yopish"
         >
           <X className="w-5 h-5" />

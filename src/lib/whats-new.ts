@@ -29,6 +29,27 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-gift-picker-2026-12-22",
+    date: "2026-12-22",
+    audience: "student",
+    badge: "Sovg'alar",
+    title: "🎁 Sovg'a tanlash qulayroq bo'ldi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎁",
+        title: "Tablar va arzondan qimmatga",
+        text: "Sovg'a berish oynasida endi uchta tab bor: «Hammasi», «Oddiy» va «💎 Unikal» (sanoqli). Sovg'alar arzondan qimmatga tartiblangan. Tanlaganingiz pastda katta ko'rinadi, tilak va anonim yuborish shu yerda.",
+      },
+      {
+        art: "emoji",
+        emoji: "🪙",
+        title: "Coin yetmasa — aytib qo'yadi",
+        text: "Sovg'alar endi xira bo'lib bloklanmaydi: istalganini tanlab ko'rishingiz mumkin. Coin yetmasa, «Mablag' yetarli emas: yana N coin kerak» deb aytadi. Do'kondagi va bozordagi sovg'a oynalari ham tartibli bo'ldi.",
+      },
+    ],
+  },
+  {
     id: "student-ready-penalty-90-2026-12-22",
     date: "2026-12-22",
     audience: "student",

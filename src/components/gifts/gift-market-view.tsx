@@ -130,7 +130,7 @@ export function GiftMarketView({ data }: { data: MarketData }) {
                         </Button>
                       </div>
                     ) : (
-                      <Button type="button" size="sm" variant="gold" className="mt-2 w-full gap-1" disabled={poor} onClick={() => setConfirm(l.id)}>
+                      <Button type="button" size="sm" variant="gold" className="mt-2 w-full gap-1" onClick={() => (poor ? toast.error(`Mablag' yetarli emas: yana ${formatNumberUz(l.price - (balance ?? 0))} coin kerak`) : setConfirm(l.id))}>
                         <Tag className="h-3.5 w-3.5" /> {l.price} coin
                       </Button>
                     ))}

@@ -5,13 +5,12 @@ import { useRouter } from "next/navigation";
 import { EyeOff, Gift as GiftIcon, MessageCircle, UserCheck, UserPlus } from "lucide-react";
 import type { ProfileGift, PublicProfile } from "@/lib/public-profile";
 import { GiftDetailModal } from "@/components/gifts/gift-detail-modal";
+import { GiftPickerModal } from "@/components/gifts/gift-picker-modal";
 import { RARITY_CARD, RARITY_TEXT } from "@/components/gifts/gift-styles";
 import { openDirectChatAction } from "@/actions/chat.actions";
-import { sendGiftAction } from "@/actions/gift.actions";
 import { setFollowAction } from "@/actions/follow.actions";
-import { GIFTS, GIFT_COLLECTIONS, GIFT_MESSAGE_MAX, RARITY_LABEL, collectionOf, giftOf, rarityOf, type GiftCollection } from "@/lib/gifts";
+import { RARITY_LABEL, giftOf, rarityOf } from "@/lib/gifts";
 import { GiftVisual, HonorTag } from "@/components/gifts/gift-visual";
-import { Modal } from "@/components/ui/modal";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -320,33 +319,12 @@ function PrivateTag({ mentor = false }: { mentor?: boolean }) {
 /** Olingan sovg'alar va «Sovg'a yuborish» */
 function GiftShelf({ p, onOpen }: { p: PublicProfile; onOpen: (g: ProfileGift) => void }) {
   const router = useRouter();
-  const { toast } = useToast();
   const [open, setOpen] = useState(false);
-  const [pick, setPick] = useState<string | null>(null);
-  const [tab, setTab] = useState<GiftCollection | "all">("all");
-  const [msg, setMsg] = useState("");
-  const [anon, setAnon] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [balance, setBalance] = useState(p.viewerBalance);
   const canSend = balance !== null;
   const self = p.isMe;
   const first = p.name.split(" ")[0];
   if (!canSend && p.gifts.total === 0) return null;
-  const chosen = GIFTS.find((g) => g.id === pick) ?? null;
-  const send = async () => {
-    if (!chosen) return;
-    setBusy(true);
-    const r = await sendGiftAction(p.id, chosen.id, self ? "" : msg, !self && anon);
-    setBusy(false);
-    if (!r.success) return toast.error(r.error);
-    setBalance(r.data.balance);
-    setOpen(false);
-    setPick(null);
-    setMsg("");
-    setAnon(false);
-    toast.success(self ? `${chosen.emoji} ${chosen.title} — endi sizniki!` : `${chosen.emoji} ${chosen.title} yuborildi!${anon ? " (anonim)" : " Chatiga xabar ham bordi"}`);
-    router.refresh();
-  };
   return (
     <section className="rounded-3xl border border-slate-200/80 bg-white p-5 dark:border-slate-800/80 dark:bg-surface sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -416,96 +394,21 @@ function GiftShelf({ p, onOpen }: { p: PublicProfile; onOpen: (g: ProfileGift) =
         </>
       )}
 
-      <Modal isOpen={open} onClose={() => !busy && setOpen(false)} title={self ? "Sovg'a sotib olish" : `${first}ga sovg'a`} maxWidth="lg">
-        <div className="space-y-4">
-          <p className="text-xs text-slate-500">
-            Balansingiz: <b className="tabular-nums text-slate-800 dark:text-slate-100">{balance ?? 0}</b> coin. Oddiy sovg&apos;ani qaytarib bo&apos;lmaydi. Unikal va noyob sovg&apos;ani (1–10 nusxa) esa keyin «Sovg&apos;a bozori»da sotish mumkin (sizga 80%).
-          </p>
-          <div role="tablist" aria-label="To'plamlar" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
-            {GIFT_COLLECTIONS.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === c.id}
-                onClick={() => setTab(c.id)}
-                className={cn(
-                  "shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold transition-colors",
-                  tab === c.id ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
-                )}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
-          <div className="grid max-h-[46vh] grid-cols-3 gap-2 overflow-y-auto p-1 sm:grid-cols-4">
-            {GIFTS.filter((g) => tab === "all" || collectionOf(g) === tab)
-              .sort((a, b) => b.price - a.price)
-              .map((g) => {
-              const r = rarityOf(g);
-              const left = g.limit ? p.giftStock[g.id] ?? g.limit : null;
-              const poor = (balance ?? 0) < g.price || left === 0;
-              return (
-                <button
-                  key={g.id}
-                  type="button"
-                  disabled={poor}
-                  aria-pressed={pick === g.id}
-                  onClick={() => setPick(g.id)}
-                  className={cn(
-                    "relative flex cursor-pointer flex-col items-center gap-1 rounded-2xl border px-1 pb-2.5 pt-4 transition-all disabled:cursor-not-allowed disabled:opacity-40",
-                    r === "mythic" && "border-rose-400 bg-gradient-to-b from-rose-950 via-fuchsia-950 to-slate-950 text-white shadow-[0_0_16px_rgba(244,63,94,0.35)]",
-                    r === "legendary" && "border-amber-300 bg-gradient-to-b from-amber-50 to-white dark:border-amber-400/40 dark:from-amber-400/10 dark:to-transparent",
-                    r === "epic" && "border-fuchsia-200 bg-gradient-to-b from-fuchsia-50 to-white dark:border-fuchsia-400/30 dark:from-fuchsia-400/10 dark:to-transparent",
-                    pick === g.id ? "border-teal-500 ring-2 ring-teal-500/40" : r === "common" || r === "rare" ? "border-slate-200 hover:border-slate-300 dark:border-slate-700" : "hover:brightness-105"
-                  )}
-                >
-                  {r !== "common" && <span className={cn("absolute left-1.5 top-1 text-[9px] font-black uppercase tracking-wider", RARITY_TEXT[r])}>{RARITY_LABEL[r]}</span>}
-                  <GiftVisual gift={g} size={52} still={pick !== g.id && r !== "legendary" && r !== "mythic"} />
-                  <span className={cn("mt-1 text-center text-xs font-semibold leading-tight", r === "mythic" ? "text-white" : "text-slate-700 dark:text-slate-200")}>{g.title}</span>
-                  {g.note && <span className="px-1 text-center text-[10px] leading-tight text-slate-500 dark:text-slate-400">{g.note}</span>}
-                  <span className="text-xs font-bold tabular-nums text-amber-600">🪙 {g.price}</span>
-                  {left !== null && (
-                    <span className={cn("text-[10px] font-semibold", left === 0 ? "text-rose-500" : "text-fuchsia-600 dark:text-fuchsia-400")}>
-                      {left === 0 ? "Tugadi" : `Sanoqli · ${left} qoldi`}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          {!self && (
-            <>
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Tilak (ixtiyoriy)</span>
-                <textarea
-                  value={msg}
-                  onChange={(e) => setMsg(e.target.value)}
-                  maxLength={GIFT_MESSAGE_MAX}
-                  rows={2}
-                  placeholder={`${first}ga bir-ikki iliq so'z…`}
-                  className="w-full resize-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
-                />
-                <span className="block text-right text-[10px] tabular-nums text-slate-400">
-                  {msg.length}/{GIFT_MESSAGE_MAX}
-                </span>
-              </label>
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
-                <input type="checkbox" checked={anon} onChange={(e) => setAnon(e.target.checked)} className="mt-0.5 h-4 w-4 accent-teal-600" />
-                <span className="text-sm">
-                  <b>🕶️ Anonim yuborish</b>
-                  <span className="block text-xs text-slate-500">
-                    {anon ? "Ismingiz hech kimga ko'rinmaydi (ustozlardan tashqari), chatga xabar bormaydi." : `${first}ning chatiga sizdan «Sovg'a yubordim» xabari boradi.`}
-                  </span>
-                </span>
-              </label>
-            </>
-          )}
-          <Button className="w-full" disabled={!chosen} isLoading={busy} onClick={() => void send()}>
-            {chosen ? `${chosen.emoji} ${chosen.title} ${self ? "sotib olish" : "yuborish"} — ${chosen.price} coin` : "Sovg'ani tanlang"}
-          </Button>
-        </div>
-      </Modal>
+      {canSend && (
+        <GiftPickerModal
+          open={open}
+          onClose={() => setOpen(false)}
+          toId={p.id}
+          toName={first}
+          self={self}
+          balance={balance ?? 0}
+          stock={p.giftStock}
+          onSent={(b) => {
+            setBalance(b);
+            router.refresh();
+          }}
+        />
+      )}
     </section>
   );
 }

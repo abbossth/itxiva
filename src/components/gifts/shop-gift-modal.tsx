@@ -10,6 +10,7 @@ import { COLLECTION_LABEL, RARITY_STAGE, RARITY_TEXT } from "@/components/gifts/
 import { searchChatPeopleAction, type ChatPerson } from "@/actions/chat.actions";
 import { GIFT_MESSAGE_MAX, RARITY_LABEL, collectionOf, rarityOf, sellerShare, type GiftDef } from "@/lib/gifts";
 import { cn, formatNumberUz } from "@/lib/utils";
+import { useToast } from "@/components/ui/toast";
 
 /** Har bir noyob sovg'aning qisqa «afsonasi» — oynada ko'rinadi */
 const STORY: Record<string, string> = {
@@ -62,6 +63,7 @@ export function ShopGiftModal({
   const [msg, setMsg] = useState("");
   const [anon, setAnon] = useState(false);
   const [three, setThree] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     if (mode !== "friend" || to) return;
@@ -84,85 +86,95 @@ export function ShopGiftModal({
   const poor = balance !== null && balance < gift.price;
   const soldOut = left === 0;
 
-  const perks = [
-    `Raqamlangan nusxa #${taken + 1} — faqat sizda (yoki do'stingizda)`,
-    "Profil tepasidagi «Noyob kolleksiya»da tebranib, charaqlab turadi",
-    ...(gift.honor ? [`Profilda maxsus unvon: ${gift.honor}`] : []),
-    `Xohlasangiz bozorda qayta sotasiz — sizga ${formatNumberUz(sellerShare(gift.price))} coin`,
+  const need = gift.price - (balance ?? 0);
+  // Puli yetmasa ham tugma bosiladi — bosganda tushuntiriladi
+  const go = (m: "self" | "friend") => (poor ? toast.error(`Mablag' yetarli emas: yana ${formatNumberUz(need)} coin kerak`) : setMode(m));
+
+  const perks: [string, string][] = [
+    ["🔢", limit === 1 ? "Yagona nusxa — faqat bitta odamda" : `Raqamlangan nusxa #${taken + 1} / ${limit}`],
+    ["✨", "Profil tepasida charaqlab turadi"],
+    ...(gift.honor ? ([["🏅", `Unvon: ${gift.honor}`]] as [string, string][]) : []),
+    ["💱", `Bozorda qayta sotiladi — sizga ${formatNumberUz(sellerShare(gift.price))} coin`],
   ];
 
   return (
-    <Modal isOpen onClose={() => !busy && onClose()} maxWidth="md" className="overflow-hidden p-0">
-      <div className={cn("relative flex flex-col items-center overflow-hidden px-6 pb-6 pt-10", RARITY_STAGE[r])}>
-        <span aria-hidden className="shop-rays pointer-events-none absolute left-1/2 top-[38%] h-[30rem] w-[30rem] rounded-full" />
-        <span className={cn("absolute left-4 top-4 rounded-full px-2.5 py-1 text-xs font-black", soldOut ? "bg-slate-500 text-white" : "bg-rose-500 text-white shadow-[0_0_12px_rgba(244,63,94,0.6)]")}>
-          {soldOut ? "Tugadi" : limit === 1 ? "Dunyoda yagona" : `${left} / ${limit} qoldi`}
-        </span>
-        <div className="relative grid min-h-[204px] place-items-center">{three ? <Gift3D gift={gift} size={170} /> : <GiftVisual gift={gift} size={170} still={soldOut} />}</div>
-        <button
-          type="button"
-          onClick={() => setThree((v) => !v)}
-          className="absolute bottom-3 right-3 z-10 inline-flex cursor-pointer items-center gap-1 rounded-full bg-black/35 px-3 py-1 text-xs font-black text-white shadow backdrop-blur transition hover:bg-black/50"
-        >
-          {three ? "✨ Oddiy" : "🧊 3D ko'rish"}
-        </button>
-        <h2 className={cn("relative mt-6 text-center text-2xl font-black tracking-tight", dark ? "text-white" : "text-slate-900 dark:text-white")}>{gift.title}</h2>
-        <div className="relative mt-1.5 flex flex-wrap items-center justify-center gap-2">
-          <span className={cn("text-xs font-black uppercase tracking-[0.18em]", RARITY_TEXT[r])}>{RARITY_LABEL[r]}</span>
-          <span className={cn("text-xs font-semibold", dark ? "text-rose-100/70" : "text-slate-500")}>{COLLECTION_LABEL[collectionOf(gift)]}</span>
-        </div>
-        {gift.honor && (
-          <div className="relative mt-3">
-            <HonorTag text={gift.honor} rarity={r} />
+    <Modal isOpen onClose={() => !busy && onClose()} maxWidth="md" className="p-0 sm:p-0">
+      <div className="-mt-2">
+        {/* Sahna */}
+        <div className={cn("relative flex flex-col items-center overflow-hidden px-6 pb-5 pt-12", RARITY_STAGE[r])}>
+          <span aria-hidden className="shop-rays pointer-events-none absolute left-1/2 top-[40%] h-[28rem] w-[28rem] rounded-full" />
+          <span className={cn("absolute left-4 top-4 rounded-full px-2.5 py-1 text-xs font-black", soldOut ? "bg-slate-500 text-white" : "bg-rose-500 text-white shadow-[0_0_12px_rgba(244,63,94,0.6)]")}>
+            {soldOut ? "Tugadi" : limit === 1 ? "Dunyoda yagona" : `${left} / ${limit} qoldi`}
+          </span>
+          <button
+            type="button"
+            onClick={() => setThree((v) => !v)}
+            className="absolute right-14 top-4 z-10 inline-flex cursor-pointer items-center gap-1 rounded-full bg-black/35 px-2.5 py-1 text-xs font-black text-white backdrop-blur transition hover:bg-black/50"
+          >
+            {three ? "✨ Oddiy" : "🧊 3D"}
+          </button>
+          <div className="relative grid h-[200px] w-full place-items-center">{three ? <Gift3D gift={gift} size={170} /> : <GiftVisual gift={gift} size={160} still={soldOut} />}</div>
+          <h2 className={cn("relative mt-3 text-center text-2xl font-black tracking-tight", dark ? "text-white" : "text-slate-900 dark:text-white")}>{gift.title}</h2>
+          <div className="relative mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+            <span className={cn("text-[11px] font-black uppercase tracking-[0.18em]", RARITY_TEXT[r])}>{RARITY_LABEL[r]}</span>
+            <span className={cn("text-xs", dark ? "text-rose-100/60" : "text-slate-400")}>•</span>
+            <span className={cn("text-xs font-semibold", dark ? "text-rose-100/80" : "text-slate-500")}>{COLLECTION_LABEL[collectionOf(gift)]}</span>
           </div>
-        )}
-        {STORY[gift.id] && <p className={cn("relative mt-3 max-w-sm text-center text-sm leading-relaxed", dark ? "text-rose-50/90" : "text-slate-600 dark:text-slate-300")}>{STORY[gift.id]}</p>}
-      </div>
-
-      <div className="space-y-4 px-5 pb-5 pt-4">
-        {limit > 1 && (
-          <div>
-            <div className="mb-1 flex justify-between text-xs font-semibold text-slate-500">
-              <span>{taken > 0 ? `${taken} tasi egasini topdi` : "Hali hech kim olmagan — birinchi bo'ling!"}</span>
-              <span className="tabular-nums">
-                {taken}/{limit}
-              </span>
+          {gift.honor && (
+            <div className="relative mt-2.5">
+              <HonorTag text={gift.honor} rarity={r} />
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-              <div className="h-full rounded-full bg-gradient-to-r from-amber-400 via-rose-500 to-fuchsia-500" style={{ width: `${Math.max(4, (taken / limit) * 100)}%` }} />
-            </div>
-          </div>
-        )}
-
-        <ul className="space-y-1.5">
-          {perks.map((p) => (
-            <li key={p} className="flex gap-2 text-sm text-slate-700 dark:text-slate-200">
-              <span className="text-amber-500">✦</span>
-              {p}
-            </li>
-          ))}
-        </ul>
-
-        <div className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-amber-50 to-rose-50 px-4 py-3 dark:from-amber-400/10 dark:to-rose-500/10">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Narxi</span>
-          <span className="text-xl font-black tabular-nums text-amber-600 dark:text-amber-400">🪙 {formatNumberUz(gift.price)}</span>
+          )}
         </div>
 
+        <div className="space-y-4 px-5 pb-2 pt-4">
+          {STORY[gift.id] && <p className="rounded-2xl bg-slate-50 px-4 py-3 text-center text-sm italic leading-relaxed text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">«{STORY[gift.id]}»</p>}
+
+          {limit > 1 && (
+            <div>
+              <div className="mb-1 flex justify-between text-xs font-semibold text-slate-500">
+                <span>{taken > 0 ? `${taken} tasi egasini topdi` : "Hali hech kim olmagan — birinchi bo'ling!"}</span>
+                <span className="tabular-nums">
+                  {taken}/{limit}
+                </span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div className="h-full rounded-full bg-gradient-to-r from-amber-400 via-rose-500 to-fuchsia-500" style={{ width: `${Math.max(4, (taken / limit) * 100)}%` }} />
+              </div>
+            </div>
+          )}
+
+          <ul className="grid grid-cols-2 gap-2">
+            {perks.map(([icon, text]) => (
+              <li key={text} className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs leading-snug text-slate-700 dark:bg-slate-800/60 dark:text-slate-200">
+                <span className="text-base leading-none">{icon}</span>
+                <span>{text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Pastki panel: narx va harakat — doim ko'rinadi */}
+        <div className="sticky bottom-0 z-10 space-y-3 border-t border-slate-100 bg-white/95 px-5 pb-5 pt-3 backdrop-blur dark:border-slate-800 dark:bg-surface/95">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Narxi</span>
+            <span className="text-right">
+              <span className="block text-xl font-black tabular-nums text-amber-600 dark:text-amber-400">🪙 {formatNumberUz(gift.price)}</span>
+              {canBuy && balance !== null && <span className={cn("block text-[11px] tabular-nums", poor ? "text-rose-500" : "text-slate-400")}>Balans: {formatNumberUz(balance)}</span>}
+            </span>
+          </div>
         {!canBuy ? (
           <p className="text-center text-xs text-slate-500">Sovg&apos;ani o&apos;quvchilar sotib oladi.</p>
         ) : soldOut ? (
           <p className="rounded-2xl bg-slate-50 px-3 py-2 text-center text-sm text-slate-500 dark:bg-slate-800/60">Hammasi olib bo&apos;lingan. Egasi bozorga qo&apos;ysa — «Sotuvda» bo&apos;limida chiqadi.</p>
         ) : mode === "view" ? (
-          <div className="space-y-2">
-            {poor && <p className="text-center text-xs font-semibold text-rose-500">Coin yetmaydi: yana {formatNumberUz(gift.price - (balance ?? 0))} coin kerak</p>}
-            <div className="grid grid-cols-2 gap-2">
-              <Button type="button" variant="gold" className="gap-1.5" disabled={poor} onClick={() => setMode("self")}>
-                <ShoppingBag className="h-4 w-4" /> O&apos;zimga olish
-              </Button>
-              <Button type="button" className="gap-1.5" disabled={poor} onClick={() => setMode("friend")}>
-                <GiftIcon className="h-4 w-4" /> Sovg&apos;a qilish
-              </Button>
-            </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" variant="gold" className="gap-1.5" onClick={() => go("self")}>
+              <ShoppingBag className="h-4 w-4" /> O&apos;zimga olish
+            </Button>
+            <Button type="button" className="gap-1.5" onClick={() => go("friend")}>
+              <GiftIcon className="h-4 w-4" /> Sovg&apos;a qilish
+            </Button>
           </div>
         ) : mode === "self" ? (
           <div className="space-y-2 rounded-2xl bg-amber-50 p-3 text-sm dark:bg-amber-500/10">
@@ -234,6 +246,7 @@ export function ShopGiftModal({
             </div>
           </div>
         )}
+        </div>
       </div>
     </Modal>
   );

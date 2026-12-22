@@ -86,8 +86,8 @@ export function GiftDetailModal({
   ];
 
   return (
-    <Modal isOpen onClose={close} maxWidth="md" className="overflow-hidden p-0">
-      <div className={cn("relative -mx-0 flex flex-col items-center px-6 pb-6 pt-10", RARITY_STAGE[r])}>
+    <Modal isOpen onClose={close} maxWidth="md" className="p-0 sm:p-0">
+      <div className={cn("relative -mt-2 flex flex-col items-center px-6 pb-6 pt-12", RARITY_STAGE[r])}>
         {item.no && (
           <span className={cn("absolute left-4 top-4 rounded-full px-2.5 py-1 font-mono text-xs font-black", dark ? "bg-white/10 text-rose-200" : "bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300")}>
             #{item.no} / {item.limit}
@@ -102,11 +102,11 @@ export function GiftDetailModal({
         <button
           type="button"
           onClick={() => setThree((v) => !v)}
-          className="absolute bottom-3 right-3 z-10 inline-flex cursor-pointer items-center gap-1 rounded-full bg-black/35 px-3 py-1 text-xs font-black text-white shadow backdrop-blur transition hover:bg-black/50"
+          className="mt-3 inline-flex cursor-pointer items-center gap-1 rounded-full bg-black/35 px-3 py-1 text-xs font-black text-white shadow backdrop-blur transition hover:bg-black/50"
         >
           {three ? "✨ Oddiy" : "🧊 3D ko'rish"}
         </button>
-        <h2 className={cn("mt-6 text-center text-2xl font-black tracking-tight", dark ? "text-white" : "text-slate-900 dark:text-white")}>{def.title}</h2>
+        <h2 className={cn("mt-3 text-center text-2xl font-black tracking-tight", dark ? "text-white" : "text-slate-900 dark:text-white")}>{def.title}</h2>
         <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
           <span className={cn("text-xs font-black uppercase tracking-[0.18em]", RARITY_TEXT[r])}>{RARITY_LABEL[r]}</span>
           {def.limit === 1 && <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-rose-400">Dunyoda yagona</span>}
@@ -179,14 +179,19 @@ export function GiftDetailModal({
                 <Button type="button" variant="ghost" className="flex-1" onClick={() => setConfirm(null)} disabled={busy}>
                   Bekor
                 </Button>
-                <Button type="button" variant="gold" className="flex-1" isLoading={busy} disabled={viewerBalance < def.price} onClick={() => void buy()}>
+                <Button type="button" variant="gold" className="flex-1" isLoading={busy} onClick={() => void buy()}>
                   Sotib olish
                 </Button>
               </div>
             </div>
           ) : (
-            <Button type="button" variant="gold" className="w-full gap-1.5" disabled={viewerBalance < def.price} onClick={() => setConfirm("buy")}>
-              <Tag className="h-4 w-4" /> {viewerBalance < def.price ? `Coin yetmaydi (${def.price} kerak)` : `Sotib olish — ${def.price} coin`}
+            <Button
+              type="button"
+              variant="gold"
+              className="w-full gap-1.5"
+              onClick={() => (viewerBalance < def.price ? toast.error(`Mablag' yetarli emas: yana ${formatNumberUz(def.price - viewerBalance)} coin kerak`) : setConfirm("buy"))}
+            >
+              <Tag className="h-4 w-4" /> Sotib olish — {formatNumberUz(def.price)} coin
             </Button>
           )
         ) : null}
