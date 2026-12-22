@@ -17,6 +17,7 @@ import { PremiumName } from "@/components/premium/premium-name";
 import { TitleTags, titleRing } from "@/components/premium/title-tag";
 import { XpBar, levelColor } from "@/components/gamification/level-badge";
 import { ProfilePrivacyEditor } from "@/components/profile/profile-privacy-editor";
+import { FollowListModal, type FollowKind } from "@/components/profile/follow-list-modal";
 import { PROFILE_FIELDS, type ProfileField } from "@/lib/profile-privacy";
 import { CharacterSvg } from "@/components/character/character-svg";
 import { presenceText, useNow } from "@/components/chat/chat-ui";
@@ -61,11 +62,12 @@ export function PublicProfileView({ p, viewerIsMentor = false }: { p: PublicProf
   };
   const presence = p.online ? "onlayn" : p.lastActiveAt ? presenceText(p.lastActiveAt, now) : null;
   const showFollows = p.followers >= 0;
-  const stats: { label: string; value: number | string; hint: string }[] = [
+  const [followList, setFollowList] = useState<FollowKind | null>(null);
+  const stats: { label: string; value: number | string; hint: string; open?: FollowKind }[] = [
     ...(showFollows
       ? [
-          { label: "Obunachi", value: follow.n, hint: "Unga obuna bo'lganlar" },
-          { label: "Obuna", value: p.following, hint: "U obuna bo'lganlar" },
+          { label: "Obunachi", value: follow.n, hint: "Obunachilar ro'yxati", open: "followers" as const },
+          { label: "Obuna", value: p.following, hint: "Kimlarga obuna bo'lgan", open: "following" as const },
         ]
       : []),
     ...(p.level ? [{ label: "Daraja", value: p.level.level, hint: p.level.name }] : []),
@@ -175,12 +177,25 @@ export function PublicProfileView({ p, viewerIsMentor = false }: { p: PublicProf
 
           {stats.length > 0 && (
             <dl className="mt-4 grid gap-1.5 sm:gap-2" style={{ gridTemplateColumns: `repeat(${stats.length}, minmax(0, 1fr))` }}>
-              {stats.map((s) => (
-                <div key={s.label} title={s.hint} className="rounded-2xl bg-slate-50 px-2 py-2.5 text-center dark:bg-slate-800/60">
-                  <dd className="text-lg font-black tabular-nums text-slate-900 dark:text-white">{s.value}</dd>
-                  <dt className="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">{s.label}</dt>
-                </div>
-              ))}
+              {stats.map((s) =>
+                s.open ? (
+                  <button
+                    key={s.label}
+                    type="button"
+                    title={s.hint}
+                    onClick={() => setFollowList(s.open!)}
+                    className="cursor-pointer rounded-2xl bg-slate-50 px-2 py-2.5 text-center transition-colors hover:bg-teal-50 hover:ring-1 hover:ring-teal-500/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-500 dark:bg-slate-800/60 dark:hover:bg-teal-500/10"
+                  >
+                    <dd className="text-lg font-black tabular-nums text-slate-900 dark:text-white">{s.value}</dd>
+                    <dt className="truncate text-[11px] font-semibold text-teal-700 dark:text-teal-300">{s.label}</dt>
+                  </button>
+                ) : (
+                  <div key={s.label} title={s.hint} className="rounded-2xl bg-slate-50 px-2 py-2.5 text-center dark:bg-slate-800/60">
+                    <dd className="text-lg font-black tabular-nums text-slate-900 dark:text-white">{s.value}</dd>
+                    <dt className="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">{s.label}</dt>
+                  </div>
+                )
+              )}
             </dl>
           )}
 
@@ -220,6 +235,8 @@ export function PublicProfileView({ p, viewerIsMentor = false }: { p: PublicProf
           )}
         </div>
       </section>
+
+      <FollowListModal userId={p.id} name={p.name} kind={followList} counts={{ followers: follow.n, following: p.following }} onClose={() => setFollowList(null)} onKind={setFollowList} />
 
       {p.isMe && p.privacy && p.role === "student" && <ProfilePrivacyEditor initial={p.privacy} initialAbout={p.about} collapsible />}
 

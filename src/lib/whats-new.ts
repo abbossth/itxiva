@@ -29,6 +29,37 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-follow-lists-2026-12-22",
+    date: "2026-12-22",
+    audience: "student",
+    badge: "Profil",
+    title: "Kim kimga obuna — endi ko'rinadi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "👥",
+        title: "Obunachilar va obunalar ro'yxati",
+        text: "Profildagi «Obunachi» yoki «Obuna» sonini bossangiz, ro'yxat ochiladi: kimlar obuna bo'lgani va u kimlarga obuna bo'lgani. Ismni bossangiz, o'sha odamning profiliga o'tasiz, shu yerning o'zida obuna ham bo'lishingiz mumkin. O'z ro'yxatingiz «Mening profilim»da, ismingiz tagida. Ro'yxatingizni boshqalardan yashirmoqchi bo'lsangiz, «Profilim ko'rinishi» bo'limida «Obunachilarim» bandini o'chiring.",
+      },
+    ],
+    cta: { label: "Profilimni ochish", href: "/profile" },
+  },
+  {
+    id: "mentor-follow-lists-2026-12-22",
+    date: "2026-12-22",
+    audience: "mentor",
+    badge: "Profil",
+    title: "O'quvchilar obunachi va obunalar ro'yxatini ko'radi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "👥",
+        title: "Kim kimga obuna",
+        text: "Profildagi «Obunachi» yoki «Obuna» soni bosilsa, ro'yxat ochiladi. Siz har qanday o'quvchining ro'yxatini ko'rasiz. O'quvchilar ro'yxatni yashirgan sinfdoshinikini ko'ra olmaydi. Ro'yxatda har kimning guruhi uning o'z maxfiylik sozlamasiga qarab ko'rinadi.",
+      },
+    ],
+  },
+  {
     id: "student-profile-privacy-2026-12-21",
     date: "2026-12-21",
     audience: "student",

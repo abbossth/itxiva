@@ -8,6 +8,8 @@ import { getMyProfile } from "@/actions/student-profile.actions";
 import { getTelegramStatus } from "@/actions/telegram.actions";
 import { getMyCharacter } from "@/actions/character.actions";
 import { cleanAbout, cleanPrivacy } from "@/lib/profile-privacy";
+import mongoose from "mongoose";
+import { Follow } from "@/lib/db/models/follow.model";
 
 export const metadata = {
   title: "Mening profilim — ITXiva",
@@ -26,7 +28,13 @@ export default async function ProfilePage() {
   const celebrationsEnabled = user?.celebrationsEnabled !== false;
 
   if (session.role === "student") {
-    const [data, character] = await Promise.all([getMyProfile(), getMyCharacter().catch(() => null)]);
+    const me = new mongoose.Types.ObjectId(session.userId);
+    const [data, character, followers, following] = await Promise.all([
+      getMyProfile(),
+      getMyCharacter().catch(() => null),
+      Follow.countDocuments({ followeeId: me }),
+      Follow.countDocuments({ followerId: me }),
+    ]);
     if (!data) notFound();
     return (
       <MyProfileView
@@ -39,6 +47,7 @@ export default async function ProfilePage() {
         character={character}
         privacy={cleanPrivacy(user?.profilePrivacy)}
         about={cleanAbout(user?.about)}
+        follows={{ followers, following }}
       />
     );
   }

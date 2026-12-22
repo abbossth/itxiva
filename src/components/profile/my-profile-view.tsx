@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { CharacterEditor } from "@/components/character/character-editor";
 import type { MyCharacter } from "@/actions/character.actions";
 import Link from "@/components/ui/link";
@@ -28,6 +28,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LessonTabPanel, LessonTabs, selectLessonTab, type LessonTabDef } from "@/components/lessons/lesson-tabs";
 import { CharacterSvg } from "@/components/character/character-svg";
 import { ProfilePrivacyEditor } from "@/components/profile/profile-privacy-editor";
+import { FollowListModal, type FollowKind } from "@/components/profile/follow-list-modal";
 import type { ProfilePrivacy } from "@/lib/profile-privacy";
 import { PasswordForm } from "@/components/auth/password-form";
 import { TelegramSection } from "@/components/profile/telegram-section";
@@ -79,7 +80,9 @@ export function MyProfileView({
   character,
   privacy,
   about,
+  follows,
 }: {
+  follows: { followers: number; following: number };
   character: MyCharacter | null;
   privacy: ProfilePrivacy;
   about: string;
@@ -91,6 +94,7 @@ export function MyProfileView({
   celebrationsEnabled: boolean;
 }) {
   const { report, group, gamification: g } = data;
+  const [followList, setFollowList] = useState<FollowKind | null>(null);
   const { student, attendance } = report;
   const { homeworkAvg, quizAvg, examAvg } = reportAverages(report);
 
@@ -143,6 +147,24 @@ export function MyProfileView({
                   {group ? <span className="font-semibold">{group.name} guruhi</span> : <span>Guruhga biriktirilmagan</span>}
                   {data.createdAt && <span>Platformada: {formatDateUz(data.createdAt)} dan</span>}
                 </div>
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {(
+                    [
+                      ["followers", follows.followers, "obunachi"],
+                      ["following", follows.following, "obuna"],
+                    ] as const
+                  ).map(([k, n, label]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setFollowList(k)}
+                      className="cursor-pointer rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600 transition-colors hover:bg-teal-50 hover:text-teal-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-500 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-teal-500/10 dark:hover:text-teal-300"
+                    >
+                      <b className="tabular-nums text-slate-900 dark:text-white">{n}</b> {label}
+                    </button>
+                  ))}
+                </div>
+                <FollowListModal userId={userId} name={fullName} kind={followList} counts={follows} onClose={() => setFollowList(null)} onKind={setFollowList} />
                 {g && (
                   <div className="pt-2 max-w-md">
                     <div className="flex items-center gap-3">
