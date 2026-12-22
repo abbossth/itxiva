@@ -29,6 +29,27 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-gifts-polish-2026-12-22",
+    date: "2026-12-22",
+    audience: "student",
+    badge: "Sovg'alar",
+    title: "🎁 Sovg'alar yangi ko'rinishda",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🧸",
+        title: "Oddiy sovg'alar ham chizildi",
+        text: "Atirgul, Sharbat, Shokolad, Yulduz, Ayiqcha, Tort, Raketa, Kubok, Olmos, Toj, Archa, Qorbobo do'sti va Sharlar endi emoji emas, maxsus chizilgan. Tortning shami yonib turadi, raketa olov sochadi, olmos chaqnaydi.",
+      },
+      {
+        art: "emoji",
+        emoji: "✨",
+        title: "Noyob kolleksiya charaqlaydi",
+        text: "Profil tepasidagi sanoqli (afsonaviy va noyob) sovg'alar endi tebranib turadi, yaltirab nur sochadi va atrofida uchqunlar chaqnaydi.",
+      },
+    ],
+  },
+  {
     id: "student-tests-fixed-2026-12-22",
     date: "2026-12-22",
     audience: "student",

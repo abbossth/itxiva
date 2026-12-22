@@ -510,6 +510,14 @@ function GiftShelf({ p, onOpen }: { p: PublicProfile; onOpen: (g: ProfileGift) =
   );
 }
 
+/** Kartochka ichidagi uchqunlar joyi (foizda), o'lchami va kechikishi */
+const SPARKS = [
+  { x: "12%", y: "30%", s: 10, d: 0 },
+  { x: "80%", y: "22%", s: 13, d: 0.8 },
+  { x: "74%", y: "58%", s: 9, d: 1.5 },
+  { x: "18%", y: "62%", s: 11, d: 2 },
+];
+
 /** Profil tepasida: qimmat sanoqli (afsonaviy va noyob) sovg'alar — aylanuvchi oltin hoshiyada, bosilsa batafsil */
 function TreasureShowcase({ items, name, onOpen }: { items: ProfileGift[]; name: string; onOpen: (g: ProfileGift) => void }) {
   const mythic = items.some((g) => giftOf(g.gift)?.rarity === "mythic");
@@ -519,29 +527,48 @@ function TreasureShowcase({ items, name, onOpen }: { items: ProfileGift[]; name:
         <h2 className="text-xs font-black uppercase tracking-[0.2em] text-amber-600 dark:text-amber-300">{mythic ? "👑 Noyob xazina" : "✨ Noyob kolleksiya"}</h2>
         <span className="text-[11px] text-slate-400">{name.split(" ")[0]}ning sanoqli sovg&apos;alari</span>
       </div>
-      <ul className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1 pt-1 [scrollbar-width:thin]">
-        {items.map((g) => {
+      <ul className="-mx-2 flex gap-3 overflow-x-auto px-2 pb-3 pt-2 [scrollbar-width:thin]">
+        {items.map((g, i) => {
           const def = giftOf(g.gift);
           if (!def) return null;
           const r = rarityOf(def);
+          // Har kartochka o'z vaqtida tebranadi — hammasi birdan qimirlamasin
+          const delay = `${(i * 0.45) % 2.7}s`;
           return (
-            <li key={g.id} className="shrink-0">
+            <li key={g.id} className="shrink-0 pt-1">
               <button
                 type="button"
                 onClick={() => onOpen(g)}
                 title={`${def.title}${g.no ? ` #${g.no}/${g.limit}` : ""}`}
+                style={{ animationDelay: delay }}
                 className={cn(
-                  "relative flex w-28 cursor-pointer flex-col items-center rounded-2xl bg-gradient-to-b px-2 pb-2.5 pt-5 text-center ring-1 ring-inset transition-transform hover:-translate-y-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-500",
+                  "treasure-card relative flex w-28 cursor-pointer flex-col items-center rounded-2xl bg-gradient-to-b px-2 pb-2.5 pt-5 text-center ring-1 ring-inset transition-transform hover:-translate-y-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-500",
+                  r === "mythic" ? "treasure-card-mythic" : "treasure-card-legendary",
                   RARITY_CARD[r]
                 )}
               >
+                <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+                  <span className="treasure-gleam" style={{ animationDelay: delay }} />
+                </span>
+                {SPARKS.map((sp, k) => (
+                  <span
+                    key={k}
+                    aria-hidden
+                    className={cn("treasure-spark pointer-events-none absolute leading-none", r === "mythic" ? "text-rose-200" : "text-amber-400")}
+                    style={{ left: sp.x, top: sp.y, fontSize: sp.s, animationDelay: `${(i * 0.3 + sp.d) % 2.4}s` }}
+                  >
+                    ✦
+                  </span>
+                ))}
                 {g.no && (
                   <span className={cn("absolute left-1.5 top-1.5 rounded-full px-1.5 font-mono text-[9px] font-black", r === "mythic" ? "bg-white/10 text-rose-200" : "bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300")}>
                     #{g.no}/{g.limit}
                   </span>
                 )}
                 {g.listed && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" aria-label="Sotuvda" />}
-                <GiftVisual gift={def} size={58} />
+                <span className="treasure-wobble inline-block" style={{ animationDelay: delay }}>
+                  <GiftVisual gift={def} size={58} />
+                </span>
                 <span className={cn("mt-2 line-clamp-1 text-xs font-bold", r === "mythic" ? "text-white" : "text-slate-800 dark:text-slate-100")}>{def.title}</span>
                 <span className={cn("text-[9px] font-black uppercase tracking-wider", RARITY_TEXT[r])}>{def.limit === 1 ? "Yagona" : RARITY_LABEL[r]}</span>
               </button>

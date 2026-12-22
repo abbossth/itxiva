@@ -33,7 +33,20 @@ export type GiftArt =
   | "supercar-yellow"
   | "flagship-phone"
   | "private-jet"
-  | "yacht";
+  | "yacht"
+  | "rose"
+  | "juice"
+  | "chocolate"
+  | "star"
+  | "teddy"
+  | "cake"
+  | "rocket"
+  | "trophy"
+  | "diamond"
+  | "crown"
+  | "xmas-tree"
+  | "snowman"
+  | "balloons";
 
 export interface GiftDef {
   id: string;
@@ -53,20 +66,20 @@ export interface GiftDef {
 }
 
 export const GIFTS: GiftDef[] = [
-  { id: "rose", emoji: "🌹", title: "Atirgul", price: 15 },
-  { id: "juice", emoji: "🧃", title: "Sharbat", price: 20 },
-  { id: "chocolate", emoji: "🍫", title: "Shokolad", price: 30 },
-  { id: "star", emoji: "⭐", title: "Yulduz", price: 40 },
-  { id: "teddy", emoji: "🧸", title: "Ayiqcha", price: 60 },
-  { id: "cake", emoji: "🎂", title: "Tort", price: 100, collection: "birthday" },
-  { id: "rocket", emoji: "🚀", title: "Raketa", price: 150, rarity: "rare" },
-  { id: "trophy", emoji: "🏆", title: "Kubok", price: 250, rarity: "rare" },
-  { id: "diamond", emoji: "💎", title: "Olmos", price: 500, rarity: "epic" },
-  { id: "crown", emoji: "👑", title: "Toj", price: 1000, rarity: "epic" },
+  { id: "rose", emoji: "🌹", title: "Atirgul", price: 15, art: "rose" },
+  { id: "juice", emoji: "🧃", title: "Sharbat", price: 20, art: "juice" },
+  { id: "chocolate", emoji: "🍫", title: "Shokolad", price: 30, art: "chocolate" },
+  { id: "star", emoji: "⭐", title: "Yulduz", price: 40, art: "star" },
+  { id: "teddy", emoji: "🧸", title: "Ayiqcha", price: 60, art: "teddy" },
+  { id: "cake", emoji: "🎂", title: "Tort", price: 100, collection: "birthday", art: "cake" },
+  { id: "rocket", emoji: "🚀", title: "Raketa", price: 150, rarity: "rare", art: "rocket" },
+  { id: "trophy", emoji: "🏆", title: "Kubok", price: 250, rarity: "rare", art: "trophy" },
+  { id: "diamond", emoji: "💎", title: "Olmos", price: 500, rarity: "epic", art: "diamond" },
+  { id: "crown", emoji: "👑", title: "Toj", price: 1000, rarity: "epic", art: "crown" },
 
   // 🎄 Yangi yil to'plami
-  { id: "xmas-tree", emoji: "🎄", title: "Yangi yil archasi", price: 120, limit: 300, rarity: "rare", collection: "newyear" },
-  { id: "snowman", emoji: "☃️", title: "Qorbobo do'sti", price: 300, limit: 100, rarity: "rare", collection: "newyear" },
+  { id: "xmas-tree", emoji: "🎄", title: "Yangi yil archasi", price: 120, limit: 300, rarity: "rare", collection: "newyear", art: "xmas-tree" },
+  { id: "snowman", emoji: "☃️", title: "Qorbobo do'sti", price: 300, limit: 100, rarity: "rare", collection: "newyear", art: "snowman" },
   { id: "ny-fireworks", emoji: "🎆", title: "Bayram mushagi", price: 400, rarity: "epic", collection: "newyear", art: "fireworks", note: "Osmonni yoritadi" },
   { id: "ny-snow-globe", emoji: "🔮", title: "Sehrli qor shari", price: 700, rarity: "epic", collection: "newyear", art: "snow-globe", note: "Ichida qor yog'adi" },
   { id: "unicorn", emoji: "🦄", title: "Yagona shox", price: 800, limit: 30, rarity: "epic", collection: "newyear" },
@@ -74,7 +87,7 @@ export const GIFTS: GiftDef[] = [
   { id: "ny-2027", emoji: "🌟", title: "2027 yulduzi", price: 2027, limit: 27, rarity: "legendary", collection: "newyear", art: "star-2027", honor: "🌟 2027 yulduzi", note: "Atigi 27 ta · unvon" },
 
   // 🎂 Tug'ilgan kun
-  { id: "bd-balloons", emoji: "🎈", title: "Sharlar to'plami", price: 80, collection: "birthday" },
+  { id: "bd-balloons", emoji: "🎈", title: "Sharlar to'plami", price: 80, collection: "birthday", art: "balloons" },
   { id: "bd-royal-cake", emoji: "🎂", title: "Uch qavatli tort", price: 450, rarity: "epic", collection: "birthday", art: "royal-cake", note: "Shamlari yonib turadi" },
   { id: "bd-party-crown", emoji: "👑", title: "Tug'ilgan kun toji", price: 900, rarity: "legendary", collection: "birthday", art: "party-crown", honor: "🎉 Kun qahramoni", note: "Unvon: Kun qahramoni" },
 
