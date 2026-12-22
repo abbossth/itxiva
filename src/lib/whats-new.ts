@@ -29,6 +29,27 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-gift-3d-webgl-2026-12-22",
+    date: "2026-12-22",
+    audience: "student",
+    badge: "Sovg'alar",
+    title: "🧊 Sovg'alarning 3D ko'rinishi butunlay yangilandi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🧊",
+        title: "Haqiqiy hajmli 3D",
+        text: "«🧊 3D» tugmasini bosing: sovg'a endi haqiqiy hajmli shaklga aylanadi. Qirralari yumaloq, ustida yaltiroq lak bor, yorug'lik aylanganda yuzasi bo'ylab siljiydi, ostida yumshoq soya tushadi. Noyob sovg'alar atrofida uchqunlar yonadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "👆",
+        title: "Surib aylantiring",
+        text: "Barmoq yoki sichqoncha bilan surib istalgan tomondan ko'ring, qo'yib yuborsangiz o'zi sekin aylanadi. Qurilmangiz 3D ni qo'llamasa, oddiy qatlamli ko'rinish chiqadi.",
+      },
+    ],
+  },
+  {
     id: "student-gift-picker-2026-12-22",
     date: "2026-12-22",
     audience: "student",

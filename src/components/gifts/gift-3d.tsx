@@ -1,19 +1,20 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GiftArtOnly } from "@/components/gifts/gift-visual";
-import type { GiftDef } from "@/lib/gifts";
+import { rarityOf, type GiftDef } from "@/lib/gifts";
+import type { Gift3DScene } from "@/components/gifts/gift-3d-scene";
 
 /** Qalinlik qatlamlari soni va oralig'i (px, size=170 uchun) */
 const LAYERS = 18;
 const GAP = 0.8;
 
 /**
- * Sovg'aning 3D ko'rinishi: chizma qatlamlab «qalinlashtiriladi» (old tomoni yorqin, yon qirralari to'q, orqasi — ko'zgu aksi),
+ * Zaxira (WebGL bo'lmasa) — sovg'aning qatlamli 3D ko'rinishi: chizma qatlamlab «qalinlashtiriladi» (old tomoni yorqin, yon qirralari to'q, orqasi — ko'zgu aksi),
  * o'zi sekin aylanadi; sichqoncha yoki barmoq bilan surib istalgan tomondan ko'rsa bo'ladi. Old tomon yoritilishi va
  * pastdagi soya aylanishga qarab o'zgaradi. «Harakatni kamaytirish» sozlamasida o'zi aylanmaydi (faqat surib).
  */
-export function Gift3D({ gift, size = 170 }: { gift: Pick<GiftDef, "emoji" | "art">; size?: number }) {
+function Gift3DLayered({ gift, size = 170 }: { gift: Pick<GiftDef, "emoji" | "art">; size?: number }) {
   const body = useRef<HTMLDivElement>(null);
   const shine = useRef<HTMLDivElement>(null);
   const shadow = useRef<HTMLDivElement>(null);
@@ -108,6 +109,70 @@ export function Gift3D({ gift, size = 170 }: { gift: Pick<GiftDef, "emoji" | "ar
         </div>
         <div ref={shadow} aria-hidden className="absolute bottom-[4%] left-1/2 h-[9%] w-[60%] -translate-x-1/2 rounded-[50%] bg-black/35 blur-md" />
       </div>
+      <span className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/30 px-2.5 py-0.5 text-[10px] font-semibold text-white/90 backdrop-blur">↔ Surib aylantiring</span>
+    </div>
+  );
+}
+
+/**
+ * Sovg'aning haqiqiy 3D ko'rinishi (WebGL, three.js faqat shu ochilganda yuklanadi): chizma shishirilgan hajmli
+ * shaklga aylanadi — yumaloq qirralar, yaltiroq lak, muhit aksi, yumshoq soya, noyoblarida uchqunlar.
+ * WebGL ishlamasa — qatlamli zaxira ko'rinish.
+ */
+export function Gift3D({ gift, size = 170 }: { gift: GiftDef; size?: number }) {
+  const src = useRef<HTMLDivElement>(null);
+  const cv = useRef<HTMLCanvasElement>(null);
+  const [state, setState] = useState<"load" | "ok" | "fail">("load");
+
+  useEffect(() => {
+    let cancelled = false;
+    let scene: Gift3DScene | null = null;
+    let ro: ResizeObserver | null = null;
+    (async () => {
+      try {
+        const [THREE, mod, envMod] = await Promise.all([
+          import("three"),
+          import("@/components/gifts/gift-3d-scene"),
+          import("three/examples/jsm/environments/RoomEnvironment.js"),
+        ]);
+        if (cancelled || !cv.current) return;
+        const art = await mod.rasterizeGift(src.current?.querySelector("svg") ?? null, gift.emoji);
+        if (cancelled || !cv.current) return;
+        scene = new mod.Gift3DScene(THREE, cv.current, art, rarityOf(gift), envMod.RoomEnvironment);
+        ro = new ResizeObserver(() => scene?.resize());
+        ro.observe(cv.current);
+        setState("ok");
+      } catch {
+        if (!cancelled) setState("fail");
+      }
+    })();
+    return () => {
+      cancelled = true;
+      ro?.disconnect();
+      scene?.dispose();
+    };
+  }, [gift]);
+
+  if (state === "fail") return <Gift3DLayered gift={gift} size={size} />;
+  return (
+    <div className="relative select-none" style={{ width: size * 1.45, height: size * 1.3 }}>
+      {/* Rasm manbai (ko'rinmaydi) */}
+      <div ref={src} aria-hidden className="pointer-events-none absolute -left-[9999px] top-0 opacity-0">
+        <GiftArtOnly gift={gift} size={256} still />
+      </div>
+      <canvas
+        ref={cv}
+        role="img"
+        aria-label="3D ko'rinish — surib aylantiring"
+        className="absolute inset-0 h-full w-full cursor-grab touch-pan-y active:cursor-grabbing"
+      />
+      {state === "load" && (
+        <div className="absolute inset-0 grid place-items-center">
+          <span className="animate-pulse">
+            <GiftArtOnly gift={gift} size={size * 0.8} />
+          </span>
+        </div>
+      )}
       <span className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/30 px-2.5 py-0.5 text-[10px] font-semibold text-white/90 backdrop-blur">↔ Surib aylantiring</span>
     </div>
   );

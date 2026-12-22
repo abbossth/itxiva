@@ -113,7 +113,7 @@ export function ShopGiftModal({
           >
             {three ? "✨ Oddiy" : "🧊 3D"}
           </button>
-          <div className="relative grid h-[200px] w-full place-items-center">{three ? <Gift3D gift={gift} size={170} /> : <GiftVisual gift={gift} size={160} still={soldOut} />}</div>
+          <div className="relative grid h-[215px] w-full place-items-center">{three ? <Gift3D gift={gift} size={155} /> : <GiftVisual gift={gift} size={160} still={soldOut} />}</div>
           <h2 className={cn("relative mt-3 text-center text-2xl font-black tracking-tight", dark ? "text-white" : "text-slate-900 dark:text-white")}>{gift.title}</h2>
           <div className="relative mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
             <span className={cn("text-[11px] font-black uppercase tracking-[0.18em]", RARITY_TEXT[r])}>{RARITY_LABEL[r]}</span>
