@@ -144,35 +144,46 @@ describe("muddatdan keyin (2026-12-21 23:59 dan so'ng): faqat 100% — +250 coin
   });
 });
 
-describe("22-dekabr 23:59: tayyorligi 70% dan past bo'lganlarga −300 coin (bir marta)", () => {
-  it("muddatgacha — faqat ogohlantirish va ro'yxat; keyin bir marta, balans manfiyga tushmaydi, ITXiva xabari", async () => {
-    const { applyReadyPenalty, readyPenaltyView, readyPenaltyKey } = await import("@/lib/practice/ready-penalty");
+describe("22-dekabr 23:59:59: tayyorligi 90% dan past bo'lganlarga −500 coin (bir marta)", () => {
+  it("muddatgacha — ogohlantirish va ro'yxat; keyin bir marta, balans manfiyga tushmaydi, ITXiva xabari", async () => {
+    const { applyReadyPenalty, readyPenaltyView, readyPenaltyKey, warnReadyPenalty } = await import("@/lib/practice/ready-penalty");
+    const { READY_PENALTY } = await import("@/lib/practice/ready-tiers");
     const { ChatMessage } = await import("@/lib/db/models/chat.model");
-    setNow("2026-12-22T20:00:00+05:00");
+    expect(READY_PENALTY).toMatchObject({ pct: 90, coin: 500 });
+    setNow("2026-12-22T17:00:00+05:00");
     const g = await Group.create({ name: "8-A", grade: 8 });
     const mk = (login: string, coins: number) =>
       User.create({ login, fullName: login, role: "student", passwordHash: "x", groupId: g._id, totalCoins: coins, spendableBalance: coins });
     const [ali, soli, kam] = await Promise.all([mk("ali", 1000), mk("soli", 1000), mk("kam", 120)]);
-    await progress(ali._id, undefined, 0.75); // 70% dan yuqori
-    await progress(soli._id, undefined, 0.55); // ~55%
+    await progress(ali._id); // 100%
+    await progress(soli._id, undefined, 0.75); // 90% dan past
     await progress(kam._id, undefined, 0.1);
 
     expect(await applyReadyPenalty()).toBeNull(); // hali muddat bor
     const pre = await readyPenaltyView();
     expect(pre.applied).toBeNull();
-    expect(pre.rows.map((r) => [r.name, r.coin])).toEqual([["kam", 120], ["soli", 300]]);
-    expect((await getHub(soli._id, getPracticeCourse("cs8"))).readyPenalty).toMatchObject({ pct: 70, coin: 300 });
+    expect(pre.rows.map((r) => [r.name, r.coin])).toEqual([["kam", 120], ["soli", 500]]);
+    expect((await getHub(soli._id, getPracticeCourse("cs8"))).readyPenalty).toMatchObject({ pct: 90, coin: 500 });
     expect((await getHub(ali._id, getPracticeCourse("cs8"))).readyPenalty).toBeNull();
 
-    setNow("2026-12-23T00:03:00+05:00");
-    expect(await applyReadyPenalty()).toEqual({ students: 2, coins: 420 });
+    // Ogohlantirish: e'lon bir marta, 21:00 dan keyin oxirgi eslatma bir marta
+    expect(await warnReadyPenalty()).toEqual({ stage: "announce", students: 2 });
+    expect(await warnReadyPenalty()).toBeNull();
+    setNow("2026-12-22T21:30:00+05:00");
+    expect(await warnReadyPenalty()).toEqual({ stage: "final", students: 2 });
+    expect(await warnReadyPenalty()).toBeNull();
+    expect(await ChatMessage.countDocuments({ text: /tayyorligingiz 90% ga yetmasa/ })).toBe(4);
+
+    setNow("2026-12-23T00:00:00+05:00");
+    expect(await warnReadyPenalty()).toBeNull();
+    expect(await applyReadyPenalty()).toEqual({ students: 2, coins: 620 });
     expect(await applyReadyPenalty()).toBeNull(); // ikkinchi marta — yo'q
-    expect(await User.findById(soli._id).lean()).toMatchObject({ spendableBalance: 700 });
+    expect(await User.findById(soli._id).lean()).toMatchObject({ spendableBalance: 500 });
     expect(await User.findById(kam._id).lean()).toMatchObject({ spendableBalance: 0 });
     expect((await User.findById(ali._id).lean())?.spendableBalance).toBeGreaterThanOrEqual(1000);
     expect(await CoinLedger.findOne({ idempotencyKey: readyPenaltyKey(kam._id) }).lean()).toMatchObject({ amount: -120, type: "penalty" });
-    expect(await ChatMessage.countDocuments({ text: /tayyorligingiz/ })).toBe(2);
-    expect((await readyPenaltyView()).applied).toMatchObject({ students: 2, coins: 420 });
+    expect(await ChatMessage.countDocuments({ text: /tayyorligingiz \d+% — 22-dekabr 23:59:59/ })).toBe(2);
+    expect((await readyPenaltyView()).applied).toMatchObject({ students: 2, coins: 620 });
     expect((await getHub(soli._id, getPracticeCourse("cs8"))).readyPenalty).toBeNull();
   });
 });

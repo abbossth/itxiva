@@ -12,6 +12,8 @@ import { formatDateTimeUz, formatDateUz, formatTimeUz } from "@/lib/utils";
 import { escapeHtml, isTelegramConfigured, sendTelegramMessage, type MessageButton } from "./api";
 import { OFFICIAL_EXAM, officialDateLabel, officialExamText, officialViewFor, officialVisible, type OfficialExamView } from "@/lib/official-exam";
 import { addDaysToKey, dateFromKey } from "@/lib/schedule";
+import { READY_PENALTY, readyPenaltyPending } from "@/lib/practice/ready-tiers";
+import { getPracticeSettings } from "@/lib/practice/settings";
 
 // Telegram guruhlari: bot qo'shilganda nomidan aniqlanadi va guruhga mos xabarlar yuboriladi —
 // yangi imtihon, imtihondan 1 kun va 1 soat oldin eslatma, natijalar e'loni, ustoz e'lonlari, vazifa muddati.
@@ -364,6 +366,13 @@ export async function runTelegramGroupJobs(now: Date = new Date()): Promise<Tele
       for (const chat of byGroup.get(String(l.groupId)) ?? []) {
         if (await postOnce(`hw-due:${l._id}:${new Date(l.homework!.dueAt!).getTime()}`, chat, `📚 <b>Uyga vazifa muddati yaqin</b>\n«${escapeHtml(l.title)}» — ${formatDateTimeUz(l.homework!.dueAt!)} gacha topshiring.`, link(`/lessons/${l._id}`, "Vazifani ochish"))) sent++;
       }
+    }
+  }
+  // 4) «Testlar» tayyorlik jarimasi: muddatgacha barcha guruh chatlariga bir marta e'lon
+  if (readyPenaltyPending(now) && (await getPracticeSettings()).enabled) {
+    const html = `⚠️ <b>«Testlar»: bugun 23:59:59 gacha tayyorlik ${READY_PENALTY.pct}% bo'lsin!</b>\nTayyorligi ${READY_PENALTY.pct}% dan past bo'lgan har bir o'quvchidan <b>−${READY_PENALTY.coin} coin</b> jarima yechiladi.\n\nHoziroq «Testlar» bo'limida mashq qiling — ertangi imtihonga ham tayyorlanasiz.`;
+    for (const chat of [...general, ...[...byGroup.values()].flat()]) {
+      if (await postOnce(`ready-penalty-${READY_PENALTY.pct}`, chat, html, link("/practice", "Testlarni ochish"))) sent++;
     }
   }
   return { sent };

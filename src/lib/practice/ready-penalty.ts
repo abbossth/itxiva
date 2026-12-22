@@ -12,12 +12,13 @@ import { getPracticeSettings } from "./settings";
 import { READY_PENALTY, READY_QUARTER } from "./ready-tiers";
 import type { PracticeCourseId } from "./types";
 
-// «Testlar»: 2026-12-22 23:59 (Toshkent) da tayyorligi 70% dan past o'quvchilardan bir martalik −300 coin.
-// Muddatdan keyin har 5 daqiqalik cron bir marta qo'llaydi (MaintenanceRun kaliti); har o'quvchiga bir marta (idempotencyKey).
+// «Testlar»: 2026-12-22 23:59:59 (Toshkent) da tayyorligi READY_PENALTY.pct (90%) dan past o'quvchilardan bir martalik
+// −READY_PENALTY.coin (500). Aniq muddatda server taymeri (instrumentation-node) qo'llaydi, 5 daqiqalik cron — zaxira
+// (MaintenanceRun kaliti); har o'quvchiga bir marta (idempotencyKey). Muddatgacha — «ITXiva» chatida ogohlantirish (warnReadyPenalty).
 // Balans manfiyga tushmaydi — bori olinadi. O'quvchiga «ITXiva» chatidan sababi bilan xabar boradi.
 
 export const readyPenaltyKey = (studentId: unknown) => `exam-ready-penalty:q${READY_QUARTER}:${studentId}`;
-const RUN_KEY = `practice-ready-penalty:q${READY_QUARTER}:2026-12-22`;
+const RUN_KEY = `practice-ready-penalty:q${READY_QUARTER}:2026-12-22:${READY_PENALTY.pct}`;
 /** Server uzoq ishlamay qolsa ham, muddatdan keyin shuncha vaqt ichida qo'llanadi (keyin — yo'q) */
 const APPLY_WINDOW_MS = 3 * 86_400_000;
 
@@ -29,11 +30,11 @@ export interface ReadyPenaltyRow {
   group: string;
   readiness: number;
   balance: number;
-  /** Olinadigan (yoki olingan) coin: 300 yoki balansdagi bori */
+  /** Olinadigan (yoki olingan) coin: READY_PENALTY.coin yoki balansdagi bori */
   coin: number;
 }
 
-/** Tayyorligi 70% dan past, hali jarima olmagan o'quvchilar (hech narsa o'zgarmaydi) */
+/** Tayyorligi READY_PENALTY.pct dan past, hali jarima olmagan o'quvchilar (hech narsa o'zgarmaydi) */
 export async function readyPenaltyCandidates(): Promise<ReadyPenaltyRow[]> {
   const groups = await Group.find({ isActive: { $ne: false } }).select("name grade").lean<{ _id: Oid; name: string; grade: number }[]>();
   const rows: ReadyPenaltyRow[] = [];
@@ -76,7 +77,7 @@ async function penalize(row: ReadyPenaltyRow): Promise<number | null> {
   const { sendSystemDirect } = await import("@/lib/chat/direct");
   await sendSystemDirect(
     [row.studentId],
-    `⚠️ «Testlar» bo'limida tayyorligingiz ${row.readiness}% — 22-dekabr 23:59 gacha ${READY_PENALTY.pct}% ga yetmadi, shuning uchun ${applied > 0 ? `−${applied} coin` : "jarima"} yozildi${
+    `⚠️ «Testlar» bo'limida tayyorligingiz ${row.readiness}% — 22-dekabr 23:59:59 gacha ${READY_PENALTY.pct}% ga yetmadi, shuning uchun ${applied > 0 ? `−${applied} coin` : "jarima"} yozildi${
       applied < READY_PENALTY.coin ? ` (balansingizda ${applied} coin bor edi)` : ""
     }. Testlarni ishlashda davom eting: 100% ga yetsangiz +250 coin va +100 XP olasiz.`,
     { push: true }
@@ -103,13 +104,49 @@ export async function applyReadyPenalty(now: Date = new Date()): Promise<{ stude
   return { students, coins };
 }
 
+/**
+ * Muddatgacha ogohlantirish: tayyorligi 90% dan past har bir o'quvchiga «ITXiva» chatida shaxsiy xabar (hozirgi foizi bilan).
+ * Ikki bosqich: e'lon (darhol) va oxirgi eslatma (21:00 dan keyin). Har bosqich bir marta (MaintenanceRun kaliti).
+ */
+export async function warnReadyPenalty(now: Date = new Date()): Promise<{ stage: string; students: number } | null> {
+  const due = READY_PENALTY.deadline.getTime();
+  if (now.getTime() > due) return null;
+  if (!(await getPracticeSettings()).enabled) return null;
+  const left = due - now.getTime();
+  const stage = left <= 3 * 3_600_000 ? "final" : "announce";
+  const claim = async (s: string) => (await MaintenanceRun.updateOne({ key: `${RUN_KEY}:warn:${s}` }, { $setOnInsert: { key: `${RUN_KEY}:warn:${s}`, at: new Date() } }, { upsert: true })).upsertedCount === 1;
+  // Kech boshlansa — e'lon belgisi ham qo'yiladi (bir kunda ikki emas, bitta xabar)
+  if (stage === "final") await claim("announce");
+  if (!(await claim(stage))) return null;
+  const rows = await readyPenaltyCandidates();
+  if (rows.length === 0) return { stage, students: 0 };
+  const { sendSystemDirect } = await import("@/lib/chat/direct");
+  const hours = Math.max(1, Math.floor(left / 3_600_000));
+  let students = 0;
+  for (const r of rows) {
+    const head = stage === "final" ? `⏰ Oxirgi ${hours} soat!` : "⚠️ Muhim: «Testlar» jarimasi o'zgardi";
+    const text = `${head}
+
+Bugun 22-dekabr soat 23:59:59 gacha «Testlar» bo'limida tayyorligingiz ${READY_PENALTY.pct}% ga yetmasa — −${READY_PENALTY.coin} coin jarima yoziladi.
+
+Sizda hozir: ${r.readiness}%. Yana ${Math.max(0, READY_PENALTY.pct - r.readiness)}% kerak.
+
+Hoziroq «Testlar» bo'limiga kiring va mashqlarni ishlang. Ertaga imtihon — bu sizga ham yordam beradi!`;
+    students += await sendSystemDirect([r.studentId], text, { push: true }).catch((error) => {
+      console.error("Ready penalty warning error:", error);
+      return 0;
+    });
+  }
+  return { stage, students };
+}
+
 export interface ReadyPenaltyView {
   pct: number;
   coin: number;
   deadline: string;
   /** Muddat o'tib, jarima qo'llanganmi */
   applied: { at: string; students: number; coins: number } | null;
-  /** Hozir 70% dan past (muddatgacha — jarima oladiganlar ro'yxati) */
+  /** Hozir READY_PENALTY.pct dan past (muddatgacha — jarima oladiganlar ro'yxati) */
   rows: ReadyPenaltyRow[];
 }
 

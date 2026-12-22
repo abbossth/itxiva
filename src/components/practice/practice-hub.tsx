@@ -259,7 +259,7 @@ export function PracticeHub({ hub }: { hub: Hub }) {
           </span>
           <div className="min-w-0 text-sm">
             <p className="font-black text-rose-900 dark:text-rose-100">
-              22-dekabr soat 23:59 gacha tayyorlik {hub.readyPenalty.pct}% ga yetmasa — −{hub.readyPenalty.coin} coin jarima
+              22-dekabr soat 23:59:59 gacha tayyorlik {hub.readyPenalty.pct}% ga yetmasa — −{hub.readyPenalty.coin} coin jarima
             </p>
             <p className="text-rose-800/90 dark:text-rose-200/90">
               Hozir sizda {hub.readiness}%. Yetishmayotgan mavzularni pastdagi ro&apos;yxatdan ishlang — har mavzu tayyorlikni oshiradi.

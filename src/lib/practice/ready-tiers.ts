@@ -26,6 +26,6 @@ export function activeReadyTiers(now: Date = new Date()): ReadyTier[] {
   return readyTiersOpen(now) ? READY_TIERS.map((t) => ({ ...t })) : [{ ...READY_LATE_TIER }];
 }
 
-/** 2026-12-22 23:59 da tayyorligi 70% dan past bo'lganlardan bir martalik jarima */
-export const READY_PENALTY = { pct: 70, coin: 300, deadline: new Date("2026-12-22T23:59:59.999+05:00") } as const;
+/** 2026-12-22 23:59:59 da tayyorligi 90% dan past bo'lganlardan bir martalik jarima (avval 70% / −300 edi, muddatgacha o'zgartirildi) */
+export const READY_PENALTY = { pct: 90, coin: 500, deadline: new Date("2026-12-22T23:59:59.999+05:00") } as const;
 export const readyPenaltyPending = (now: Date = new Date()): boolean => now.getTime() <= READY_PENALTY.deadline.getTime();

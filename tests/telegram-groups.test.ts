@@ -4,6 +4,8 @@ import { clearDb, startDb, stopDb } from "./helpers";
 // Telegram guruhlari: nomidan aniqlash, ustoz qo'shsa — faol, boshqasi — kutadi; imtihon e'loni va eslatmalari bir marta.
 
 const sent = vi.hoisted(() => ({ list: [] as { chatId: string; html: string }[] }));
+// Bir kunlik «Testlar» jarimasi e'loni (22-dekabr) bu testlardagi xabarlar sanog'iga aralashmasin
+vi.mock("@/lib/practice/ready-tiers", async (orig) => ({ ...(await orig<typeof import("@/lib/practice/ready-tiers")>()), readyPenaltyPending: () => false }));
 vi.mock("@/lib/telegram/api", async (orig) => ({
   ...(await orig<typeof import("@/lib/telegram/api")>()),
   isTelegramConfigured: () => true,

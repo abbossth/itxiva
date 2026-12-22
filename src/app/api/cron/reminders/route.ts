@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runOfficialExamJobs } from "@/lib/official-exam-jobs";
 import { finalizeExpiredAttempts } from "@/lib/exams/finalize";
-import { applyReadyPenalty } from "@/lib/practice/ready-penalty";
+import { applyReadyPenalty, warnReadyPenalty } from "@/lib/practice/ready-penalty";
 import { runTelegramGroupJobs } from "@/lib/telegram/groups";
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { sendLessonReminders } from "@/lib/notifications/scheduled";
@@ -88,9 +88,14 @@ export async function GET(req: NextRequest) {
       console.error("Expired exam attempts cron error:", error);
       return null;
     });
-    // «Testlar»: 22-dekabr 23:59 dan keyin tayyorligi 70% dan past bo'lganlarga bir martalik −300 coin
+    // «Testlar»: 22-dekabr 23:59:59 dan keyin tayyorligi 90% dan past bo'lganlarga bir martalik −500 coin (zaxira; aniq vaqtda server taymeri)
     const readyPenalty = await applyReadyPenalty().catch((error) => {
       console.error("Practice ready penalty cron error:", error);
+      return null;
+    });
+    // Muddatgacha: 90% dan pastlarga «ITXiva» chatida ogohlantirish (darhol va oxirgi 3 soatda), har bosqich bir marta
+    const readyWarn = await warnReadyPenalty().catch((error) => {
+      console.error("Practice ready warning cron error:", error);
       return null;
     });
     // Telegram guruhlari: imtihon e'lon/eslatmalari, ustoz e'lonlari, vazifa muddati (guruhga mos)
@@ -112,7 +117,7 @@ export async function GET(req: NextRequest) {
       console.error("Homework countdown error:", error);
       return null;
     });
-    return NextResponse.json({ ok: true, homeworkCountdown, officialExam, telegramGroups, readyPenalty, examsFinalized, examReminders, lessons, closedSessions, homeworkPenalties, liveGames, studentLobbies, dailyGame, birthdays, gamificationFixes, lessonDateFix, autoPublished });
+    return NextResponse.json({ ok: true, homeworkCountdown, officialExam, telegramGroups, readyPenalty, readyWarn, examsFinalized, examReminders, lessons, closedSessions, homeworkPenalties, liveGames, studentLobbies, dailyGame, birthdays, gamificationFixes, lessonDateFix, autoPublished });
   } catch (error) {
     console.error("Reminder cron error:", error);
     return NextResponse.json({ ok: false }, { status: 500 });

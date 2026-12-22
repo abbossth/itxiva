@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { formatDateTimeUz } from "@/lib/utils";
 
-// Mentor: 22-dekabr 23:59 da tayyorligi 70% dan past o'quvchilarga avtomatik −300 coin. Muddatgacha — kimlarga tushishi
+// Mentor: 22-dekabr 23:59:59 da tayyorligi p.pct (90%) dan past o'quvchilarga avtomatik −p.coin (500) coin. Muddatgacha — kimlarga tushishi
 // (hozirgi holat bo'yicha, hech narsa o'zgarmaydi); keyin — qo'llangan natija.
 
 export function ReadyPenaltyCard() {

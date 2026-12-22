@@ -29,6 +29,42 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-ready-penalty-90-2026-12-22",
+    date: "2026-12-22",
+    audience: "student",
+    badge: "Muhim",
+    title: "⚠️ Bugun 23:59:59 gacha «Testlar»da tayyorlik 90% bo'lsin",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚠️",
+        title: "90% dan past bo'lsa — −500 coin",
+        text: "Jarima qoidasi o'zgardi: bugun, 22-dekabr soat 23:59:59 da «Testlar» bo'limidagi tayyorligi 90% dan past bo'lgan har bir o'quvchidan 500 coin yechiladi (balans manfiyga tushmaydi). Tayyorligingizni «Testlar» sahifasining tepasida ko'rasiz.",
+      },
+      {
+        art: "emoji",
+        emoji: "💪",
+        title: "Hali vaqt bor — hoziroq boshlang",
+        text: "Yetishmayotgan mavzularni «Testlar» ro'yxatidan ishlang: har to'g'ri ishlangan mavzu tayyorlikni oshiradi. Ertaga imtihon — bu mashqlar unga ham tayyorlaydi. 100% ga yetsangiz +250 coin va +100 XP!",
+      },
+    ],
+  },
+  {
+    id: "mentor-ready-penalty-90-2026-12-22",
+    date: "2026-12-22",
+    audience: "mentor",
+    badge: "Testlar",
+    title: "⚖️ Tayyorlik jarimasi: 90% dan past — −500 coin (bugun 23:59:59)",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "⚖️",
+        title: "Qoida o'zgardi va hammaga e'lon qilindi",
+        text: "Avval 70% / −300 edi; endi 90% dan past bo'lganlarga −500 coin. Jarima aniq 22-dekabr 23:59:59 da avtomatik qo'llanadi (har o'quvchiga bir marta, balans manfiyga tushmaydi), 5 daqiqalik cron — zaxira. E'lon: yangiliklar va umumiy chat, har bir 90% dan past o'quvchiga «ITXiva» chatida shaxsiy ogohlantirish (hozir va 21:00 dan keyin), Telegram guruhlari. Kimlarga tushishini «Testlar» boshqaruvidagi jarima kartasida ko'rasiz.",
+      },
+    ],
+  },
+  {
     id: "student-hw-countdown-2026-12-22",
     date: "2026-12-22",
     audience: "student",
