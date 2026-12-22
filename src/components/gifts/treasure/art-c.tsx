@@ -448,74 +448,84 @@ export function Yacht({ still }: P) {
   );
 }
 
-/** Xususiy samolyot — yon ko'rinish, illyuminatorlar, oltin-ko'k livreya, T-dum, dvigatel, qanot va vinglet, bulutlar, iz */
+/** Xususiy samolyot — yon ko'rinish: dum konusiga torayuvchi fyuzelyaj, T-dum, orqa yon dvigatel (pilonda), past qanot va vinglet, oval illyuminatorlar, oltin-ko'k livreya */
 export function PrivateJet({ still }: P) {
   const { id, url } = useIds();
   const bare = useBare();
-  const fus = "M7 52 Q8.6 46 22 45 L74 44 Q86 44 93.4 48 Q96.4 50 93.4 52.2 Q86 56.4 74 56.4 L22 56.4 Q11 56.4 7 52Z";
+  const fus = "M96 51.6 Q95.4 49 90 47.6 Q85 46 76 45.6 L32 45.6 Q20 45 8.4 43.4 Q5.8 43.4 6.2 44.8 Q6.8 45.8 9 46.2 Q20 50.6 32 55 L76 55 Q86 55 91 54 Q95.6 53.2 96 51.6Z";
   return (
     <Frame still={still} clip={<path d={fus} />}>
       <defs>
-        <Lin id={id("body")} stops={[[0, "#ffffff"], [0.45, "#f1f5f9"], [0.8, "#cbd5e1"], [1, "#94a3b8"]]} />
-        <Lin id={id("wing")} x1={0} y1={0} x2={1} y2={1} stops={[[0, "#f1f5f9"], [0.5, "#cbd5e1"], [1, "#64748b"]]} />
-        <Lin id={id("eng")} stops={[[0, "#f8fafc"], [0.5, "#e2e8f0"], [1, "#94a3b8"]]} />
-        <Lin id={id("cock")} x1={0} y1={0} x2={1} y2={1} stops={[[0, "#475569"], [1, "#020617"]]} />
+        <Lin id={id("body")} stops={[[0, "#ffffff"], [0.4, "#f8fafc"], [0.75, "#d6dde6"], [1, "#9aa6b5"]]} />
+        <Lin id={id("wing")} x1={0} y1={0} x2={0} y2={1} stops={[[0, "#eef2f6"], [0.6, "#c3ccd7"], [1, "#7d8a9a"]]} />
+        <Lin id={id("eng")} stops={[[0, "#ffffff"], [0.45, "#e9eef3"], [1, "#9aa6b5"]]} />
+        <Lin id={id("fin")} x1={1} y1={1} x2={0} y2={0} stops={[[0, "#f8fafc"], [1, "#d6dde6"]]} />
+        <Lin id={id("cock")} x1={0} y1={0} x2={1} y2={1} stops={[[0, "#64748b"], [0.5, "#0f172a"], [1, "#020617"]]} />
         <Metal id={id("gold")} kind="gold" x1={0} y1={0} x2={1} y2={0} />
+        <Rad id={id("intake")} cx={0.6} cy={0.5} r={0.6} stops={[[0, "#020617"], [0.7, "#1f2937"], [1, "#64748b"]]} />
         <Rad id={id("cloud")} cx={0.45} cy={0.35} r={0.7} stops={[[0, "#ffffff"], [0.7, "#e2e8f0"], [1, "#cbd5e1"]]} />
         <Lin id={id("trail")} x1={1} y1={0} x2={0} y2={0} stops={[[0, "#fff", 0.7], [1, "#fff", 0]]} />
         <clipPath id={id("fc")}>
           <path d={fus} />
         </clipPath>
+        <clipPath id={id("finc")}>
+          <path d="M27 45.6 L13.4 25.6 L6.4 25.6 L9.6 44.4Z" />
+        </clipPath>
       </defs>
-      {/* Bulutlar */}
-      {!bare && [[18, 80, 1], [78, 84, 1.2], [50, 90, 0.8]].map(([x, y, s], i) => (
+      {/* Bulutlar va iz */}
+      {!bare && [[20, 82, 1], [78, 86, 1.2], [52, 92, 0.8]].map(([x, y, s], i) => (
         <g key={i} transform={`translate(${x} ${y}) scale(${s})`}>
           <path d="M-14 4 Q-16 -2 -9 -2 Q-8 -8 -1 -7 Q4 -11 9 -6 Q16 -6 15 1 Q18 5 13 6 H-11 Q-16 6 -14 4Z" fill={url("cloud")} />
         </g>
       ))}
-      {/* Iz */}
-      {!bare && <path d="M-4 41.6 H18 M-4 44 H18" stroke={url("trail")} strokeWidth="1.2" strokeLinecap="round" />}
-      {/* T-dum */}
-      <path d="M8 50 L3.4 25 L11.6 25 L22 45Z" fill={url("body")} stroke="#94a3b8" strokeWidth="0.4" />
-      <path d="M5.4 32 L11 32.6 L15.6 40" stroke="#1e3a8a" strokeWidth="1.6" fill="none" />
-      <path d="M5 29 L10.6 29.4" stroke={url("gold")} strokeWidth="1" />
-      <path d="M1 26.2 L19 24.2 L19.4 26.6 L2 28.2Z" fill={url("wing")} stroke="#64748b" strokeWidth="0.3" />
-      {/* Dvigatel */}
-      <path d="M17 41.6 Q17 37.6 23 37.6 H38 Q42.4 37.6 42.4 41 Q42.4 44.4 38 44.4 H23 Q17 44.4 17 41.6Z" fill={url("eng")} stroke="#64748b" strokeWidth="0.4" />
-      <ellipse cx="41.6" cy="41" rx="1" ry="3.1" fill="#1f2937" />
-      <path d="M17.6 40 H14.6 V43 H17.6" fill="#374151" />
-      <path d="M22 39 H38" stroke="#fff" strokeWidth="0.5" opacity="0.8" />
-      <path d="M32 44.4 L34 46 H40 L41 44.4" fill="#cbd5e1" />
-      {/* Fyuzelyaj */}
-      <path d={fus} fill={url("body")} stroke="#64748b" strokeWidth="0.45" />
-      <g clipPath={url("fc")}>
-        <path d="M10 54.2 Q50 52.4 96 49.4 L96 58 H10Z" fill="#1e3a8a" />
-        <path d="M10 53.4 Q50 51.6 96 48.6" stroke={url("gold")} strokeWidth="0.8" fill="none" />
-        <path d="M20 46.4 Q50 45.2 86 45.6" stroke="#fff" strokeWidth="0.8" opacity="0.9" fill="none" />
+      {!bare && <path d="M-6 43 H22 M-6 45.6 H22" stroke={url("trail")} strokeWidth="1.3" strokeLinecap="round" />}
+      {/* T-dum: vertikal stabilizator (dum konusi ustidan) */}
+      <path d="M27 45.6 L13.4 25.6 L6.4 25.6 L9.6 44.4Z" fill={url("fin")} stroke="#8592a3" strokeWidth="0.4" strokeLinejoin="round" />
+      <g clipPath={url("finc")}>
+        <path d="M6 36 L30 42 L30 47 L6 40Z" fill="#1e3a8a" />
+        <path d="M6 34.6 L30 40.6" stroke={url("gold")} strokeWidth="1" />
       </g>
-      {/* Kabina oynasi */}
-      <path d="M84.6 46 L90.6 47.2 Q92 48 91 48.6 L85.4 48.4Z" fill={url("cock")} />
-      <path d="M86 46.6 L88.6 47.2" stroke="#fff" strokeWidth="0.35" opacity="0.7" />
-      {/* Illyuminatorlar */}
-      {Array.from({ length: 9 }, (_, i) => (
+      <path d="M13.8 26.6 L25.6 44" stroke="#fff" strokeWidth="0.5" opacity="0.8" />
+      {/* Gorizontal stabilizator (fin tepasida) */}
+      <path d="M3.6 26.2 L16.4 24.8 L17.6 26.4 L4.4 27.8Z" fill={url("wing")} stroke="#7d8a9a" strokeWidth="0.35" />
+      {/* Fyuzelyaj */}
+      <path d={fus} fill={url("body")} stroke="#7d8a9a" strokeWidth="0.45" />
+      <g clipPath={url("fc")}>
+        <path d="M8 49.6 Q30 53 50 52.6 L100 51.8 V60 H8Z" fill="#1e3a8a" />
+        <path d="M8 48.7 Q30 52.1 50 51.7 L100 50.9" stroke={url("gold")} strokeWidth="0.75" fill="none" />
+        <path d="M16 44.6 Q24 46.4 34 46.6 L78 46.6 Q86 47 90 48.4" stroke="#fff" strokeWidth="0.8" opacity="0.9" fill="none" />
+      </g>
+      {/* Kabina oynalari */}
+      <path d="M85.2 47.3 L90.2 48.2 Q91.6 48.8 90.8 49.6 L85.6 49.4Z" fill={url("cock")} />
+      <path d="M82 47 L84.6 47.2 L84.8 49.3 L82 49.2Z" fill={url("cock")} />
+      <path d="M86.2 47.8 L89 48.3" stroke="#e0f2fe" strokeWidth="0.35" opacity="0.8" />
+      {/* Oval illyuminatorlar */}
+      {Array.from({ length: 8 }, (_, i) => (
         <g key={i}>
-          <rect x={31 + i * 5} y="47.4" width="2.6" height="3" rx="1.2" fill="#0b1a3a" stroke="#94a3b8" strokeWidth="0.25" />
-          <path d={`M${31.6 + i * 5} 48.2 L${32.8 + i * 5} 48`} stroke="#bfdbfe" strokeWidth="0.35" />
+          <ellipse cx={42 + i * 4.4} cy="49.4" rx="1.15" ry="1.45" fill="#0b1a3a" stroke="#8592a3" strokeWidth="0.25" />
+          <path d={`M${41.5 + i * 4.4} 48.7 L${42.4 + i * 4.4} 48.5`} stroke="#bfdbfe" strokeWidth="0.3" />
         </g>
       ))}
       {/* Eshik */}
-      <rect x="77.4" y="46.4" width="4" height="7.4" rx="1" fill="none" stroke="#94a3b8" strokeWidth="0.35" />
-      <text x="20" y="52.6" fontSize="2" fontWeight="700" fontFamily="system-ui, sans-serif" fill="#334155">UK-2027</text>
-      {/* Qanot */}
-      <path d="M46 54.6 L62 55.6 L40.6 74.4 L33.6 74.4Z" fill={url("wing")} stroke="#64748b" strokeWidth="0.4" />
-      <path d="M33.6 74.4 L31.6 68 L34.4 68.4 L36 74.4Z" fill={url("wing")} stroke="#64748b" strokeWidth="0.3" />
-      <path d="M49 55.4 L37.4 72" stroke="#fff" strokeWidth="0.5" opacity="0.7" />
-      <path d="M58 56 L39.6 72.6" stroke="#64748b" strokeWidth="0.3" />
-      <circle cx="33.2" cy="68.6" r="0.7" fill="#22c55e" />
-      <circle cx="93.6" cy="50.6" r="0.5" fill="#ef4444" />
+      <rect x="77" y="46.6" width="3.6" height="7" rx="1.2" fill="none" stroke="#8592a3" strokeWidth="0.35" />
+      <text x="34" y="53.6" fontSize="1.8" fontWeight="700" fontFamily="system-ui, sans-serif" fill="#e0e7ff">UK-2027</text>
+      {/* Dvigatel pyloni va nasel (orqa yon tomonda) */}
+      <path d="M30 47 L38 47 L36.4 49.6 L31 49.6Z" fill="#aab4c1" stroke="#7d8a9a" strokeWidth="0.3" />
+      <path d="M22.6 44.2 Q22.6 40.4 27 40.2 L39.6 40.2 Q43.6 40.4 43.6 43.6 Q43.6 46.8 39.6 47 L27 47 Q22.6 46.8 22.6 44.2Z" fill={url("eng")} stroke="#7d8a9a" strokeWidth="0.4" />
+      <ellipse cx="43" cy="43.6" rx="1.1" ry="3.1" fill={url("intake")} />
+      <path d="M22.8 42 L19.6 42.6 L19.6 45.6 L22.8 46.2Z" fill="#4b5563" stroke="#374151" strokeWidth="0.3" />
+      <path d="M26 41.4 H40" stroke="#fff" strokeWidth="0.6" opacity="0.9" />
+      <path d="M33 40.2 V47" stroke="#9aa6b5" strokeWidth="0.3" />
+      {/* Qanot (past, orqaga qayrilgan) va vinglet */}
+      <path d="M50 54.6 L66 54.6 L47 66.6 L41.4 66.6Z" fill={url("wing")} stroke="#7d8a9a" strokeWidth="0.4" strokeLinejoin="round" />
+      <path d="M41.4 66.6 L39.6 61.6 L41.8 61.8 L43.6 66.6Z" fill={url("wing")} stroke="#7d8a9a" strokeWidth="0.3" />
+      <path d="M52 55.4 L44 65.6" stroke="#fff" strokeWidth="0.5" opacity="0.7" />
+      <path d="M62 55.2 L46.4 65.4" stroke="#7d8a9a" strokeWidth="0.3" />
+      <circle cx="40" cy="62.2" r="0.6" fill="#22c55e" />
+      <circle cx="95.4" cy="51.4" r="0.45" fill="#ef4444" />
       <Glint x={88} y={30} s={3.2} still={still} />
-      <Glint x={60} y={20} s={2.4} still={still} delay={0.8} color="#e0f2fe" />
-      <Glint x={70} y={66} s={2.2} still={still} delay={1.6} />
+      <Glint x={60} y={22} s={2.4} still={still} delay={0.8} color="#e0f2fe" />
+      <Glint x={72} y={68} s={2.2} still={still} delay={1.6} />
     </Frame>
   );
 }
