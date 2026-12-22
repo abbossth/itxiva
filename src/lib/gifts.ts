@@ -1,12 +1,32 @@
 // Sovg'alar katalogi (brauzerda ham ishlatiladi), Telegramdagidek: coin evaziga sovg'a sotib olinadi va boshqaga
-// (yoki o'ziga) beriladi. Sovg'a — coin emas: oluvchiga coin o'tmaydi va sovg'ani coinga qaytarib bo'lmaydi.
+// (yoki o'ziga) beriladi. Oddiy sovg'a — coin emas: oluvchiga coin o'tmaydi va qaytarib bo'lmaydi.
+// Sanoqli sovg'ani esa «Sovg'a bozori»da boshqa o'quvchiga sotish mumkin (sotuvchiga 80%, 20% — tizim komissiyasi).
 // Sanoqli (limited) sovg'alar cheklangan sonda chiqariladi va har biri raqamlanadi (#12 / 300).
 // Qimmat sovg'alar — maxsus chizilgan rasm (art) va nodirlik (rarity) bilan: porlaydi va yaltiraydi.
 // Unvonli (honor) sovg'a profilda ism ostida yaltiroq unvon bo'lib ko'rinadi (profilda yashirilmagan bo'lsa).
 
-export type GiftRarity = "common" | "rare" | "epic" | "legendary";
-export type GiftCollection = "classic" | "newyear" | "birthday" | "chess";
-export type GiftArt = "chess-crown" | "chess-knight" | "chess-queen" | "snow-globe" | "gold-box" | "star-2027" | "fireworks" | "royal-cake" | "party-crown";
+/** mythic — «Noyob»: 1–2 nusxali antikvar sovg'alar */
+export type GiftRarity = "common" | "rare" | "epic" | "legendary" | "mythic";
+export type GiftCollection = "classic" | "newyear" | "birthday" | "chess" | "unique" | "antique";
+export type GiftArt =
+  | "chess-crown"
+  | "chess-knight"
+  | "chess-queen"
+  | "snow-globe"
+  | "gold-box"
+  | "star-2027"
+  | "fireworks"
+  | "royal-cake"
+  | "party-crown"
+  | "dragon"
+  | "phoenix"
+  | "crystal-castle"
+  | "ringed-planet"
+  | "astrolabe"
+  | "jewel-egg"
+  | "minaret"
+  | "pocket-watch"
+  | "golden-jug";
 
 export interface GiftDef {
   id: string;
@@ -55,17 +75,32 @@ export const GIFTS: GiftDef[] = [
   { id: "chess-knight", emoji: "♞", title: "Oltin ot", price: 350, rarity: "epic", collection: "chess", art: "chess-knight", note: "Kutilmagan yurish ustasi" },
   { id: "chess-queen", emoji: "♛", title: "Farzin", price: 800, rarity: "epic", collection: "chess", art: "chess-queen", honor: "♛ Shaxmat ustasi", note: "Unvon: Shaxmat ustasi" },
   { id: "chess-crown", emoji: "♔", title: "Shaxmat toji", price: 1500, limit: 50, rarity: "legendary", collection: "chess", art: "chess-crown", honor: "♔ Shaxmat qiroli", note: "Atigi 50 ta · unvon" },
+
+  // 💠 Unikal dizayn — 7–10 nusxa
+  { id: "u-ringed-planet", emoji: "🪐", title: "Oltin sayyora", price: 1600, limit: 10, rarity: "legendary", collection: "unique", art: "ringed-planet", note: "Atigi 10 ta" },
+  { id: "u-crystal-castle", emoji: "🏰", title: "Billur qasr", price: 1900, limit: 9, rarity: "legendary", collection: "unique", art: "crystal-castle", note: "Atigi 9 ta" },
+  { id: "u-phoenix", emoji: "🔥", title: "Olovli feniks", price: 2300, limit: 8, rarity: "legendary", collection: "unique", art: "phoenix", honor: "🔥 Feniks", note: "Atigi 8 ta · unvon" },
+  { id: "u-dragon", emoji: "🐉", title: "Oltin ajdar", price: 2600, limit: 7, rarity: "legendary", collection: "unique", art: "dragon", honor: "🐉 Ajdar sohibi", note: "Atigi 7 ta · unvon" },
+
+  // 🏺 Antikvar — noyob, 1–2 nusxa
+  { id: "a-golden-jug", emoji: "🏺", title: "Antikvar oltin ko'za", price: 3200, limit: 2, rarity: "mythic", collection: "antique", art: "golden-jug", honor: "🏺 Antikvar ko'za", note: "Atigi 2 ta · unvon" },
+  { id: "a-pocket-watch", emoji: "⌚", title: "Antikvar cho'ntak soati", price: 3600, limit: 2, rarity: "mythic", collection: "antique", art: "pocket-watch", honor: "⏳ Vaqt sohibi", note: "Atigi 2 ta · unvon" },
+  { id: "a-minaret", emoji: "🕌", title: "Xiva minorasi", price: 4200, limit: 2, rarity: "mythic", collection: "antique", art: "minaret", honor: "🕌 Xiva merosi", note: "Atigi 2 ta · unvon" },
+  { id: "a-jewel-egg", emoji: "🥚", title: "Zargar tuxumi", price: 5000, limit: 1, rarity: "mythic", collection: "antique", art: "jewel-egg", honor: "💎 Zargar xazinasi", note: "Yagona · unvon" },
+  { id: "a-astrolabe", emoji: "✴️", title: "Xorazmiy usturlobi", price: 6000, limit: 1, rarity: "mythic", collection: "antique", art: "astrolabe", honor: "✦ Xorazmiy vorisi", note: "Yagona · unvon" },
 ];
 
 export const GIFT_COLLECTIONS: { id: GiftCollection | "all"; label: string }[] = [
   { id: "all", label: "Hammasi" },
+  { id: "antique", label: "🏺 Antikvar" },
+  { id: "unique", label: "💠 Unikal" },
   { id: "newyear", label: "🎄 Yangi yil" },
   { id: "birthday", label: "🎂 Tug'ilgan kun" },
   { id: "chess", label: "♛ Shaxmat" },
   { id: "classic", label: "🎁 Klassik" },
 ];
 
-export const RARITY_LABEL: Record<GiftRarity, string> = { common: "Oddiy", rare: "Nodir", epic: "Epik", legendary: "Afsonaviy" };
+export const RARITY_LABEL: Record<GiftRarity, string> = { common: "Oddiy", rare: "Nodir", epic: "Epik", legendary: "Afsonaviy", mythic: "Noyob" };
 
 export const giftOf = (id: unknown): GiftDef | null => (typeof id === "string" ? GIFTS.find((g) => g.id === id) ?? null : null);
 export const collectionOf = (g: GiftDef): GiftCollection => g.collection ?? "classic";
@@ -74,3 +109,18 @@ export const rarityOf = (g: GiftDef): GiftRarity => g.rarity ?? "common";
 /** Bir kunda ko'pi bilan shuncha sovg'a yuborish mumkin */
 export const GIFTS_PER_DAY = 20;
 export const GIFT_MESSAGE_MAX = 150;
+
+/** Profil tepasidagi «Noyob kolleksiya»: sanoqli afsonaviy va noyob sovg'alar */
+export const isTreasure = (g: GiftDef): boolean => Boolean(g.limit) && (g.rarity === "legendary" || g.rarity === "mythic");
+export const TREASURE_IDS: readonly string[] = GIFTS.filter(isTreasure).map((g) => g.id);
+
+// ── Sovg'a bozori ──
+/** Faqat sanoqli sovg'a sotiladi */
+export const isSellable = (g: GiftDef): boolean => Boolean(g.limit);
+/** Tizim komissiyasi: 20% (xaridor to'liq narxni to'laydi, sotuvchiga 80%) */
+export const MARKET_FEE = 0.2;
+export const sellerShare = (price: number): number => Math.floor(price * (1 - MARKET_FEE));
+/** Sovg'ani olgandan keyin shuncha vaqt sotuvga qo'yib bo'lmaydi */
+export const MARKET_HOLD_MS = 3 * 86_400_000;
+/** Bir kunda ko'pi bilan nechta sovg'ani sotuvga qo'yish mumkin */
+export const MARKET_LISTINGS_PER_DAY = 3;

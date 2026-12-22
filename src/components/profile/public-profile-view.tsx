@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Gift as GiftIcon, MessageCircle, UserCheck, UserPlus } from "lucide-react";
-import type { PublicProfile } from "@/lib/public-profile";
+import { EyeOff, Gift as GiftIcon, MessageCircle, UserCheck, UserPlus } from "lucide-react";
+import type { ProfileGift, PublicProfile } from "@/lib/public-profile";
+import { GiftDetailModal } from "@/components/gifts/gift-detail-modal";
+import { RARITY_CARD, RARITY_TEXT } from "@/components/gifts/gift-styles";
 import { openDirectChatAction } from "@/actions/chat.actions";
-import { sendGiftAction, setGiftHiddenAction } from "@/actions/gift.actions";
+import { sendGiftAction } from "@/actions/gift.actions";
 import { setFollowAction } from "@/actions/follow.actions";
 import { GIFTS, GIFT_COLLECTIONS, GIFT_MESSAGE_MAX, RARITY_LABEL, collectionOf, giftOf, rarityOf, type GiftCollection } from "@/lib/gifts";
 import { GiftVisual, HonorTag } from "@/components/gifts/gift-visual";
@@ -23,7 +25,6 @@ import { CharacterSvg } from "@/components/character/character-svg";
 import { presenceText, useNow } from "@/components/chat/chat-ui";
 import { formatDateUz, formatNumberUz } from "@/lib/utils";
 
-const RARITY_TEXT = { common: "text-slate-400", rare: "text-sky-600 dark:text-sky-400", epic: "text-fuchsia-600 dark:text-fuchsia-400", legendary: "text-amber-600 dark:text-amber-400" } as const;
 import { cn } from "@/lib/utils";
 
 const TIER_CLS = {
@@ -63,6 +64,7 @@ export function PublicProfileView({ p, viewerIsMentor = false }: { p: PublicProf
   const presence = p.online ? "onlayn" : p.lastActiveAt ? presenceText(p.lastActiveAt, now) : null;
   const showFollows = p.followers >= 0;
   const [followList, setFollowList] = useState<FollowKind | null>(null);
+  const [giftOpen, setGiftOpen] = useState<ProfileGift | null>(null);
   const stats: { label: string; value: number | string; hint: string; open?: FollowKind }[] = [
     ...(showFollows
       ? [
@@ -167,6 +169,8 @@ export function PublicProfileView({ p, viewerIsMentor = false }: { p: PublicProf
             </div>
           </div>
 
+          {p.treasures.length > 0 && <TreasureShowcase items={p.treasures} name={p.name} onOpen={setGiftOpen} />}
+
           {p.about && (
             <p className="mt-4 whitespace-pre-line rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-700 dark:bg-slate-800/60 dark:text-slate-200">
               <span aria-hidden className="mr-1">💬</span>
@@ -236,6 +240,8 @@ export function PublicProfileView({ p, viewerIsMentor = false }: { p: PublicProf
         </div>
       </section>
 
+      <GiftDetailModal item={giftOpen} ownerId={p.id} ownerName={p.name} isMe={p.isMe} viewerBalance={p.viewerBalance} onClose={() => setGiftOpen(null)} />
+
       <FollowListModal userId={p.id} name={p.name} kind={followList} counts={{ followers: follow.n, following: p.following }} onClose={() => setFollowList(null)} onKind={setFollowList} />
 
       {p.isMe && p.privacy && <ProfilePrivacyEditor initial={p.privacy} initialAbout={p.about} role={p.role} collapsible />}
@@ -270,7 +276,7 @@ export function PublicProfileView({ p, viewerIsMentor = false }: { p: PublicProf
       {p.gifts.total > 0 || p.viewerBalance !== null ? (
         <div className="relative">
           {hidden.has("gifts") && <span className="absolute right-4 top-4 z-10">{lock("gifts")}</span>}
-          <GiftShelf p={p} />
+          <GiftShelf p={p} onOpen={setGiftOpen} />
         </div>
       ) : null}
 
@@ -312,7 +318,7 @@ function PrivateTag({ mentor = false }: { mentor?: boolean }) {
 }
 
 /** Olingan sovg'alar va «Sovg'a yuborish» */
-function GiftShelf({ p }: { p: PublicProfile }) {
+function GiftShelf({ p, onOpen }: { p: PublicProfile; onOpen: (g: ProfileGift) => void }) {
   const router = useRouter();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
@@ -325,12 +331,6 @@ function GiftShelf({ p }: { p: PublicProfile }) {
   const canSend = balance !== null;
   const self = p.isMe;
   const first = p.name.split(" ")[0];
-  const toggleHidden = async (id: string, hidden: boolean) => {
-    const r = await setGiftHiddenAction(id, hidden);
-    if (!r.success) return toast.error(r.error);
-    toast.success(hidden ? "Profilingizda yashirildi" : "Profilingizda ko'rinadi");
-    router.refresh();
-  };
   if (!canSend && p.gifts.total === 0) return null;
   const chosen = GIFTS.find((g) => g.id === pick) ?? null;
   const send = async () => {
@@ -378,56 +378,40 @@ function GiftShelf({ p }: { p: PublicProfile }) {
             ))}
           </ul>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {p.gifts.recent.map((g) => (
-              <li
-                key={g.id}
-                className={cn(
-                  "relative flex flex-col items-center rounded-2xl bg-gradient-to-b from-slate-50 to-white p-3 text-center ring-1 ring-inset ring-slate-200 dark:from-slate-800/70 dark:to-slate-900 dark:ring-slate-700",
-                  g.limit && "from-amber-50 ring-amber-200 dark:from-amber-400/10 dark:ring-amber-400/30",
-                  giftOf(g.gift)?.rarity === "legendary" && "from-amber-100 via-yellow-50 ring-2 ring-amber-300 dark:from-amber-400/20 dark:via-slate-900 dark:ring-amber-400/50",
-                  giftOf(g.gift)?.rarity === "epic" && "from-fuchsia-50 ring-fuchsia-200 dark:from-fuchsia-400/10 dark:ring-fuchsia-400/30",
-                  g.hidden && "opacity-50"
-                )}
-              >
-                {g.no && (
-                  <span className="absolute left-2 top-2 rounded-full bg-amber-100 px-1.5 font-mono text-[10px] font-bold text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">
-                    #{g.no}
-                    {g.limit ? `/${g.limit}` : ""}
-                  </span>
-                )}
-                {self && (
+            {p.gifts.recent.map((g) => {
+              const def = giftOf(g.gift);
+              const r = def ? rarityOf(def) : "common";
+              return (
+                <li key={g.id}>
                   <button
                     type="button"
-                    onClick={() => void toggleHidden(g.id, !g.hidden)}
-                    title={g.hidden ? "Profilda ko'rsatish" : "Profilda yashirish"}
-                    aria-label={g.hidden ? "Profilda ko'rsatish" : "Profilda yashirish"}
-                    className="absolute right-1.5 top-1.5 cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                    onClick={() => onOpen(g)}
+                    className={cn(
+                      "relative flex h-full w-full cursor-pointer flex-col items-center rounded-2xl bg-gradient-to-b p-3 text-center ring-1 ring-inset transition-transform hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-500",
+                      RARITY_CARD[r],
+                      g.hidden && "opacity-50"
+                    )}
                   >
-                    {g.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    {g.no && (
+                      <span className={cn("absolute left-2 top-2 rounded-full px-1.5 font-mono text-[10px] font-bold", r === "mythic" ? "bg-white/10 text-rose-200" : "bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300")}>
+                        #{g.no}
+                        {g.limit ? `/${g.limit}` : ""}
+                      </span>
+                    )}
+                    {g.listed && <span className="absolute right-2 top-2 rounded-full bg-emerald-500 px-1.5 text-[10px] font-black text-white">Sotuvda</span>}
+                    {!g.listed && g.hidden && <EyeOff className="absolute right-2 top-2 h-3.5 w-3.5 text-slate-400" />}
+                    <GiftVisual gift={def ?? { emoji: g.emoji }} size={64} className="mt-3" />
+                    <span className={cn("mt-3 text-sm font-bold", r === "mythic" ? "text-white" : "text-slate-800 dark:text-slate-100")}>{g.title}</span>
+                    {r !== "common" && <span className={cn("mt-0.5 text-[10px] font-black uppercase tracking-wider", RARITY_TEXT[r])}>{RARITY_LABEL[r]}</span>}
+                    <span className={cn("mt-0.5 text-xs", r === "mythic" ? "text-rose-100/80" : "text-slate-500 dark:text-slate-400")}>
+                      {g.fromId === "" ? "🕶️ Anonim" : g.fromId === p.id && !g.viaMarket ? "O'zi sotib olgan" : g.viaMarket ? `Bozordan · ${g.from}dan` : `${g.from}dan`}
+                    </span>
+                    {g.message && <span className="mt-1.5 line-clamp-2 text-xs italic text-slate-600 dark:text-slate-300">«{g.message}»</span>}
+                    <span className="mt-1.5 text-[10px] text-slate-400">{formatDateUz(g.at)}</span>
                   </button>
-                )}
-                <GiftVisual gift={giftOf(g.gift) ?? { emoji: g.emoji }} size={64} className="mt-3" />
-                <span className="mt-3 text-sm font-bold text-slate-800 dark:text-slate-100">{g.title}</span>
-                {(() => {
-                  const def = giftOf(g.gift);
-                  const r = def ? rarityOf(def) : "common";
-                  return r !== "common" ? <span className={cn("mt-0.5 text-[10px] font-black uppercase tracking-wider", RARITY_TEXT[r])}>{RARITY_LABEL[r]}</span> : null;
-                })()}
-                <span className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  {g.fromId === p.id ? (
-                    "O'zi sotib olgan"
-                  ) : g.fromId ? (
-                    <>
-                      <a href={`/u/${g.fromId}`} className="font-semibold text-teal-700 hover:underline dark:text-teal-300">{g.from}</a>dan
-                    </>
-                  ) : (
-                    <span className="font-semibold">🕶️ Anonim</span>
-                  )}
-                </span>
-                {g.message && <span className="mt-1.5 line-clamp-3 text-xs italic text-slate-600 dark:text-slate-300">«{g.message}»</span>}
-                <span className="mt-1.5 text-[10px] text-slate-400">{formatDateUz(g.at)}</span>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         </>
       )}
@@ -435,7 +419,7 @@ function GiftShelf({ p }: { p: PublicProfile }) {
       <Modal isOpen={open} onClose={() => !busy && setOpen(false)} title={self ? "Sovg'a sotib olish" : `${first}ga sovg'a`} maxWidth="lg">
         <div className="space-y-4">
           <p className="text-xs text-slate-500">
-            Balansingiz: <b className="tabular-nums text-slate-800 dark:text-slate-100">{balance ?? 0}</b> coin. Sovg&apos;a coin evaziga sotib olinadi — u coin emas, qaytarib bo&apos;lmaydi.
+            Balansingiz: <b className="tabular-nums text-slate-800 dark:text-slate-100">{balance ?? 0}</b> coin. Oddiy sovg&apos;ani qaytarib bo&apos;lmaydi. Sanoqli sovg&apos;ani esa keyin «Sovg&apos;a bozori»da sotish mumkin (sizga 80%).
           </p>
           <div role="tablist" aria-label="To'plamlar" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
             {GIFT_COLLECTIONS.map((c) => (
@@ -470,14 +454,15 @@ function GiftShelf({ p }: { p: PublicProfile }) {
                   onClick={() => setPick(g.id)}
                   className={cn(
                     "relative flex cursor-pointer flex-col items-center gap-1 rounded-2xl border px-1 pb-2.5 pt-4 transition-all disabled:cursor-not-allowed disabled:opacity-40",
+                    r === "mythic" && "border-rose-400 bg-gradient-to-b from-rose-950 via-fuchsia-950 to-slate-950 text-white shadow-[0_0_16px_rgba(244,63,94,0.35)]",
                     r === "legendary" && "border-amber-300 bg-gradient-to-b from-amber-50 to-white dark:border-amber-400/40 dark:from-amber-400/10 dark:to-transparent",
                     r === "epic" && "border-fuchsia-200 bg-gradient-to-b from-fuchsia-50 to-white dark:border-fuchsia-400/30 dark:from-fuchsia-400/10 dark:to-transparent",
                     pick === g.id ? "border-teal-500 ring-2 ring-teal-500/40" : r === "common" || r === "rare" ? "border-slate-200 hover:border-slate-300 dark:border-slate-700" : "hover:brightness-105"
                   )}
                 >
                   {r !== "common" && <span className={cn("absolute left-1.5 top-1 text-[9px] font-black uppercase tracking-wider", RARITY_TEXT[r])}>{RARITY_LABEL[r]}</span>}
-                  <GiftVisual gift={g} size={52} still={pick !== g.id && r !== "legendary"} />
-                  <span className="mt-1 text-center text-xs font-semibold leading-tight text-slate-700 dark:text-slate-200">{g.title}</span>
+                  <GiftVisual gift={g} size={52} still={pick !== g.id && r !== "legendary" && r !== "mythic"} />
+                  <span className={cn("mt-1 text-center text-xs font-semibold leading-tight", r === "mythic" ? "text-white" : "text-slate-700 dark:text-slate-200")}>{g.title}</span>
                   {g.note && <span className="px-1 text-center text-[10px] leading-tight text-slate-500 dark:text-slate-400">{g.note}</span>}
                   <span className="text-xs font-bold tabular-nums text-amber-600">🪙 {g.price}</span>
                   {left !== null && (
@@ -522,5 +507,48 @@ function GiftShelf({ p }: { p: PublicProfile }) {
         </div>
       </Modal>
     </section>
+  );
+}
+
+/** Profil tepasida: qimmat sanoqli (afsonaviy va noyob) sovg'alar — aylanuvchi oltin hoshiyada, bosilsa batafsil */
+function TreasureShowcase({ items, name, onOpen }: { items: ProfileGift[]; name: string; onOpen: (g: ProfileGift) => void }) {
+  const mythic = items.some((g) => giftOf(g.gift)?.rarity === "mythic");
+  return (
+    <div className="treasure-frame mt-4 rounded-3xl p-3 sm:p-4">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="text-xs font-black uppercase tracking-[0.2em] text-amber-600 dark:text-amber-300">{mythic ? "👑 Noyob xazina" : "✨ Noyob kolleksiya"}</h2>
+        <span className="text-[11px] text-slate-400">{name.split(" ")[0]}ning sanoqli sovg&apos;alari</span>
+      </div>
+      <ul className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1 pt-1 [scrollbar-width:thin]">
+        {items.map((g) => {
+          const def = giftOf(g.gift);
+          if (!def) return null;
+          const r = rarityOf(def);
+          return (
+            <li key={g.id} className="shrink-0">
+              <button
+                type="button"
+                onClick={() => onOpen(g)}
+                title={`${def.title}${g.no ? ` #${g.no}/${g.limit}` : ""}`}
+                className={cn(
+                  "relative flex w-28 cursor-pointer flex-col items-center rounded-2xl bg-gradient-to-b px-2 pb-2.5 pt-5 text-center ring-1 ring-inset transition-transform hover:-translate-y-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-500",
+                  RARITY_CARD[r]
+                )}
+              >
+                {g.no && (
+                  <span className={cn("absolute left-1.5 top-1.5 rounded-full px-1.5 font-mono text-[9px] font-black", r === "mythic" ? "bg-white/10 text-rose-200" : "bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300")}>
+                    #{g.no}/{g.limit}
+                  </span>
+                )}
+                {g.listed && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" aria-label="Sotuvda" />}
+                <GiftVisual gift={def} size={58} />
+                <span className={cn("mt-2 line-clamp-1 text-xs font-bold", r === "mythic" ? "text-white" : "text-slate-800 dark:text-slate-100")}>{def.title}</span>
+                <span className={cn("text-[9px] font-black uppercase tracking-wider", RARITY_TEXT[r])}>{def.limit === 1 ? "Yagona" : RARITY_LABEL[r]}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

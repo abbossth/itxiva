@@ -17,6 +17,7 @@ export const COIN_TYPE_LABELS: Record<CoinTransactionType, string> = {
   challenge: "Guruh chellenji",
   practice: "Mashq testlari",
   xp_align: "XP tenglashtirish",
+  gift_sale: "Sovg'a sotuvi",
 };
 
 /** Har bir manba uchun alohida rang (grafik va belgilar) */
@@ -37,4 +38,5 @@ export const COIN_TYPE_COLORS: Record<CoinTransactionType, { bar: string; soft: 
   challenge: { bar: "bg-lime-500", soft: "bg-lime-500/20 text-lime-900 dark:text-lime-300" },
   practice: { bar: "bg-pink-500", soft: "bg-pink-500/15 text-pink-800 dark:text-pink-300" },
   xp_align: { bar: "bg-slate-400", soft: "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200" },
+  gift_sale: { bar: "bg-rose-500", soft: "bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300" },
 };

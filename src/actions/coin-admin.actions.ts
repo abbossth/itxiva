@@ -26,7 +26,7 @@ const fail = (message: string): { success: false; message: string } => ({ succes
 const LIMIT = 5000;
 const MAX_STUDENTS = 100;
 /** Tuzatib bo'lmaydigan yozuvlar: xarid (buyurtmani rad etish orqali qaytariladi) va XP tenglashtirish */
-const LOCKED_TYPES = new Set(["purchase", "xp_align"]);
+const LOCKED_TYPES = new Set(["purchase", "xp_align", "gift_sale"]);
 
 const int = (v: unknown) => {
   const n = Number(v);
@@ -243,7 +243,7 @@ export async function getGroupCoinBatchesAction(groupId: string, sign: "minus" |
     const rows = await CoinLedger.find({
       studentId: { $in: students.map((s) => s._id) },
       createdAt: { $gte: new Date(Date.now() - BATCH_DAYS * 86_400_000) },
-      type: { $nin: ["purchase", "xp_align"] as CoinTransactionType[] },
+      type: { $nin: ["purchase", "xp_align", "gift_sale"] as CoinTransactionType[] },
       // null — maydon yo'q yoki bo'sh (bekor qilinmagan)
       voidedAt: null,
       amount: sign === "minus" ? { $lt: 0 } : { $gt: 0 },

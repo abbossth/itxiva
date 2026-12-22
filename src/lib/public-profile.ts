@@ -15,7 +15,7 @@ import { titleOf, type UserTitle } from "@/lib/titles";
 import { hidesOnline } from "@/lib/chat/privacy";
 import { isOnline } from "@/lib/chat/presence";
 import { Gift, GiftStock } from "@/lib/db/models/gift.model";
-import { GIFTS, giftOf } from "@/lib/gifts";
+import { GIFTS, MARKET_HOLD_MS, TREASURE_IDS, giftOf, isSellable } from "@/lib/gifts";
 import { Follow } from "@/lib/db/models/follow.model";
 import { Story } from "@/lib/db/models/story.model";
 import { levelProgress } from "@/lib/gamification/levels";
@@ -27,6 +27,31 @@ import { getPracticeSettings } from "@/lib/practice/settings";
 
 // Ommaviy profil: o'quvchilar bir-birining profilini ko'radi — faqat kerakli ma'lumotlar (login, coin, baholar,
 // davomat va shaxsiy ma'lumotlar ko'rinmaydi). Onlaynlikni yashirgan Premium egasi — faqat ustozga ko'rinadi.
+
+/** Profildagi bitta sovg'a (bosilganda batafsil oyna) */
+export interface ProfileGift {
+  id: string;
+  gift: string;
+  from: string;
+  fromId: string;
+  anonymous: boolean;
+  emoji: string;
+  title: string;
+  no: number | null;
+  limit: number | null;
+  message: string | null;
+  hidden: boolean;
+  at: string;
+  price: number;
+  /** «Sovg'a bozori»da sotuvda */
+  listed: boolean;
+  /** Bozordan sotib olingan (from — sotuvchi) */
+  viaMarket: boolean;
+  resales: number;
+  /** Faqat egasiga: sotsa bo'ladimi va 3 kunlik kutish qachon tugaydi */
+  sellable: boolean;
+  availableAt: string | null;
+}
 
 export interface PublicProfile {
   id: string;
@@ -49,8 +74,10 @@ export interface PublicProfile {
   gifts: {
     total: number;
     counts: { id: string; emoji: string; title: string; n: number }[];
-    recent: { id: string; gift: string; from: string; fromId: string; anonymous: boolean; emoji: string; title: string; no: number | null; limit: number | null; message: string | null; hidden: boolean; at: string }[];
+    recent: ProfileGift[];
   };
+  /** Profil tepasidagi «Noyob kolleksiya»: sanoqli afsonaviy va noyob sovg'alar (qimmatidan) */
+  treasures: ProfileGift[];
   /** Unvonli sovg'alardan (profilda yashirilmagan): yaltiroq unvonlar, qimmatidan */
   honors: { text: string; rarity: string }[];
   /** Sanoqli sovg'alardan qolgani: id → soni */
@@ -106,9 +133,10 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
   const owner = viewer.userId === String(u._id);
   // Yashirilgan sovg'alarni faqat egasi ko'radi
   const giftFilter = owner ? { toId: u._id } : { toId: u._id, hidden: { $ne: true } };
-  const [giftCounts, recentGifts, viewerUser, stock, followers, following, viewerFollows, hasStory] = await Promise.all([
+  const [giftCounts, recentGifts, treasureGifts, viewerUser, stock, followers, following, viewerFollows, hasStory] = await Promise.all([
     Gift.aggregate<{ _id: string; n: number }>([{ $match: giftFilter }, { $group: { _id: "$gift", n: { $sum: 1 } } }]),
     Gift.find(giftFilter).sort({ createdAt: -1 }).limit(owner ? 60 : 24).lean(),
+    Gift.find({ ...giftFilter, gift: { $in: TREASURE_IDS } }).sort({ createdAt: -1 }).limit(24).lean(),
     viewer.role === "student" ? User.findById(viewer.userId).select("spendableBalance").lean() : null,
     GiftStock.find({ _id: { $in: GIFTS.filter((g) => g.limit).map((g) => g.id) } }).lean(),
     Follow.countDocuments({ followeeId: u._id }),
@@ -119,7 +147,7 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
   const sold = new Map(stock.map((x) => [x._id, x.sold]));
   const giftStock = Object.fromEntries(GIFTS.filter((g) => g.limit).map((g) => [g.id, Math.max(0, g.limit! - (sold.get(g.id) ?? 0))]));
   const senders = new Map(
-    (await User.find({ _id: { $in: recentGifts.map((g) => g.fromId) } }).select("fullName").lean()).map((s) => [String(s._id), s.fullName])
+    (await User.find({ _id: { $in: [...recentGifts, ...treasureGifts].map((g) => g.fromId) } }).select("fullName").lean()).map((s) => [String(s._id), s.fullName])
   );
   const seesMessages = viewer.role === "mentor" || viewer.userId === String(u._id);
   const counts = giftCounts
@@ -127,9 +155,12 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
     .filter((c): c is { def: NonNullable<ReturnType<typeof giftOf>>; n: number } => Boolean(c.def))
     .sort((a, b) => b.def.price - a.def.price)
     .map((c) => ({ id: c.def.id, emoji: c.def.emoji, title: c.def.title, n: c.n }));
-  const recent = recentGifts.flatMap((g) => {
+  const nowMs = Date.now();
+  const toItem = (g: (typeof recentGifts)[number]): ProfileGift[] => {
     const def = giftOf(g.gift);
     if (!def) return [];
+    const sellable = owner && isSellable(def);
+    const free = new Date(g.ownedSince ?? g.createdAt).getTime() + MARKET_HOLD_MS;
     return [
       {
         id: String(g._id),
@@ -144,10 +175,21 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
         limit: def.limit ?? null,
         message: seesMessages && g.message ? g.message : null,
         hidden: Boolean(g.hidden),
-        at: new Date(g.createdAt).toISOString(),
+        at: new Date(g.ownedSince ?? g.createdAt).toISOString(),
+        price: def.price,
+        listed: Boolean(g.listedAt),
+        viaMarket: Boolean(g.viaMarket),
+        resales: g.resales ?? 0,
+        sellable,
+        availableAt: sellable && free > nowMs ? new Date(free).toISOString() : null,
       },
     ];
-  });
+  };
+  const recent = recentGifts.flatMap(toItem);
+  const treasures = treasureGifts
+    .flatMap(toItem)
+    .sort((a, b) => b.price - a.price)
+    .slice(0, 8);
 
   const owner2 = viewer.userId === String(u._id);
   const privacy = cleanPrivacy(u.profilePrivacy);
@@ -204,6 +246,7 @@ export async function getPublicProfile(id: string, viewer: { userId: string; rol
     lastActiveAt: showOnline && u.lastActiveAt ? new Date(u.lastActiveAt).toISOString() : null,
     isMe: viewer.userId === String(u._id),
     gifts: show("gifts") ? { total: counts.reduce((n, c) => n + c.n, 0), counts, recent } : { total: 0, counts: [], recent: [] },
+    treasures: show("gifts") ? treasures : [],
     honors: show("gifts") ? honorsOf(counts.map((c) => c.id), owner ? await visibleGiftIds(String(u._id)) : null) : [],
     viewerBalance: viewerUser ? viewerUser.spendableBalance ?? 0 : null,
     followers: show("follows") ? followers : -1,

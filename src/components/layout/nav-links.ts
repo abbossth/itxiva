@@ -9,6 +9,7 @@ import {
   User,
   BarChart3,
   ShoppingBag,
+  Store,
   PackageCheck,
   FileSpreadsheet,
   ClipboardCheck,
@@ -114,6 +115,7 @@ export const MENTOR_SECTIONS: { label: string; tabs: NavTab[] }[] = [
       { href: "/mentor/shop", label: "Mahsulotlar", icon: Package },
       { href: "/mentor/orders", label: "Buyurtmalar", icon: PackageCheck, badge: "orders" },
       { href: "/mentor/shop/promos", label: "Bosh sahifa e'lonlari", icon: Megaphone, badge: "promos" },
+      { href: "/market", label: "Sovg'a bozori", icon: Store },
     ],
   },
   {
@@ -142,6 +144,7 @@ export const STUDENT_LINKS: NavLink[] = [
   { href: "/live", label: "Jonli o'yin", shortLabel: "O'yin", icon: Gamepad2, match: ["/live/"] },
   { href: "/chat", label: "Chat", shortLabel: "Chat", icon: MessagesSquare, badge: "chat" },
   { href: "/shop", label: "Coin do'koni", shortLabel: "Do'kon", icon: ShoppingBag, badge: "orders" },
+  { href: "/market", label: "Sovg'a bozori", shortLabel: "Bozor", icon: Store },
   { href: "/premium", label: "IT Xiva Premium", shortLabel: "Premium", icon: Crown },
   { href: "/profile", label: "Mening profilim", shortLabel: "Profil", icon: User, sidebar: false },
 ];

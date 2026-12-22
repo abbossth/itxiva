@@ -96,3 +96,23 @@ describe("ustoz profili", () => {
     expect(own.hiddenFields).toEqual(["about", "follows"]);
   });
 });
+
+describe("noyob kolleksiya", () => {
+  it("sanoqli afsonaviy/noyob sovg'alar tepada (qimmatidan), yashirilgani boshqaga yo'q; sotuvdagisi belgilanadi", async () => {
+    const { Gift } = await import("@/lib/db/models/gift.model");
+    const ali = await User.create({ login: "ali_t", fullName: "Ali", role: "student", passwordHash: "x" });
+    const vali = await User.create({ login: "vali_t", fullName: "Vali", role: "student", passwordHash: "x" });
+    await Gift.create([
+      { fromId: vali._id, toId: ali._id, gift: "u-dragon", coins: 2600, no: 1 },
+      { fromId: vali._id, toId: ali._id, gift: "a-astrolabe", coins: 6000, no: 1, listedAt: new Date() },
+      { fromId: vali._id, toId: ali._id, gift: "a-minaret", coins: 4200, no: 2, hidden: true },
+      { fromId: vali._id, toId: ali._id, gift: "rose", coins: 15 },
+    ]);
+    const p = (await getPublicProfile(String(ali._id), { userId: String(vali._id), role: "student" }))!;
+    expect(p.treasures.map((t) => t.gift)).toEqual(["a-astrolabe", "u-dragon"]);
+    expect(p.treasures[0]).toMatchObject({ listed: true, sellable: false, no: 1, limit: 1 });
+    const own = (await getPublicProfile(String(ali._id), { userId: String(ali._id), role: "student" }))!;
+    expect(own.treasures.map((t) => t.gift)).toEqual(["a-astrolabe", "a-minaret", "u-dragon"]);
+    expect(own.treasures.find((t) => t.gift === "u-dragon")).toMatchObject({ sellable: true, availableAt: expect.any(String) });
+  });
+});

@@ -1460,7 +1460,19 @@ h1,
 .gift-snow { animation: gift-snow 3s linear infinite; }
 .gift-flicker { animation: gift-flicker 0.9s ease-in-out infinite; transform-box: view-box; }
 .gift-burst { animation: gift-burst 2.4s ease-out infinite; transform-box: view-box; }
+@keyframes gift-spin { to { transform: rotate(360deg); } }
+@keyframes gift-wing { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.82); } }
+@keyframes gift-hue { to { filter: hue-rotate(360deg); } }
+@keyframes treasure-border { to { --treasure-angle: 360deg; } }
+@property --treasure-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.gift-spin { animation: gift-spin 16s linear infinite; transform-box: view-box; }
+.gift-tick { animation: gift-spin 60s steps(60) infinite; transform-box: view-box; }
+.gift-wing { animation: gift-wing 1.6s ease-in-out infinite; transform-box: view-box; }
+.gift-hue { animation: gift-hue 6s linear infinite; }
+/* Profil tepasidagi «Noyob kolleksiya» — aylanuvchi oltin hoshiya */
+.treasure-frame { background: linear-gradient(var(--treasure-bg, #fff), var(--treasure-bg, #fff)) padding-box, conic-gradient(from var(--treasure-angle), #f59e0b, #fde68a, #e11d48, #a855f7, #fde68a, #f59e0b) border-box; border: 2px solid transparent; animation: treasure-border 6s linear infinite; }
+.dark .treasure-frame { --treasure-bg: #0f172a; }
 .honor-shine::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent); animation: honor-shine 2.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .gift-pulse, .gift-float, .gift-rays, .gift-twinkle, .gift-shine, .gift-snow, .gift-flicker, .gift-burst, .honor-shine::after { animation: none; }
+  .gift-pulse, .gift-float, .gift-rays, .gift-twinkle, .gift-shine, .gift-snow, .gift-flicker, .gift-burst, .gift-spin, .gift-tick, .gift-wing, .gift-hue, .treasure-frame, .honor-shine::after { animation: none; }
 }

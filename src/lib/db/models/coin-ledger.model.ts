@@ -20,7 +20,9 @@ export type CoinTransactionType =
   // "Testlar" bo'limi (imtihonga tayyorgarlik mashqlari): bosqich yulduzlari va imtihon sinovi
   | "practice"
   // XP ni eski reytingga (totalCoins) tenglashtirish: coin 0, faqat xp. Haftalik hisoblarga kirmaydi
-  | "xp_align";
+  | "xp_align"
+  // Sovg'a bozori: sanoqli sovg'a sotilganda sotuvchiga 80% (reyting va «ishlab topilgan»ga kirmaydi)
+  | "gift_sale";
 
 export const COIN_TRANSACTION_TYPES: CoinTransactionType[] = [
   "attendance",
@@ -39,6 +41,7 @@ export const COIN_TRANSACTION_TYPES: CoinTransactionType[] = [
   "challenge",
   "practice",
   "xp_align",
+  "gift_sale",
 ];
 
 export interface ICoinLedgerData {

@@ -29,6 +29,50 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-gift-market-2026-12-22",
+    date: "2026-12-22",
+    audience: "student",
+    badge: "Sovg'alar",
+    title: "Noyob sovg'alar va Sovg'a bozori",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🏺",
+        title: "Antikvar va unikal sovg'alar",
+        text: "Yangi to'plamlar qo'shildi. 💠 Unikal: Oltin ajdar, Olovli feniks, Billur qasr, Oltin sayyora — har biri atigi 7–10 ta. 🏺 Antikvar: Xorazmiy usturlobi, Zargar tuxumi, Xiva minorasi, cho'ntak soati, oltin ko'za — faqat 1–2 nusxa, yagona va qimmat. Har biri raqamlanadi (#1/2) va unvon beradi.",
+      },
+      {
+        art: "emoji",
+        emoji: "👑",
+        title: "Profil tepasida — Noyob kolleksiya",
+        text: "Sanoqli afsonaviy va noyob sovg'alaringiz profilingiz tepasida oltin hoshiyali alohida bo'limda ko'rinadi. Istalgan sovg'ani bossangiz, katta va chiroyli oyna ochiladi: raqami, nodirligi, kimdan kelgani, narxi va unvoni.",
+      },
+      {
+        art: "emoji",
+        emoji: "🏪",
+        title: "Sovg'a bozori",
+        text: "Sanoqli sovg'ani boshqa o'quvchiga sotishingiz mumkin. Xaridor to'liq narxni to'laydi, sizga 80% tushadi, 20% — tizim komissiyasi. Sovg'ani olgandan keyin 3 kun kutiladi, kuniga ko'pi bilan 3 ta sotuvga qo'yiladi. Oddiy sovg'alar sotilmaydi.",
+      },
+    ],
+    cta: { label: "Bozorni ochish", href: "/market" },
+  },
+  {
+    id: "mentor-gift-market-2026-12-22",
+    date: "2026-12-22",
+    audience: "mentor",
+    badge: "Sovg'alar",
+    title: "Noyob sovg'alar, Sovg'a bozori va 20% komissiya",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🏪",
+        title: "Bozor va statistika",
+        text: "O'quvchilar sanoqli sovg'alarni bir-biriga katalog narxida sotadi: sotuvchiga 80%, 20% komissiya tizimda qoladi (hech kimga o'tmaydi). Cheklovlar: faqat sanoqli sovg'alar, olgandan keyin 3 kun, kuniga 3 ta. «Do'kon → Sovg'a bozori» sahifasida sotuvlar soni, aylanma, komissiya va oxirgi sotuvlar ko'rinadi. Sotuvdan tushgan coin reytingga va «ishlab topilgan»larga qo'shilmaydi. Yangi to'plamlar ham qo'shildi: 💠 Unikal (7–10 nusxa) va 🏺 Antikvar (1–2 nusxa).",
+      },
+    ],
+    cta: { label: "Bozorni ochish", href: "/market" },
+  },
+  {
     id: "mentor-profile-photo-2026-12-22",
     date: "2026-12-22",
     audience: "mentor",
