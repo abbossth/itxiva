@@ -1485,8 +1485,12 @@ h1,
 .treasure-wobble { transform-origin: 50% 80%; animation: treasure-wobble 2.6s ease-in-out infinite; }
 .treasure-gleam { position: absolute; inset: 0; width: 35%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent); animation: treasure-gleam 3.2s ease-in-out infinite; }
 .treasure-spark { opacity: 0; animation: treasure-spark 2.4s ease-in-out infinite; text-shadow: 0 0 6px currentColor; }
+/* Bozor do'konidagi noyob sovg'a kartochkasi va batafsil oynasidagi aylanuvchi nur */
+.shop-card { animation: treasure-glow 3s ease-in-out infinite; }
+@keyframes shop-rays { to { transform: translate(-50%, -50%) rotate(360deg); } }
+.shop-rays { background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.16) 0deg 8deg, transparent 8deg 24deg); mask-image: radial-gradient(circle, black 15%, transparent 62%); transform: translate(-50%, -50%); animation: shop-rays 30s linear infinite; }
 .honor-shine::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent); animation: honor-shine 2.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .gift-pulse, .gift-float, .gift-rays, .gift-twinkle, .gift-shine, .gift-snow, .gift-flicker, .gift-burst, .gift-spin, .gift-tick, .gift-wing, .gift-hue, .treasure-frame, .honor-shine::after, .treasure-card, .treasure-wobble, .treasure-gleam { animation: none; }
+  .gift-pulse, .gift-float, .gift-rays, .gift-twinkle, .gift-shine, .gift-snow, .gift-flicker, .gift-burst, .gift-spin, .gift-tick, .gift-wing, .gift-hue, .treasure-frame, .honor-shine::after, .treasure-card, .treasure-wobble, .treasure-gleam, .shop-card, .shop-rays { animation: none; }
   .treasure-spark { display: none; }
 }

@@ -11,6 +11,7 @@ const { sendGiftAction, setGiftHiddenAction } = await import("@/actions/gift.act
 const { getPublicProfile } = await import("@/lib/public-profile");
 const { User } = await import("@/lib/db/models/user.model");
 const { Gift, GiftStock } = await import("@/lib/db/models/gift.model");
+const { giftOf } = await import("@/lib/gifts");
 
 beforeAll(startDb);
 afterAll(stopDb);
@@ -102,7 +103,7 @@ describe("sovg'alar", () => {
     const ali = await User.create({ login: "ali", fullName: "Ali", role: "student", passwordHash: "x", spendableBalance: 5_000 });
     const vali = await User.create({ login: "vali", fullName: "Vali", role: "student", passwordHash: "x", spendableBalance: 0 });
     actAs(sessionFor(ali));
-    expect(await sendGiftAction(String(vali._id), "chess-crown", "Qirolga!")).toMatchObject({ success: true, data: { balance: 3_500 } });
+    expect(await sendGiftAction(String(vali._id), "chess-crown", "Qirolga!")).toMatchObject({ success: true, data: { balance: 5_000 - giftOf("chess-crown")!.price } });
     expect(await sendGiftAction(String(vali._id), "chess-queen")).toMatchObject({ success: true });
     const seen = (await getPublicProfile(String(vali._id), { userId: String(ali._id), role: "student" }))!;
     expect(seen.honors.map((h) => h.text)).toEqual(["♔ Shaxmat qiroli", "♛ Shaxmat ustasi"]);

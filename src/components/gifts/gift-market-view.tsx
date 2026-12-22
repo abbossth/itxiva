@@ -6,6 +6,7 @@ import { Store, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { GiftVisual } from "@/components/gifts/gift-visual";
+import { ShopGiftModal } from "@/components/gifts/shop-gift-modal";
 import { RARITY_CARD, RARITY_TEXT } from "@/components/gifts/gift-styles";
 import { buyListedGiftAction, listGiftAction, unlistGiftAction, type MarketData } from "@/actions/gift-market.actions";
 import { sendGiftAction } from "@/actions/gift.actions";
@@ -19,6 +20,7 @@ export function GiftMarketView({ data }: { data: MarketData }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [balance, setBalance] = useState(data.balance);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
 
   const run = async (key: string, fn: () => Promise<{ success: true; data?: unknown } | { success: false; error: string }>, ok: string) => {
     setBusy(key);
@@ -26,6 +28,7 @@ export function GiftMarketView({ data }: { data: MarketData }) {
     setBusy(null);
     setConfirm(null);
     if (!r.success) return toast.error(r.error);
+    setOpen(null);
     const b = (r.data as { balance?: number } | undefined)?.balance;
     if (typeof b === "number") setBalance(b);
     toast.success(ok);
@@ -191,41 +194,60 @@ export function GiftMarketView({ data }: { data: MarketData }) {
         <h2 className="mb-1 text-lg font-black text-slate-900 dark:text-white">💎 Do&apos;kondagi noyob sovg&apos;alar</h2>
         <p className="mb-3 text-xs text-slate-500">Har biri raqamlangan va cheklangan. Tugasa — faqat bozorda, egasi sotsagina topiladi.</p>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {fresh.map((g) => {
+          {fresh.map((g, i) => {
             const r = rarityOf(g);
             const left = data.stock[g.id] ?? g.limit ?? 0;
-            const key = `new:${g.id}`;
+            const delay = `${(i * 0.37) % 3}s`;
             return (
-              <li key={g.id} className={cn("relative flex flex-col items-center rounded-2xl bg-gradient-to-b p-3 text-center ring-1 ring-inset", RARITY_CARD[r], left === 0 && "opacity-60")}>
-                <span className={cn("absolute left-2 top-2 rounded-full px-1.5 text-[10px] font-black", left === 0 ? "bg-slate-500 text-white" : "bg-rose-500 text-white")}>
-                  {left === 0 ? "Tugadi" : g.limit === 1 ? "Yagona" : `${left}/${g.limit} qoldi`}
-                </span>
-                <GiftVisual gift={g} size={70} className="mt-4" still={left === 0} />
-                <span className={cn("mt-3 text-sm font-bold", r === "mythic" ? "text-white" : "text-slate-800 dark:text-slate-100")}>{g.title}</span>
-                <span className={cn("text-[10px] font-black uppercase tracking-wider", RARITY_TEXT[r])}>{RARITY_LABEL[r]}</span>
-                {g.honor && <span className={cn("mt-0.5 text-[10px]", r === "mythic" ? "text-rose-100/80" : "text-slate-500")}>Unvon: {g.honor}</span>}
-                {data.isStudent && left > 0 ? (
-                  confirm === key ? (
-                    <div className="mt-2 flex w-full gap-1">
-                      <Button type="button" size="sm" variant="ghost" className="flex-1" onClick={() => setConfirm(null)}>
-                        Yo&apos;q
-                      </Button>
-                      <Button type="button" size="sm" variant="gold" className="flex-1" isLoading={busy === key} onClick={() => void run(key, () => sendGiftAction(data.me, g.id, "", false), `${g.emoji} ${g.title} endi sizniki!`)}>
-                        Ha
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button type="button" size="sm" variant="gold" className="mt-2 w-full" disabled={balance !== null && balance < g.price} onClick={() => setConfirm(key)}>
+              <li key={g.id}>
+                <button
+                  type="button"
+                  onClick={() => setOpen(g.id)}
+                  style={{ animationDelay: delay }}
+                  className={cn(
+                    "group relative flex h-full w-full cursor-pointer flex-col items-center overflow-hidden rounded-2xl bg-gradient-to-b p-3 text-center ring-1 ring-inset transition-transform duration-300 hover:-translate-y-1.5 hover:scale-[1.02] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-500",
+                    RARITY_CARD[r],
+                    left === 0 ? "opacity-60" : cn("shop-card", r === "mythic" ? "treasure-card-mythic" : "treasure-card-legendary")
+                  )}
+                >
+                  {left > 0 && <span aria-hidden className="treasure-gleam" style={{ animationDelay: delay }} />}
+                  <span className={cn("absolute left-2 top-2 z-10 rounded-full px-1.5 text-[10px] font-black", left === 0 ? "bg-slate-500 text-white" : "bg-rose-500 text-white")}>
+                    {left === 0 ? "Tugadi" : g.limit === 1 ? "Yagona" : `${left}/${g.limit} qoldi`}
+                  </span>
+                  <span className="mt-4 transition-transform duration-300 group-hover:scale-110">
+                    <GiftVisual gift={g} size={74} still={left === 0} />
+                  </span>
+                  <span className={cn("mt-3 text-sm font-bold", r === "mythic" ? "text-white" : "text-slate-800 dark:text-slate-100")}>{g.title}</span>
+                  <span className={cn("text-[10px] font-black uppercase tracking-wider", RARITY_TEXT[r])}>{RARITY_LABEL[r]}</span>
+                  {g.honor && <span className={cn("mt-0.5 text-[10px]", r === "mythic" ? "text-rose-100/80" : "text-slate-500")}>Unvon: {g.honor}</span>}
+                  <span className="mt-auto pt-2">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-300 to-amber-500 px-3 py-1 text-sm font-black tabular-nums text-amber-950 shadow-sm">
                       🪙 {formatNumberUz(g.price)}
-                    </Button>
-                  )
-                ) : (
-                  <span className="mt-2 text-xs font-bold tabular-nums text-amber-600">🪙 {formatNumberUz(g.price)}</span>
-                )}
+                    </span>
+                  </span>
+                  <span className={cn("mt-1.5 text-[10px] font-semibold opacity-0 transition-opacity group-hover:opacity-100", r === "mythic" ? "text-rose-100" : "text-slate-500")}>Batafsil →</span>
+                </button>
               </li>
             );
           })}
         </ul>
+        {(() => {
+          const g = fresh.find((x) => x.id === open) ?? null;
+          return (
+            <ShopGiftModal
+              key={open ?? "none"}
+              gift={g}
+              left={g ? data.stock[g.id] ?? g.limit ?? 0 : 0}
+              balance={balance}
+              canBuy={data.isStudent}
+              busy={busy === `new:${open}`}
+              onClose={() => setOpen(null)}
+              onBuy={(toId, message, anonymous, toName) =>
+                g && void run(`new:${g.id}`, () => sendGiftAction(toId ?? data.me, g.id, message, anonymous), toName ? `🎁 ${g.title} — ${toName}ga yuborildi!` : `${g.emoji} ${g.title} endi sizniki!`)
+              }
+            />
+          );
+        })()}
       </section>
     </div>
   );

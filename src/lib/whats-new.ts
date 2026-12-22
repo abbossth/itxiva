@@ -29,6 +29,42 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-gift-shop-2026-12-22",
+    date: "2026-12-22",
+    audience: "student",
+    badge: "Sovg'alar",
+    title: "💎 Noyob sovg'alar arzonladi va endi sovg'a qilsa bo'ladi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🏷️",
+        title: "Hamma noyob sovg'alar ~25% arzon",
+        text: "Giperkar endi 6000, Shaxsiy samolyot 5600, yaxta 5200, superkarlar 4100, Oltin ajdar 1900, Shaxmat toji 1100 coin. «Sovg'a bozori» → «Do'kondagi noyob sovg'alar».",
+      },
+      {
+        art: "emoji",
+        emoji: "🎁",
+        title: "Bosing — batafsil ko'ring, do'stingizga yuboring",
+        text: "Sovg'ani bossangiz katta oyna ochiladi: uning hikoyasi, beradigan unvoni, nechtasi qolgani. «O'zimga olish» yoki «Sovg'a qilish» — ismini qidirib toping, tilak yozing, xohlasangiz anonim yuboring.",
+      },
+    ],
+  },
+  {
+    id: "mentor-gift-shop-2026-12-22",
+    date: "2026-12-22",
+    audience: "mentor",
+    badge: "Sovg'alar",
+    title: "💎 Bozor: noyob sovg'alar arzonladi, sovg'a qilish qo'shildi",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🏷️",
+        title: "Narxlar ~25% tushirildi",
+        text: "18 ta sanoqli noyob sovg'a arzonladi (masalan Giperkar 8000 → 6000, Oltin ajdar 2600 → 1900). Bozordagi qayta sotish narxi ham yangi narxdan hisoblanadi (sotuvchiga 80%). Do'kondagi sovg'a bosilsa batafsil oyna ochiladi; o'quvchi uni o'ziga oladi yoki boshqa odamga (xabar bilan, anonim ham) sovg'a qiladi.",
+      },
+    ],
+  },
+  {
     id: "student-gifts-polish-2026-12-22",
     date: "2026-12-22",
     audience: "student",
@@ -112,7 +148,7 @@ export const NEWS: NewsItem[] = [
         art: "emoji",
         emoji: "🏎️",
         title: "1–3 nusxali qimmat sovg'alar",
-        text: "Giperkar (8000), Shaxsiy samolyot (7500) va Shaxsiy yaxta (7000) — 1 nusxadan. Qizil va Sariq superkar (5500) — 2 tadan. Oltin xronograf (3800) va Flagman smartfon (3000) — 3 tadan. Hammasi noyob: bozorda qayta sotiladi, har sotuvdan 20% komissiya olinadi. Savdo belgilari ishlatilmagan, nomlari umumiy.",
+        text: "Giperkar (6000), Shaxsiy samolyot (5600) va Shaxsiy yaxta (5200) — 1 nusxadan. Qizil va Sariq superkar (4100) — 2 tadan. Oltin xronograf (2800) va Flagman smartfon (2200) — 3 tadan. Hammasi noyob: bozorda qayta sotiladi, har sotuvdan 20% komissiya olinadi. Savdo belgilari ishlatilmagan, nomlari umumiy.",
       },
     ],
   },

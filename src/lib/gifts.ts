@@ -84,7 +84,7 @@ export const GIFTS: GiftDef[] = [
   { id: "ny-snow-globe", emoji: "🔮", title: "Sehrli qor shari", price: 700, rarity: "epic", collection: "newyear", art: "snow-globe", note: "Ichida qor yog'adi" },
   { id: "unicorn", emoji: "🦄", title: "Yagona shox", price: 800, limit: 30, rarity: "epic", collection: "newyear" },
   { id: "ny-gold-box", emoji: "🎁", title: "Oltin sovg'a qutisi", price: 1200, rarity: "legendary", collection: "newyear", art: "gold-box", honor: "🎁 Saxiy Qorbobo", note: "Unvon: Saxiy Qorbobo" },
-  { id: "ny-2027", emoji: "🌟", title: "2027 yulduzi", price: 2027, limit: 27, rarity: "legendary", collection: "newyear", art: "star-2027", honor: "🌟 2027 yulduzi", note: "Atigi 27 ta · unvon" },
+  { id: "ny-2027", emoji: "🌟", title: "2027 yulduzi", price: 1500, limit: 27, rarity: "legendary", collection: "newyear", art: "star-2027", honor: "🌟 2027 yulduzi", note: "Atigi 27 ta · unvon" },
 
   // 🎂 Tug'ilgan kun
   { id: "bd-balloons", emoji: "🎈", title: "Sharlar to'plami", price: 80, collection: "birthday", art: "balloons" },
@@ -94,29 +94,29 @@ export const GIFTS: GiftDef[] = [
   // ♛ Shaxmat ishqibozlari uchun
   { id: "chess-knight", emoji: "♞", title: "Oltin ot", price: 350, rarity: "epic", collection: "chess", art: "chess-knight", note: "Kutilmagan yurish ustasi" },
   { id: "chess-queen", emoji: "♛", title: "Farzin", price: 800, rarity: "epic", collection: "chess", art: "chess-queen", honor: "♛ Shaxmat ustasi", note: "Unvon: Shaxmat ustasi" },
-  { id: "chess-crown", emoji: "♔", title: "Shaxmat toji", price: 1500, limit: 50, rarity: "legendary", collection: "chess", art: "chess-crown", honor: "♔ Shaxmat qiroli", note: "Atigi 50 ta · unvon" },
+  { id: "chess-crown", emoji: "♔", title: "Shaxmat toji", price: 1100, limit: 50, rarity: "legendary", collection: "chess", art: "chess-crown", honor: "♔ Shaxmat qiroli", note: "Atigi 50 ta · unvon" },
 
   // 💠 Unikal dizayn — 7–10 nusxa
-  { id: "u-ringed-planet", emoji: "🪐", title: "Oltin sayyora", price: 1600, limit: 10, rarity: "legendary", collection: "unique", art: "ringed-planet", note: "Atigi 10 ta" },
-  { id: "u-crystal-castle", emoji: "🏰", title: "Billur qasr", price: 1900, limit: 9, rarity: "legendary", collection: "unique", art: "crystal-castle", note: "Atigi 9 ta" },
-  { id: "u-phoenix", emoji: "🔥", title: "Olovli feniks", price: 2300, limit: 8, rarity: "legendary", collection: "unique", art: "phoenix", honor: "🔥 Feniks", note: "Atigi 8 ta · unvon" },
-  { id: "u-dragon", emoji: "🐉", title: "Oltin ajdar", price: 2600, limit: 7, rarity: "legendary", collection: "unique", art: "dragon", honor: "🐉 Ajdar sohibi", note: "Atigi 7 ta · unvon" },
+  { id: "u-ringed-planet", emoji: "🪐", title: "Oltin sayyora", price: 1200, limit: 10, rarity: "legendary", collection: "unique", art: "ringed-planet", note: "Atigi 10 ta" },
+  { id: "u-crystal-castle", emoji: "🏰", title: "Billur qasr", price: 1400, limit: 9, rarity: "legendary", collection: "unique", art: "crystal-castle", note: "Atigi 9 ta" },
+  { id: "u-phoenix", emoji: "🔥", title: "Olovli feniks", price: 1700, limit: 8, rarity: "legendary", collection: "unique", art: "phoenix", honor: "🔥 Feniks", note: "Atigi 8 ta · unvon" },
+  { id: "u-dragon", emoji: "🐉", title: "Oltin ajdar", price: 1900, limit: 7, rarity: "legendary", collection: "unique", art: "dragon", honor: "🐉 Ajdar sohibi", note: "Atigi 7 ta · unvon" },
 
   // 🏺 Antikvar — noyob, 1–2 nusxa
-  { id: "a-golden-jug", emoji: "🏺", title: "Antikvar oltin ko'za", price: 3200, limit: 2, rarity: "mythic", collection: "antique", art: "golden-jug", honor: "🏺 Antikvar ko'za", note: "Atigi 2 ta · unvon" },
-  { id: "a-pocket-watch", emoji: "⌚", title: "Antikvar cho'ntak soati", price: 3600, limit: 2, rarity: "mythic", collection: "antique", art: "pocket-watch", honor: "⏳ Vaqt sohibi", note: "Atigi 2 ta · unvon" },
-  { id: "a-minaret", emoji: "🕌", title: "Xiva minorasi", price: 4200, limit: 2, rarity: "mythic", collection: "antique", art: "minaret", honor: "🕌 Xiva merosi", note: "Atigi 2 ta · unvon" },
-  { id: "a-jewel-egg", emoji: "🥚", title: "Zargar tuxumi", price: 5000, limit: 1, rarity: "mythic", collection: "antique", art: "jewel-egg", honor: "💎 Zargar xazinasi", note: "Yagona · unvon" },
-  { id: "a-astrolabe", emoji: "✴️", title: "Xorazmiy usturlobi", price: 6000, limit: 1, rarity: "mythic", collection: "antique", art: "astrolabe", honor: "✦ Xorazmiy vorisi", note: "Yagona · unvon" },
+  { id: "a-golden-jug", emoji: "🏺", title: "Antikvar oltin ko'za", price: 2400, limit: 2, rarity: "mythic", collection: "antique", art: "golden-jug", honor: "🏺 Antikvar ko'za", note: "Atigi 2 ta · unvon" },
+  { id: "a-pocket-watch", emoji: "⌚", title: "Antikvar cho'ntak soati", price: 2700, limit: 2, rarity: "mythic", collection: "antique", art: "pocket-watch", honor: "⏳ Vaqt sohibi", note: "Atigi 2 ta · unvon" },
+  { id: "a-minaret", emoji: "🕌", title: "Xiva minorasi", price: 3100, limit: 2, rarity: "mythic", collection: "antique", art: "minaret", honor: "🕌 Xiva merosi", note: "Atigi 2 ta · unvon" },
+  { id: "a-jewel-egg", emoji: "🥚", title: "Zargar tuxumi", price: 3700, limit: 1, rarity: "mythic", collection: "antique", art: "jewel-egg", honor: "💎 Zargar xazinasi", note: "Yagona · unvon" },
+  { id: "a-astrolabe", emoji: "✴️", title: "Xorazmiy usturlobi", price: 4500, limit: 1, rarity: "mythic", collection: "antique", art: "astrolabe", honor: "✦ Xorazmiy vorisi", note: "Yagona · unvon" },
 
   // 💎 Hashamat — juda cheklangan (1–3 nusxa)
-  { id: "x-phone", emoji: "📱", title: "Flagman smartfon Pro Max", price: 3000, limit: 3, rarity: "legendary", collection: "luxury", art: "flagship-phone", note: "Atigi 3 ta" },
-  { id: "x-watch", emoji: "⌚", title: "Oltin xronograf", price: 3800, limit: 3, rarity: "legendary", collection: "luxury", art: "lux-watch", honor: "⌚ Hashamat soati", note: "Atigi 3 ta · unvon" },
-  { id: "x-supercar-yellow", emoji: "🏎️", title: "Sariq superkar", price: 5500, limit: 2, rarity: "mythic", collection: "luxury", art: "supercar-yellow", honor: "🏎️ Superkar egasi", note: "Atigi 2 ta · unvon" },
-  { id: "x-supercar-red", emoji: "🏎️", title: "Qizil superkar", price: 5500, limit: 2, rarity: "mythic", collection: "luxury", art: "supercar-red", honor: "🏁 Poyga qiroli", note: "Atigi 2 ta · unvon" },
-  { id: "x-yacht", emoji: "🛥️", title: "Shaxsiy yaxta", price: 7000, limit: 1, rarity: "mythic", collection: "luxury", art: "yacht", honor: "🛥️ Dengiz sultoni", note: "Yagona · unvon" },
-  { id: "x-jet", emoji: "✈️", title: "Shaxsiy samolyot", price: 7500, limit: 1, rarity: "mythic", collection: "luxury", art: "private-jet", honor: "✈️ Osmon egasi", note: "Yagona · unvon" },
-  { id: "x-hypercar", emoji: "🚘", title: "Giperkar", price: 8000, limit: 1, rarity: "mythic", collection: "luxury", art: "hypercar", honor: "👑 Giperkar egasi", note: "Yagona · eng qimmati" },
+  { id: "x-phone", emoji: "📱", title: "Flagman smartfon Pro Max", price: 2200, limit: 3, rarity: "legendary", collection: "luxury", art: "flagship-phone", note: "Atigi 3 ta" },
+  { id: "x-watch", emoji: "⌚", title: "Oltin xronograf", price: 2800, limit: 3, rarity: "legendary", collection: "luxury", art: "lux-watch", honor: "⌚ Hashamat soati", note: "Atigi 3 ta · unvon" },
+  { id: "x-supercar-yellow", emoji: "🏎️", title: "Sariq superkar", price: 4100, limit: 2, rarity: "mythic", collection: "luxury", art: "supercar-yellow", honor: "🏎️ Superkar egasi", note: "Atigi 2 ta · unvon" },
+  { id: "x-supercar-red", emoji: "🏎️", title: "Qizil superkar", price: 4100, limit: 2, rarity: "mythic", collection: "luxury", art: "supercar-red", honor: "🏁 Poyga qiroli", note: "Atigi 2 ta · unvon" },
+  { id: "x-yacht", emoji: "🛥️", title: "Shaxsiy yaxta", price: 5200, limit: 1, rarity: "mythic", collection: "luxury", art: "yacht", honor: "🛥️ Dengiz sultoni", note: "Yagona · unvon" },
+  { id: "x-jet", emoji: "✈️", title: "Shaxsiy samolyot", price: 5600, limit: 1, rarity: "mythic", collection: "luxury", art: "private-jet", honor: "✈️ Osmon egasi", note: "Yagona · unvon" },
+  { id: "x-hypercar", emoji: "🚘", title: "Giperkar", price: 6000, limit: 1, rarity: "mythic", collection: "luxury", art: "hypercar", honor: "👑 Giperkar egasi", note: "Yagona · eng qimmati" },
 ];
 
 export const GIFT_COLLECTIONS: { id: GiftCollection | "all"; label: string }[] = [
