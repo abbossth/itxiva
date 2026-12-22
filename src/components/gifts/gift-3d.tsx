@@ -136,9 +136,10 @@ export function Gift3D({ gift, size = 170 }: { gift: GiftDef; size?: number }) {
           import("three/examples/jsm/environments/RoomEnvironment.js"),
         ]);
         if (cancelled || !cv.current) return;
-        const art = await mod.rasterizeGift(src.current?.querySelector("svg") ?? null, gift.emoji);
+        const look = rarityOf(gift);
+        const art = await mod.rasterizeGift(src.current?.querySelector("svg") ?? null, gift.emoji, mod.texSizeFor(look));
         if (cancelled || !cv.current) return;
-        scene = new mod.Gift3DScene(THREE, cv.current, art, rarityOf(gift), envMod.RoomEnvironment);
+        scene = new mod.Gift3DScene(THREE, cv.current, art, look, envMod.RoomEnvironment);
         ro = new ResizeObserver(() => scene?.resize());
         ro.observe(cv.current);
         setState("ok");
@@ -173,7 +174,7 @@ export function Gift3D({ gift, size = 170 }: { gift: GiftDef; size?: number }) {
           </span>
         </div>
       )}
-      <span className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/30 px-2.5 py-0.5 text-[10px] font-semibold text-white/90 backdrop-blur">↔ Surib aylantiring</span>
+      <span className="pointer-events-none absolute left-1/2 top-0 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/30 px-2.5 py-0.5 text-[10px] font-semibold text-white/90 backdrop-blur">↔ Surib aylantiring</span>
     </div>
   );
 }

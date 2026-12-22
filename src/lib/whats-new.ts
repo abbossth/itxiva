@@ -29,6 +29,27 @@ export interface NewsItem {
 
 export const NEWS: NewsItem[] = [
   {
+    id: "student-treasure-art-v2-2026-12-22",
+    date: "2026-12-22",
+    audience: "student",
+    badge: "Noyob sovg'alar",
+    title: "💎 Noyob sovg'alar butunlay qayta chizildi — 2D va 3D",
+    slides: [
+      {
+        art: "emoji",
+        emoji: "🎨",
+        title: "18 ta noyob sovg'a — noldan, mayda detallari bilan",
+        text: "Toj, ajdar, feniks, Faberge tuxum, usturlob, Xiva minorasi, cho'ntak soati, superkarlar, yaxta va samolyot yangidan chizildi. Ularda silliqlangan oltin, qirrali yoqut va olmoslar, marvaridlar, emal, koshin naqshlari bor. Mashinalarda lak va oyna akslari, ko'p parrakli disklar va tormoz kolodkalari ko'rinadi.",
+      },
+      {
+        art: "emoji",
+        emoji: "🏛️",
+        title: "3D: muzey vitrinasi",
+        text: "«🧊 3D» da noyob sovg'a oltin hoshiyali taglik ustida aylanadi. Orqasida nur halqasi, atrofida ko'tariluvchi uchqunlar bor. Oltin qismlari haqiqiy metalldek akslanadi, o'yma naqshlar yorug'likda bo'rtib ko'rinadi. Surib aylantirib ko'ring!",
+      },
+    ],
+  },
+  {
     id: "student-gift-3d-webgl-2026-12-22",
     date: "2026-12-22",
     audience: "student",
